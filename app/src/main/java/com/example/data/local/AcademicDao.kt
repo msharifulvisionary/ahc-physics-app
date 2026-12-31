@@ -17,6 +17,9 @@ interface AcademicDao {
     @Query("SELECT * FROM class_routines WHERE dayOfWeek = :dayOfWeek ORDER BY startTime ASC")
     suspend fun getRoutinesForDaySnapshot(dayOfWeek: Int): List<ClassRoutineEntity>
 
+    @Query("SELECT * FROM class_routines ORDER BY dayOfWeek ASC, startTime ASC")
+    suspend fun getAllRoutinesSnapshot(): List<ClassRoutineEntity>
+
     @Query("DELETE FROM class_routines")
     suspend fun clearRoutines()
 
@@ -74,6 +77,9 @@ interface AcademicDao {
     @Query("SELECT * FROM exam_groups ORDER BY createdAt DESC")
     fun observeExamGroups(): Flow<List<ExamGroupEntity>>
 
+    @Query("SELECT * FROM exam_groups ORDER BY createdAt DESC")
+    suspend fun getExamGroupsSnapshot(): List<ExamGroupEntity>
+
     @Query("DELETE FROM exam_groups")
     suspend fun clearExamGroups()
 
@@ -89,6 +95,9 @@ interface AcademicDao {
     @Query("SELECT * FROM exam_subjects ORDER BY examDate ASC")
     fun observeExamSubjects(): Flow<List<ExamSubjectEntity>>
 
+    @Query("SELECT * FROM exam_subjects ORDER BY examDate ASC, displayOrder ASC")
+    suspend fun getExamSubjectsSnapshot(): List<ExamSubjectEntity>
+
     @Query("DELETE FROM exam_subjects")
     suspend fun clearExamSubjects()
 
@@ -103,6 +112,9 @@ interface AcademicDao {
 
     @Query("SELECT * FROM exam_gallery ORDER BY createdAt DESC")
     fun observeExamGallery(): Flow<List<ExamGalleryEntity>>
+
+    @Query("SELECT * FROM exam_gallery ORDER BY createdAt DESC")
+    suspend fun getExamGallerySnapshot(): List<ExamGalleryEntity>
 
     @Query("DELETE FROM exam_gallery")
     suspend fun clearExamGallery()
@@ -314,6 +326,9 @@ interface AcademicDao {
     // Google Calendar Public Holidays
     @Query("SELECT * FROM google_holidays ORDER BY dateIso ASC")
     fun observeGoogleHolidays(): Flow<List<GoogleHolidayEntity>>
+
+    @Query("SELECT * FROM google_holidays ORDER BY dateIso ASC")
+    suspend fun getGoogleHolidaysSnapshot(): List<GoogleHolidayEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGoogleHolidays(items: List<GoogleHolidayEntity>)

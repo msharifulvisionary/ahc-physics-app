@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,18 +30,23 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WorkOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +106,7 @@ fun TeachersScreen(
     modifier: Modifier = Modifier
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var previewProfile by remember { mutableStateOf<ProfilePhotoPreview?>(null) }
 
     val filteredTeachers = remember(uiState.teachers, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -220,6 +227,15 @@ fun TeachersScreen(
                         photoUrl = teacher.photoUrl,
                         accentColor = SuccessEmerald,
                         tintColor = SuccessEmeraldTint,
+                        onPhotoClick = {
+                            if (teacher.photoUrl.isNotBlank()) {
+                                previewProfile = ProfilePhotoPreview(
+                                    name = teacher.name,
+                                    designation = teacher.designation,
+                                    photoUrl = teacher.photoUrl
+                                )
+                            }
+                        },
                         testTag = "teacher_profile_card_${teacher.id}"
                     )
                 }
@@ -227,6 +243,15 @@ fun TeachersScreen(
 
             item { Spacer(modifier = Modifier.height(10.dp)) }
         }
+    }
+
+    previewProfile?.let { profile ->
+        ProfilePhotoPreviewDialog(
+            preview = profile,
+            accentColor = SuccessEmerald,
+            tintColor = SuccessEmeraldTint,
+            onDismiss = { previewProfile = null }
+        )
     }
 }
 
@@ -244,6 +269,7 @@ fun StaffScreen(
     modifier: Modifier = Modifier
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var previewProfile by remember { mutableStateOf<ProfilePhotoPreview?>(null) }
 
     val filteredStaff = remember(uiState.staff, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -363,6 +389,15 @@ fun StaffScreen(
                         photoUrl = member.photoUrl,
                         accentColor = AmberWarm,
                         tintColor = Color(0xFFFFF7ED),
+                        onPhotoClick = {
+                            if (member.photoUrl.isNotBlank()) {
+                                previewProfile = ProfilePhotoPreview(
+                                    name = member.name,
+                                    designation = member.designation,
+                                    photoUrl = member.photoUrl
+                                )
+                            }
+                        },
                         testTag = "staff_profile_card_${member.id}"
                     )
                 }
@@ -370,6 +405,15 @@ fun StaffScreen(
 
             item { Spacer(modifier = Modifier.height(10.dp)) }
         }
+    }
+
+    previewProfile?.let { profile ->
+        ProfilePhotoPreviewDialog(
+            preview = profile,
+            accentColor = AmberWarm,
+            tintColor = Color(0xFFFFF7ED),
+            onDismiss = { previewProfile = null }
+        )
     }
 }
 
@@ -520,6 +564,7 @@ private fun DirectoryProfileCard(
     photoUrl: String,
     accentColor: Color,
     tintColor: Color,
+    onPhotoClick: () -> Unit,
     testTag: String
 ) {
     val context = LocalContext.current
@@ -557,14 +602,22 @@ private fun DirectoryProfileCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(
+                        if (photoUrl.isNotBlank()) Modifier.clickable(onClick = onPhotoClick)
+                        else Modifier
+                    ),
                 verticalAlignment = Alignment.Top
             ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = tintColor,
                     border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
-                    modifier = Modifier.size(58.dp)
+                    modifier = Modifier
+                        .size(58.dp)
+                        .testTag("${testTag}_photo")
                 ) {
                     if (photoUrl.isNotBlank()) {
                         SubcomposeAsyncImage(
@@ -750,6 +803,192 @@ private fun DirectoryProfileCard(
                                     ),
                                     color = Color(0xFF1D4ED8),
                                     maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class ProfilePhotoPreview(
+    val name: String,
+    val designation: String,
+    val photoUrl: String
+)
+
+/**
+ * Clean mobile-friendly dialog showing the full teacher/staff portrait inside the viewport.
+ */
+@Composable
+private fun ProfilePhotoPreviewDialog(
+    preview: ProfilePhotoPreview,
+    accentColor: Color,
+    tintColor: Color,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val resolvedUrl = remember(preview.photoUrl) { ExternalLinks.resolveMediaUrl(preview.photoUrl) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = CardSurface,
+            border = BorderStroke(1.dp, SlateBorder),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .widthIn(max = 420.dp)
+                .testTag("profile_photo_preview_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Header row with name, designation, and close button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = bilingualText(preview.name),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            ),
+                            color = AcademicNavy,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (preview.designation.isNotBlank()) {
+                            Text(
+                                text = bilingualText(preview.designation),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.5.sp
+                                ),
+                                color = accentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("profile_photo_preview_close")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "বন্ধ করুন",
+                            tint = AcademicNavy
+                        )
+                    }
+                }
+
+                // Full portrait area sized cleanly for mobile screens
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = tintColor,
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.2f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 240.dp, max = 420.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF0F172A)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!resolvedUrl.isNullOrBlank()) {
+                            SubcomposeAsyncImage(
+                                model = resolvedUrl,
+                                contentDescription = preview.name,
+                                contentScale = ContentScale.Fit,
+                                loading = {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                },
+                                error = {
+                                    Text(
+                                        text = "ছবি লোড করা যায়নি",
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = AnekBanglaFont
+                                        ),
+                                        color = Color.White
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 240.dp, max = 420.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                            )
+                        }
+                    }
+                }
+
+                // Footer action: Download photo if URL is valid
+                if (!resolvedUrl.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = {
+                                ExternalLinks.downloadFileUserInitiated(
+                                    context = context,
+                                    rawUrl = resolvedUrl,
+                                    title = preview.name.ifBlank { "profile_photo" },
+                                    mimeType = "image/jpeg",
+                                    defaultExtension = "jpg"
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = tintColor,
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .minimumInteractiveComponentSize()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = "ডাউনলোড করুন",
+                                    tint = accentColor,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "ছবি সংরক্ষণ",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = AnekBanglaFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.5.sp
+                                    ),
+                                    color = accentColor
                                 )
                             }
                         }

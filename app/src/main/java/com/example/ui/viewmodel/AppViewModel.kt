@@ -51,6 +51,7 @@ import com.example.domain.model.SyncStatus
 import com.example.domain.model.TeacherItem
 import com.example.domain.model.UpdateCheckResult
 import com.example.domain.model.UserPreferences
+import com.example.domain.model.WidgetThemeMode
 import com.example.widget.WidgetUpdater
 import com.example.worker.SyncScheduler
 import kotlinx.coroutines.flow.Flow
@@ -465,8 +466,18 @@ class AppViewModel(
         _lastToastMessage.value = null
     }
 
+    fun refreshWeatherNow(force: Boolean = false) {
+        val current = uiState.value.boguraWeather
+        val isStale = !current.hasData || (System.currentTimeMillis() - current.updatedAtEpochMs) > 15 * 60 * 1000L
+        if (!force && !isStale) return
+        viewModelScope.launch {
+            runCatching { repository.refreshBoguraWeather() }
+        }
+    }
+
     fun triggerManualSync() {
         viewModelScope.launch {
+            launch { runCatching { repository.refreshBoguraWeather() } }
             val outcome = repository.syncAll()
             WidgetUpdater.updateAllWidgets(getApplication())
             _lastToastMessage.value = when (outcome) {
@@ -541,6 +552,20 @@ class AppViewModel(
     fun setCompactWidgetMode(compact: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setCompactWidgetMode(compact)
+            WidgetUpdater.updateAllWidgets(getApplication())
+        }
+    }
+
+    fun setWidgetTheme(theme: WidgetThemeMode) {
+        viewModelScope.launch {
+            preferencesRepository.setWidgetTheme(theme)
+            WidgetUpdater.updateAllWidgets(getApplication())
+        }
+    }
+
+    fun setWidgetOpacity(opacity: Float) {
+        viewModelScope.launch {
+            preferencesRepository.setWidgetOpacity(opacity.coerceIn(0.40f, 1.0f))
             WidgetUpdater.updateAllWidgets(getApplication())
         }
     }

@@ -1186,7 +1186,7 @@ private fun ExpandableSubjectIndexCard(
                 }
             }
 
-            if (subject.syllabusImageUrl.isNotBlank() || subject.indexLink.isNotBlank()) {
+            if (subject.syllabusImageUrl.isNotBlank()) {
                 HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
                 Row(
                     modifier = Modifier
@@ -1194,35 +1194,23 @@ private fun ExpandableSubjectIndexCard(
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (subject.syllabusImageUrl.isNotBlank()) {
-                        CompactIndexActionPill(
-                            icon = Icons.Rounded.Image,
-                            label = "শীট দেখুন",
-                            containerColor = AcademicTealDeep,
-                            contentColor = Color.White,
-                            onClick = onViewImage,
-                            modifier = Modifier.weight(1f)
-                        )
-                        CompactIndexActionPill(
-                            icon = Icons.Rounded.Download,
-                            label = "ডাউনলোড",
-                            containerColor = CardSurfaceTinted,
-                            contentColor = AcademicNavy,
-                            border = BorderStroke(0.9.dp, SlateBorder),
-                            onClick = onDownloadImage,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (subject.indexLink.isNotBlank()) {
-                        CompactIndexActionPill(
-                            icon = Icons.Rounded.Visibility,
-                            label = "সূচিপত্র",
-                            containerColor = AcademicNavy,
-                            contentColor = Color.White,
-                            onClick = onOpenIndexLink,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    CompactIndexActionPill(
+                        icon = Icons.Rounded.Image,
+                        label = "শীট দেখুন",
+                        containerColor = AcademicTealDeep,
+                        contentColor = Color.White,
+                        onClick = onViewImage,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactIndexActionPill(
+                        icon = Icons.Rounded.Download,
+                        label = "ডাউনলোড",
+                        containerColor = CardSurfaceTinted,
+                        contentColor = AcademicNavy,
+                        border = BorderStroke(0.9.dp, SlateBorder),
+                        onClick = onDownloadImage,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }

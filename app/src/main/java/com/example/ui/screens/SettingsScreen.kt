@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.AddBox
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -72,7 +73,15 @@ import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.AcademicYear
 import com.example.domain.model.UpdateCheckResult
 import com.example.domain.model.UserPreferences
+import com.example.domain.model.WidgetThemeMode
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.CalendarWidgetPreview
+import com.example.ui.components.CombinedWidgetPreview
 import com.example.ui.components.MidnightHeaderBanner
+import com.example.ui.components.NoticeWidgetPreview
+import com.example.ui.components.RoutineWidgetPreview
+import com.example.ui.components.StudyWidgetPreview
 import com.example.ui.components.SyncStatusChip
 import com.example.ui.theme.AcademicCyan
 import com.example.ui.theme.AcademicNavy
@@ -91,10 +100,12 @@ import com.example.ui.theme.UrgentCrimson
 import com.example.ui.theme.bilingualText
 import com.example.ui.viewmodel.AppUiState
 import com.example.util.ExternalLinks
+import com.example.widget.CalendarWidgetReceiver
 import com.example.widget.CombinedWidgetReceiver
 import com.example.widget.NoticeWidgetReceiver
 import com.example.widget.RoutineWidgetReceiver
 import com.example.widget.StudyWidgetReceiver
+import com.example.widget.WidgetThemeEngine
 
 @Composable
 fun SettingsScreen(
@@ -107,6 +118,8 @@ fun SettingsScreen(
     onToggleAutoSync: (Boolean) -> Unit,
     onSelectSyncInterval: (Int) -> Unit,
     onToggleCompactWidgets: (Boolean) -> Unit,
+    onSelectWidgetTheme: (WidgetThemeMode) -> Unit = {},
+    onChangeWidgetOpacity: (Float) -> Unit = {},
     onSyncNow: () -> Unit,
     onPinWidget: (Class<*>, String) -> Unit,
     onCheckUpdates: () -> Unit,
@@ -124,7 +137,8 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 840.dp),
+                .widthIn(max = 840.dp)
+                .testTag("settings_lazy_column"),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -258,6 +272,8 @@ fun SettingsScreen(
                         onPin = { onPinWidget(RoutineWidgetReceiver::class.java, "AHC Class Routine") },
                         testTag = "pin_routine_widget"
                     )
+                    RoutineWidgetPreview(uiState = uiState)
+                    Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider(color = SlateBorder)
                     WidgetPinRow(
                         icon = Icons.Rounded.Campaign,
@@ -267,6 +283,8 @@ fun SettingsScreen(
                         onPin = { onPinWidget(NoticeWidgetReceiver::class.java, "AHC Notices") },
                         testTag = "pin_notice_widget"
                     )
+                    NoticeWidgetPreview(uiState = uiState)
+                    Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider(color = SlateBorder)
                     WidgetPinRow(
                         icon = Icons.Rounded.School,
@@ -276,6 +294,8 @@ fun SettingsScreen(
                         onPin = { onPinWidget(StudyWidgetReceiver::class.java, "AHC Study & Exams") },
                         testTag = "pin_study_widget"
                     )
+                    StudyWidgetPreview(uiState = uiState)
+                    Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider(color = SlateBorder)
                     WidgetPinRow(
                         icon = Icons.Rounded.Dashboard,
@@ -284,6 +304,105 @@ fun SettingsScreen(
                         subtitle = "সমন্বিত উইজেট",
                         onPin = { onPinWidget(CombinedWidgetReceiver::class.java, "AHC Academic Hub") },
                         testTag = "pin_combined_widget"
+                    )
+                    CombinedWidgetPreview(uiState = uiState)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider(color = SlateBorder)
+                    WidgetPinRow(
+                        icon = Icons.Rounded.CalendarMonth,
+                        iconBg = PracticalIndigo,
+                        title = "Academic Calendar Widget",
+                        subtitle = "একাডেমিক ক্যালেন্ডার উইজেট",
+                        onPin = { onPinWidget(CalendarWidgetReceiver::class.java, "AHC Academic Calendar") },
+                        testTag = "pin_calendar_widget"
+                    )
+                    CalendarWidgetPreview(uiState = uiState)
+                }
+            }
+
+            // 2b. Widget Appearance (Theme & Opacity)
+            item {
+                SettingsCard(
+                    icon = Icons.Rounded.Palette,
+                    iconTint = AcademicTealDeep,
+                    title = "Widget Appearance • উইজেট থিম"
+                ) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Widget Theme",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        WidgetThemeMode.entries.forEach { mode ->
+                            val selected = prefs.widgetTheme == mode
+                            val swatch = WidgetThemeEngine.swatchColor(mode)
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectWidgetTheme(mode) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AcademicTealDeep,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = CardSurface
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = SlateBorder
+                                ),
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .background(swatch, shape = androidx.compose.foundation.shape.CircleShape)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = mode.labelEn,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FrauncesFont)
+                                    )
+                                },
+                                modifier = Modifier.testTag("widget_theme_chip_${mode.code}")
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Widget Opacity",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${(prefs.widgetOpacity * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMono,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = AcademicTealDeep
+                        )
+                    }
+                    Slider(
+                        value = prefs.widgetOpacity,
+                        onValueChange = { onChangeWidgetOpacity(it) },
+                        valueRange = 0.40f..1.0f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = AcademicTealDeep,
+                            activeTrackColor = AcademicTealDeep,
+                            inactiveTrackColor = AcademicTealTint
+                        ),
+                        modifier = Modifier.testTag("widget_opacity_slider")
                     )
                     HorizontalDivider(color = SlateBorder)
                     SettingsToggleRow(

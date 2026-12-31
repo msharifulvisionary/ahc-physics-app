@@ -67,6 +67,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -1345,23 +1346,33 @@ class OfflineFirstAcademicRepository(
         Unit
     }
 
-    override suspend fun refreshBoguraWeather() = withContext(Dispatchers.IO) {
-        if (!isNetworkAvailable()) return@withContext
-        runCatching {
-            val resp = weatherApi.fetchBoguraWeather()
-            val cur = resp.current ?: return@runCatching
-            val temp = cur.temperature2m ?: return@runCatching
-            val info = BoguraWeatherInfo(
-                temperatureC = temp,
-                weatherCode = cur.weatherCode,
-                windSpeedKmh = cur.windSpeed10m ?: 0.0,
-                sunriseIso = resp.daily?.sunrise?.firstOrNull().orEmpty(),
-                sunsetIso = resp.daily?.sunset?.firstOrNull().orEmpty(),
-                updatedAtEpochMs = System.currentTimeMillis()
-            )
-            preferencesRepository.saveBoguraWeather(info)
+    override suspend fun refreshBoguraWeather(): Unit = withContext(Dispatchers.IO) {
+        var lastError: Throwable? = null
+        repeat(2) { attempt ->
+            val result = runCatching {
+                val resp = weatherApi.fetchBoguraWeather()
+                val cur = resp.current ?: error("Missing current weather payload")
+                val temp = cur.temperature2m ?: error("Missing temperature value")
+                BoguraWeatherInfo(
+                    temperatureC = temp,
+                    weatherCode = cur.weatherCode,
+                    windSpeedKmh = cur.windSpeed10m ?: 0.0,
+                    sunriseIso = resp.daily?.sunrise?.firstOrNull().orEmpty(),
+                    sunsetIso = resp.daily?.sunset?.firstOrNull().orEmpty(),
+                    updatedAtEpochMs = System.currentTimeMillis()
+                )
+            }
+            val info = result.getOrNull()
+            if (info != null) {
+                preferencesRepository.saveBoguraWeather(info)
+                return@withContext
+            }
+            lastError = result.exceptionOrNull()
+            if (attempt == 0) delay(1200L)
         }
-        Unit
+        if (lastError != null) {
+            // Silent offline fallback: keep cached weather in DataStore
+        }
     }
 
     override suspend fun checkForAppUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {

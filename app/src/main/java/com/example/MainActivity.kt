@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        pendingDeepLinkRoute.value = intent?.getStringExtra(DeepLinkContract.EXTRA_ROUTE)
+        handleIncomingIntent(intent)
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -226,9 +226,49 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
         val route = intent.getStringExtra(DeepLinkContract.EXTRA_ROUTE)
         if (!route.isNullOrBlank()) {
             pendingDeepLinkRoute.value = route
+            intent.removeExtra(DeepLinkContract.EXTRA_ROUTE)
+        }
+        val widgetAction = intent.getStringExtra(DeepLinkContract.EXTRA_WIDGET_ACTION) ?: return
+        intent.removeExtra(DeepLinkContract.EXTRA_WIDGET_ACTION)
+        val url = intent.getStringExtra(DeepLinkContract.EXTRA_ACTION_URL).orEmpty()
+        val title = intent.getStringExtra(DeepLinkContract.EXTRA_ACTION_TITLE).orEmpty()
+        val body = intent.getStringExtra(DeepLinkContract.EXTRA_ACTION_BODY).orEmpty()
+        when (widgetAction) {
+            DeepLinkContract.WIDGET_ACTION_DOWNLOAD -> {
+                ExternalLinks.downloadFileUserInitiated(
+                    context = this,
+                    rawUrl = url,
+                    title = title
+                )
+            }
+            DeepLinkContract.WIDGET_ACTION_SHARE -> {
+                ExternalLinks.shareContent(
+                    context = this,
+                    title = title,
+                    body = body,
+                    url = url
+                )
+            }
+            DeepLinkContract.WIDGET_ACTION_CALENDAR -> {
+                ExternalLinks.addExamToCalendar(
+                    context = this,
+                    title = title,
+                    dateIso = intent.getStringExtra(DeepLinkContract.EXTRA_ACTION_DATE).orEmpty(),
+                    startTime = intent.getStringExtra(DeepLinkContract.EXTRA_ACTION_START_TIME).orEmpty(),
+                    endTime = intent.getStringExtra(DeepLinkContract.EXTRA_ACTION_END_TIME).orEmpty(),
+                    durationMinutes = intent.getIntExtra(DeepLinkContract.EXTRA_ACTION_DURATION_MIN, 180),
+                    location = intent.getStringExtra(DeepLinkContract.EXTRA_ACTION_LOCATION).orEmpty(),
+                    description = body
+                )
+            }
         }
     }
 }
@@ -329,7 +369,29 @@ private fun AHCPhysicsAppShell(
 
         Scaffold(
             containerColor = SlateCanvas,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = NavyAbyss,
+                        border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.28f)),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .testTag("app_snackbar_surface")
+                    ) {
+                        Text(
+                            text = data.visuals.message,
+                            color = Color.White,
+                            fontFamily = com.example.ui.theme.AnekBanglaFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+                }
+            },
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (showChrome && !useRail) {
@@ -402,6 +464,9 @@ private fun AHCPhysicsAppShell(
                         startDestination = DeepLinkContract.ROUTE_DASHBOARD
                     ) {
                         composable(DeepLinkContract.ROUTE_DASHBOARD) {
+                            LaunchedEffect(Unit) {
+                                viewModel.refreshWeatherNow(force = false)
+                            }
                             DashboardScreen(
                                 uiState = uiState,
                                 onSyncNow = viewModel::triggerManualSync,
@@ -417,6 +482,7 @@ private fun AHCPhysicsAppShell(
                                 onNavigateTeachers = { navigateToMoreModule(DeepLinkContract.ROUTE_TEACHERS) },
                                 onNavigateStaff = { navigateToMoreModule(DeepLinkContract.ROUTE_STAFF) },
                                 onCalendarMonthChanged = viewModel::loadGoogleHolidaysForMonth,
+                                onRefreshWeather = { viewModel.refreshWeatherNow(force = true) },
                                 onNavigateMore = { moreSheetVisible = true },
                                 onNavigateSettings = { navigateToTab(DeepLinkContract.ROUTE_SETTINGS) },
                                 onOpenInAppLink = openAttachmentViewer,
@@ -469,6 +535,8 @@ private fun AHCPhysicsAppShell(
                                 onToggleAutoSync = viewModel::setAutoSyncEnabled,
                                 onSelectSyncInterval = viewModel::setSyncIntervalHours,
                                 onToggleCompactWidgets = viewModel::setCompactWidgetMode,
+                                onSelectWidgetTheme = viewModel::setWidgetTheme,
+                                onChangeWidgetOpacity = viewModel::setWidgetOpacity,
                                 onSyncNow = viewModel::triggerManualSync,
                                 onPinWidget = viewModel::requestPinWidget,
                                 onCheckUpdates = viewModel::checkForUpdates

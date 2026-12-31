@@ -5,10 +5,11 @@
     public <init>();
 }
 
-# Preserve Glance AppWidget receivers
+# Preserve Glance AppWidget receivers and callbacks
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver {
     public <init>();
 }
+-keep class com.example.widget.** { *; }
 
 # Preserve WorkManager Workers
 -keep class * extends androidx.work.ListenableWorker {

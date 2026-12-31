@@ -6,11 +6,11 @@ enum class AcademicYear(
     val labelBn: String,
     val shortLabel: String
 ) {
-    FIRST("1st", "1st Year", "১ম বর্ষ", "1st • ১ম"),
-    SECOND("2nd", "2nd Year", "২য় বর্ষ", "2nd • ২য়"),
-    THIRD("3rd", "3rd Year", "৩য় বর্ষ", "3rd • ৩য়"),
-    FOURTH("4th", "4th Year", "৪র্থ বর্ষ", "4th • ৪র্থ"),
-    MASTERS("masters", "Masters", "মাস্টার্স", "M.Sc • মাস্টার্স");
+    FIRST("1st", "1st Year", "১ম বর্ষ", "1st"),
+    SECOND("2nd", "2nd Year", "২য় বর্ষ", "2nd"),
+    THIRD("3rd", "3rd Year", "৩য় বর্ষ", "3rd"),
+    FOURTH("4th", "4th Year", "৪র্থ বর্ষ", "4th"),
+    MASTERS("masters", "Masters", "মাস্টার্স", "Masters");
 
     companion object {
         fun fromCode(code: String): AcademicYear =
@@ -322,6 +322,28 @@ data class StaffItem(
     val displayOrder: Int = 0
 )
 
+enum class WidgetThemeMode(
+    val code: String,
+    val labelEn: String,
+    val labelBn: String
+) {
+    LIGHT_MINIMAL("light_minimal", "Light Minimal", "লাইট মিনিমাল"),
+    DARK_GLASS("dark_glass", "Dark Glass", "ডার্ক গ্লাস"),
+    AMOLED_BLACK("amoled_black", "AMOLED Black", "অ্যামোলেড ব্ল্যাক"),
+    MATERIAL_YOU("material_you", "Material You", "ম্যাটেরিয়াল ইউ"),
+    EMERALD_MIST("emerald_mist", "Emerald Mist", "এমেরাল্ড মিস্ট"),
+    MIDNIGHT_NAVY("midnight_navy", "Midnight Navy", "মিডনাইট নেভি"),
+    LAVENDER_PAPER("lavender_paper", "Lavender Paper", "ল্যাভেন্ডার পেপার"),
+    WARM_SAND("warm_sand", "Warm Sand", "ওয়ার্ম স্যান্ড"),
+    ROSE_QUARTZ("rose_quartz", "Rose Quartz", "রোজ কোয়ার্টজ"),
+    AURORA_PINE("aurora_pine", "Aurora Pine", "অরোরা পাইন");
+
+    companion object {
+        fun fromCode(code: String?): WidgetThemeMode =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: LIGHT_MINIMAL
+    }
+}
+
 data class UserPreferences(
     val academicYear: AcademicYear = AcademicYear.FIRST,
     val academicSession: String = DEFAULT_SESSION,
@@ -330,7 +352,9 @@ data class UserPreferences(
     val importantNoticesOnly: Boolean = false,
     val autoSyncEnabled: Boolean = true,
     val syncIntervalHours: Int = 12,
-    val compactWidgetMode: Boolean = false
+    val compactWidgetMode: Boolean = false,
+    val widgetTheme: WidgetThemeMode = WidgetThemeMode.LIGHT_MINIMAL,
+    val widgetOpacity: Float = 0.96f
 ) {
     companion object {
         const val DEFAULT_SESSION = "2024-25"

@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -164,6 +165,7 @@ fun DashboardScreen(
     onNavigateTeachers: () -> Unit = {},
     onNavigateStaff: () -> Unit = {},
     onCalendarMonthChanged: (Int, Int) -> Unit = { _, _ -> },
+    onRefreshWeather: () -> Unit = {},
     onOpenVideoLink: (String, String) -> Unit = onOpenInAppLink
 ) {
     val context = LocalContext.current
@@ -300,7 +302,8 @@ fun DashboardScreen(
                     onNavigateRoutine = onNavigateRoutine,
                     onSelectClass = { routine, periodNo ->
                         selectedRoutineDetail = routine to periodNo
-                    }
+                    },
+                    onRefreshWeather = onRefreshWeather
                 )
             }
 
@@ -1033,7 +1036,8 @@ private fun HomeHeroSummaryCard(
     onSelectYear: (AcademicYear) -> Unit,
     onSaveDefaultYear: () -> Unit,
     onNavigateRoutine: () -> Unit,
-    onSelectClass: (ClassRoutine, Int) -> Unit
+    onSelectClass: (ClassRoutine, Int) -> Unit,
+    onRefreshWeather: () -> Unit = {}
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1344,24 +1348,41 @@ private fun HomeHeroSummaryCard(
             HorizontalDivider(color = AcademicTeal.copy(alpha = 0.16f))
 
             // Bottom Section: বগুড়া আবহাওয়া (compact)
-            BoguraWeatherStrip(weather = weather)
+            BoguraWeatherStrip(
+                weather = weather,
+                onRefreshWeather = onRefreshWeather
+            )
         }
     }
 }
 
 @Composable
-private fun BoguraWeatherStrip(weather: BoguraWeatherInfo) {
+private fun BoguraWeatherStrip(
+    weather: BoguraWeatherInfo,
+    onRefreshWeather: () -> Unit = {}
+) {
     val meta = HolidayScheduleLogic.getWeatherMeta(weather.weatherCode)
     val weatherIcon = when (meta.kind) {
         WeatherConditionKind.SUNNY -> Icons.Rounded.WbSunny
         WeatherConditionKind.CLOUDY -> Icons.Rounded.Cloud
         WeatherConditionKind.RAINY -> Icons.Rounded.WaterDrop
     }
+    val updatedLabel = remember(weather.updatedAtEpochMs) {
+        if (weather.updatedAtEpochMs > 0L) {
+            val formatted = java.time.Instant.ofEpochMilli(weather.updatedAtEpochMs)
+                .atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US))
+            "আপডেট: ${AcademicScheduleLogic.toBengaliDigits(formatted)}"
+        } else {
+            "ট্যাপ করে আপডেট করুন"
+        }
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(AcademicTealTint.copy(alpha = 0.58f))
+            .clickable(onClick = onRefreshWeather)
             .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("home_bogura_weather"),
         verticalAlignment = Alignment.CenterVertically,
@@ -1384,6 +1405,25 @@ private fun BoguraWeatherStrip(weather: BoguraWeatherInfo) {
                         fontSize = 11.sp
                     ),
                     color = AcademicNavy
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "• $updatedLabel",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 9.5.sp
+                    ),
+                    color = AcademicTealDeep,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("home_weather_updated_label")
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = "আবহাওয়া রিফ্রেশ করুন",
+                    tint = AcademicTealDeep,
+                    modifier = Modifier.size(12.dp)
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))

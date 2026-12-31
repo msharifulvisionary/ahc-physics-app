@@ -5,12 +5,27 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.provider.CalendarContract
 import android.widget.Toast
 import com.example.data.remote.AppEndpoints
 import com.example.domain.model.AcademicScheduleLogic
+import com.example.domain.model.ExamSubjectItem
 
 object DeepLinkContract {
     const val EXTRA_ROUTE = "ahc_deep_link_route"
+
+    const val EXTRA_WIDGET_ACTION = "ahc_widget_action"
+    const val WIDGET_ACTION_DOWNLOAD = "download"
+    const val WIDGET_ACTION_SHARE = "share"
+    const val WIDGET_ACTION_CALENDAR = "calendar"
+    const val EXTRA_ACTION_URL = "ahc_widget_action_url"
+    const val EXTRA_ACTION_TITLE = "ahc_widget_action_title"
+    const val EXTRA_ACTION_BODY = "ahc_widget_action_body"
+    const val EXTRA_ACTION_DATE = "ahc_widget_action_date"
+    const val EXTRA_ACTION_START_TIME = "ahc_widget_action_start_time"
+    const val EXTRA_ACTION_END_TIME = "ahc_widget_action_end_time"
+    const val EXTRA_ACTION_DURATION_MIN = "ahc_widget_action_duration_min"
+    const val EXTRA_ACTION_LOCATION = "ahc_widget_action_location"
 
     // 5-tab navigation + floating More destinations
     const val ROUTE_DASHBOARD = "dashboard"
@@ -436,6 +451,61 @@ object ExternalLinks {
             ).show()
         }.onFailure {
             openHttpsUrl(context, safeUrl)
+        }
+    }
+
+    fun addExamToCalendar(
+        context: Context,
+        title: String,
+        dateIso: String,
+        startTime: String,
+        endTime: String,
+        durationMinutes: Int,
+        location: String,
+        description: String = ""
+    ) {
+        val startInstant = ExamExportUtils.parseBstExamInstant(dateIso, startTime, 9)
+        val endInstant = startInstant?.let {
+            ExamExportUtils.parseBstExamInstant(dateIso, endTime, 13)
+                ?: it.plusSeconds((durationMinutes.takeIf { d -> d > 0 } ?: 180) * 60L)
+        }
+        val insertIntent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.Events.TITLE, title)
+            if (location.isNotBlank()) {
+                putExtra(CalendarContract.Events.EVENT_LOCATION, location)
+            }
+            if (description.isNotBlank()) {
+                putExtra(CalendarContract.Events.DESCRIPTION, description)
+            }
+            if (startInstant != null) {
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startInstant.toEpochMilli())
+            }
+            if (endInstant != null) {
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endInstant.toEpochMilli())
+            }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.startActivity(insertIntent)
+        }.onFailure {
+            val dummySubject = ExamSubjectItem(
+                id = "widget_exam",
+                examId = "",
+                subjectName = title,
+                subjectCode = "",
+                subjectType = "",
+                examDate = dateIso,
+                examDay = "",
+                startTime = startTime,
+                endTime = endTime,
+                durationMinutes = durationMinutes,
+                roomNo = location,
+                fullMarks = "",
+                syllabusJson = "",
+                slug = ""
+            )
+            ExamExportUtils.exportIcsCalendar(context, title, listOf(dummySubject))
         }
     }
 }

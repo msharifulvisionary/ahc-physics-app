@@ -12,13 +12,15 @@
 
     <!-- Widget Labels & Descriptions -->
     <string name="widget_routine_name">AHC Class Routine</string>
-    <string name="widget_routine_description">Today\'s class routine with next class highlight</string>
-    <string name="widget_notice_name">AHC Notices</string>
-    <string name="widget_notice_description">Latest published department notices with refresh</string>
-    <string name="widget_study_name">AHC Study &amp; Exams</string>
-    <string name="widget_study_description">Upcoming exam countdown and academic updates</string>
-    <string name="widget_combined_name">AHC Academic Hub</string>
-    <string name="widget_combined_description">Routine, notice and exam countdown on your Home Screen</string>
+    <string name="widget_routine_description">Daily class routine with interactive day switcher and live highlight</string>
+    <string name="widget_notice_name">AHC Notice Board</string>
+    <string name="widget_notice_description">Latest department notices with view, download and share actions</string>
+    <string name="widget_study_name">AHC Exam Routine</string>
+    <string name="widget_study_description">Upcoming exam schedule, hall venue and quick calendar actions</string>
+    <string name="widget_combined_name">AHC Master Hub</string>
+    <string name="widget_combined_description">Unified routine, latest notice and exam overview on your Home Screen</string>
+    <string name="widget_calendar_name">AHC Academic Calendar</string>
+    <string name="widget_calendar_description">Monthly holidays, exams and interactive academic schedule calendar</string>
 
     <!-- Accessibility Content Descriptions -->
     <string name="cd_app_logo">AHC Physics Logo</string>

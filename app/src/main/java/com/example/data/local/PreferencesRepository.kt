@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AcademicYear
 import com.example.domain.model.BoguraWeatherInfo
 import com.example.domain.model.UserPreferences
+import com.example.domain.model.WidgetThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -32,6 +33,8 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
         val SYNC_INTERVAL_HOURS = intPreferencesKey("sync_interval_hours")
         val COMPACT_WIDGET_MODE = booleanPreferencesKey("compact_widget_mode")
+        val WIDGET_THEME_MODE = stringPreferencesKey("widget_theme_mode")
+        val WIDGET_OPACITY = doublePreferencesKey("widget_opacity")
         val MARQUEE_DURATION_SEC = intPreferencesKey("marquee_duration_sec")
 
         val WEATHER_TEMP_C = doublePreferencesKey("weather_temp_c")
@@ -51,7 +54,9 @@ class PreferencesRepository(private val context: Context) {
             importantNoticesOnly = prefs[Keys.IMPORTANT_NOTICES_ONLY] ?: false,
             autoSyncEnabled = prefs[Keys.AUTO_SYNC_ENABLED] ?: true,
             syncIntervalHours = prefs[Keys.SYNC_INTERVAL_HOURS] ?: 12,
-            compactWidgetMode = prefs[Keys.COMPACT_WIDGET_MODE] ?: false
+            compactWidgetMode = prefs[Keys.COMPACT_WIDGET_MODE] ?: false,
+            widgetTheme = WidgetThemeMode.fromCode(prefs[Keys.WIDGET_THEME_MODE]),
+            widgetOpacity = (prefs[Keys.WIDGET_OPACITY]?.toFloat() ?: 0.96f).coerceIn(0.40f, 1.0f)
         )
     }
 
@@ -102,6 +107,16 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setCompactWidgetMode(compact: Boolean) {
         context.ahcPreferencesDataStore.edit { it[Keys.COMPACT_WIDGET_MODE] = compact }
+    }
+
+    suspend fun setWidgetTheme(theme: WidgetThemeMode) {
+        context.ahcPreferencesDataStore.edit { it[Keys.WIDGET_THEME_MODE] = theme.code }
+    }
+
+    suspend fun setWidgetOpacity(opacity: Float) {
+        context.ahcPreferencesDataStore.edit {
+            it[Keys.WIDGET_OPACITY] = opacity.coerceIn(0.40f, 1.0f).toDouble()
+        }
     }
 
     suspend fun setMarqueeDurationSeconds(seconds: Int) {

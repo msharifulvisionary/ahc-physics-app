@@ -770,6 +770,8 @@ private fun InAppHttpsWebView(
                 webViewRef?.let { wv ->
                     wv.onPause()
                     wv.stopLoading()
+                    wv.webChromeClient = null
+                    wv.removeAllViews()
                     (wv.parent as? ViewGroup)?.removeView(wv)
                     wv.destroy()
                 }

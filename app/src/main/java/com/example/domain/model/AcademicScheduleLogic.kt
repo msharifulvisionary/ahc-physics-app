@@ -273,4 +273,102 @@ object AcademicScheduleLogic {
         if (trimmed.isEmpty()) return null
         return if (trimmed.startsWith("https://", ignoreCase = true)) trimmed else null
     }
+
+    fun containsBengaliScript(text: String): Boolean =
+        text.any { it in '\u0980'..'\u09FF' }
+
+    fun computeLiveClassProgressFraction(
+        routine: ClassRoutine,
+        now: LocalTime = LocalTime.now()
+    ): Float? {
+        val start = parseLocalTime(routine.startTime) ?: return null
+        val end = parseLocalTime(routine.endTime) ?: start.plusMinutes(45)
+        val totalMinutes = Duration.between(start, end).toMinutes().toFloat()
+        if (totalMinutes <= 0f) return null
+        if (now.isBefore(start) || !now.isBefore(end)) return null
+        val elapsedMinutes = Duration.between(start, now).toMinutes().toFloat()
+        return (elapsedMinutes / totalMinutes).coerceIn(0.05f, 0.98f)
+    }
+
+    fun cleanTeacherDisplayName(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val parenMatch = Regex("""^[A-Za-z]{1,4}\s*\(([^)]+)\)$""").find(trimmed)
+        if (parenMatch != null) {
+            return parenMatch.groupValues[1].trim()
+        }
+        return trimmed
+    }
+
+    fun teacherInitials(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return "TD"
+        val codePrefix = Regex("""^([A-Za-z]{1,3})\s*\(""").find(trimmed)?.groupValues?.getOrNull(1)
+        if (!codePrefix.isNullOrBlank()) return codePrefix.uppercase(Locale.US)
+        val cleaned = cleanTeacherDisplayName(trimmed)
+            .replace(Regex("""^(ড\.|প্রফেসর|অধ্যাপক|মোঃ|মো\.|Dr\.|Prof\.|Md\.?)\s+""", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val parts = cleaned.split(Regex("""\s+""")).filter { it.isNotBlank() }
+        return when {
+            parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}".uppercase(Locale.US)
+            parts.size == 1 -> parts[0].take(2).uppercase(Locale.US)
+            else -> "TD"
+        }
+    }
+
+    fun findNextScheduledClass(
+        allYearRoutines: List<ClassRoutine>,
+        holidays: List<AcademicHoliday>,
+        fromDate: LocalDate = LocalDate.now(),
+        now: LocalTime = LocalTime.now()
+    ): Pair<LocalDate, ClassRoutine>? {
+        if (allYearRoutines.isEmpty()) return null
+        for (offset in 0L..7L) {
+            val candidateDate = fromDate.plusDays(offset)
+            val holidayStatus = HolidayScheduleLogic.resolveDayHolidayStatus(candidateDate, holidays)
+            if (holidayStatus.isClosedDay) continue
+            val dayRoutines = allYearRoutines
+                .filter { it.dayOfWeek == candidateDate.dayOfWeek.value }
+                .sortedWith(compareBy<ClassRoutine>({ parseLocalTime(it.startTime) ?: LocalTime.MAX }, { it.sortOrder }, { it.id }))
+            for (item in dayRoutines) {
+                val cancelled = HolidayScheduleLogic.findOverlappingPartialHoliday(item, holidayStatus.partialHolidays) != null
+                if (cancelled) continue
+                val start = parseLocalTime(item.startTime)
+                if (offset == 0L && start != null && !now.isBefore(start)) {
+                    continue
+                }
+                return candidateDate to item
+            }
+        }
+        return null
+    }
+
+    fun isExamWeekActive(
+        examSubjects: List<ExamSubjectItem>,
+        exams: List<ExamInfo>,
+        today: LocalDate = LocalDate.now()
+    ): Boolean {
+        val horizon = today.plusDays(7)
+        val hasNearSubject = examSubjects.any { sub ->
+            val d = runCatching { LocalDate.parse(sub.examDate.trim().take(10)) }.getOrNull()
+            d != null && !d.isBefore(today) && !d.isAfter(horizon)
+        }
+        if (hasNearSubject) return true
+        return exams.any { ex ->
+            val d = parseInstant(ex.examDateIso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+                ?: runCatching { LocalDate.parse(ex.examDateIso.trim().take(10)) }.getOrNull()
+            d != null && !d.isBefore(today) && !d.isAfter(horizon)
+        }
+    }
+
+    fun formatCacheAgeLabel(lastSyncEpochMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+        if (lastSyncEpochMs <= 0L) return "Cached"
+        val diffMin = ((nowMs - lastSyncEpochMs).coerceAtLeast(0L)) / 60_000L
+        return when {
+            diffMin < 1L -> "Just now"
+            diffMin < 60L -> "${diffMin}m ago"
+            diffMin < 24L * 60L -> "${diffMin / 60L}h ago"
+            else -> "${diffMin / (24L * 60L)}d ago"
+        }
+    }
 }

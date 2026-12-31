@@ -303,4 +303,87 @@ object AcademicCalendarLogic {
             examDateCount = uniqueExamDates
         )
     }
+
+    data class CalendarDayBannerInfo(
+        val dateHeaderBn: String,
+        val primaryType: CalendarEventType?,
+        val badgeLabel: String,
+        val mainReasonText: String,
+        val resumeLineText: String
+    )
+
+    fun findNextClassResumeDate(
+        fromDate: LocalDate,
+        dbHolidays: List<AcademicHoliday>
+    ): LocalDate? {
+        for (offset in 1L..45L) {
+            val candidate = fromDate.plusDays(offset)
+            val status = HolidayScheduleLogic.resolveDayHolidayStatus(candidate, dbHolidays)
+            if (!status.isClosedDay) return candidate
+        }
+        return null
+    }
+
+    fun resolveDayBannerSummary(
+        date: LocalDate,
+        events: List<CalendarDayEvent>,
+        dbHolidays: List<AcademicHoliday>
+    ): CalendarDayBannerInfo {
+        val dateHeaderBn = formatFullDateWithWeekdayBn(date)
+        val priorityOrder = listOf(
+            CalendarEventType.EXAM,
+            CalendarEventType.GENERAL,
+            CalendarEventType.GOOGLE,
+            CalendarEventType.EXECUTIVE,
+            CalendarEventType.COLLEGE,
+            CalendarEventType.OPTIONAL_MUSLIM,
+            CalendarEventType.OPTIONAL_HINDU,
+            CalendarEventType.WEEKEND
+        )
+        val primary = priorityOrder.firstNotNullOfOrNull { type ->
+            events.firstOrNull { it.type == type }
+        }
+        val dayStatus = HolidayScheduleLogic.resolveDayHolidayStatus(date, dbHolidays)
+        val resumeDate = if (dayStatus.isClosedDay) {
+            findNextClassResumeDate(date, dbHolidays)
+        } else {
+            null
+        }
+        val resumeText = if (resumeDate != null) {
+            val dayName = AcademicScheduleLogic.dayOnlyBn(resumeDate.dayOfWeek)
+            val dateStr = formatDayMonthBn(resumeDate)
+            val yearBn = AcademicScheduleLogic.toBengaliDigits(resumeDate.year.toString())
+            "নিয়মিত ক্লাস শুরু: $dayName, $dateStr $yearBn"
+        } else {
+            ""
+        }
+
+        return when {
+            primary == null -> CalendarDayBannerInfo(
+                dateHeaderBn = dateHeaderBn,
+                primaryType = null,
+                badgeLabel = "নিয়মিত দিন",
+                mainReasonText = "বিভাগীয় ক্লাস ও একাডেমিক কার্যক্রম স্বাভাবিক চলবে",
+                resumeLineText = ""
+            )
+            primary.type == CalendarEventType.EXAM -> {
+                val timePart = if (primary.startTime.isNotBlank()) " · ${primary.startTime}" else ""
+                val hallPart = if (primary.roomNo.isNotBlank()) " (${primary.roomNo})" else ""
+                CalendarDayBannerInfo(
+                    dateHeaderBn = dateHeaderBn,
+                    primaryType = CalendarEventType.EXAM,
+                    badgeLabel = primary.type.badgeLabelBn,
+                    mainReasonText = "${primary.title}$timePart$hallPart",
+                    resumeLineText = resumeText
+                )
+            }
+            else -> CalendarDayBannerInfo(
+                dateHeaderBn = dateHeaderBn,
+                primaryType = primary.type,
+                badgeLabel = primary.type.badgeLabelBn,
+                mainReasonText = primary.title.ifBlank { primary.description },
+                resumeLineText = resumeText
+            )
+        }
+    }
 }

@@ -8,6 +8,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -49,6 +50,7 @@ class AcademicSyncWorker(
 object SyncScheduler {
     private const val PERIODIC_WORK_NAME = "ahc_physics_periodic_sync"
     private const val MANUAL_WORK_NAME = "ahc_physics_manual_sync"
+    private const val HOLIDAY_WORK_NAME = "ahc_physics_holiday_sync"
 
     fun schedulePeriodicSync(
         context: Context,
@@ -84,12 +86,36 @@ object SyncScheduler {
     fun enqueueManualSync(context: Context) {
         val wm = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
         val request = OneTimeWorkRequestBuilder<AcademicSyncWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
             .build()
 
         runCatching {
             wm.enqueueUniqueWork(
                 MANUAL_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
+    }
+
+    /**
+     * Triggered when an admin holiday/calendar push or manual widget refresh requests
+     * immediate sync of Calendar, Routine, and Master Hub widgets.
+     */
+    fun enqueueHolidayPrioritySync(context: Context) {
+        val wm = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<AcademicSyncWorker>()
+            .setConstraints(constraints)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+
+        runCatching {
+            wm.enqueueUniqueWork(
+                HOLIDAY_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,
                 request
             )

@@ -63,8 +63,16 @@ object SupabaseClientFactory {
 
     fun createWeatherApi(): WeatherApiService {
         val okHttp = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "AHCPhysicsAndroid/1.0")
+                    .build()
+                chain.proceed(req)
+            }
             .build()
 
         return Retrofit.Builder()

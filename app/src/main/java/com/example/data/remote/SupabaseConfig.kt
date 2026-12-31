@@ -37,7 +37,7 @@ object AppEndpoints {
     const val GOOGLE_CALENDAR_BD_ID = "en.bd#holiday@group.v.calendar.google.com"
     const val GOOGLE_CALENDAR_BASE_URL = "https://www.googleapis.com/"
     const val BOGURA_WEATHER_URL =
-        "https://api.open-meteo.com/v1/forecast?latitude=24.8481&longitude=89.3730&current=temperature_2m,weather_code,wind_speed_10m&daily=sunrise,sunset&timezone=auto"
+        "https://api.open-meteo.com/v1/forecast?latitude=24.8481&longitude=89.3730&current=temperature_2m,weather_code,wind_speed_10m&daily=sunrise,sunset&timezone=Asia%2FDhaka"
 
     // Compatibility aliases used across screens
     const val WEBSITE_ROUTINE_URL = WEBSITE_ROUTINE_BASE

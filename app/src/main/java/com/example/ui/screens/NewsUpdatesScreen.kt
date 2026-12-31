@@ -844,9 +844,9 @@ fun NewsDetailScreen(
                         Text(
                             text = AcademicScheduleLogic.toBengaliDigits(readerFontSizeSp.roundToInt().toString()),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMono,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 11.5.sp
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
                             ),
                             color = NewsVioletInk
                         )

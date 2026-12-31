@@ -2,11 +2,16 @@ package com.example.widget
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
@@ -21,7 +26,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
+import androidx.glance.unit.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -29,9 +34,11 @@ import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.layout.wrapContentSize
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -41,174 +48,70 @@ import com.example.R
 import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.toDomain
+import com.example.domain.model.AcademicHoliday
 import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.ClassRoutine
 import com.example.domain.model.DayHolidayStatus
 import com.example.domain.model.ExamCountdown
+import com.example.domain.model.ExamGalleryItem
+import com.example.domain.model.ExamGroup
+import com.example.domain.model.ExamInfo
+import com.example.domain.model.ExamSubjectItem
+import com.example.domain.model.GoogleHolidayItem
 import com.example.domain.model.HolidayScheduleLogic
 import com.example.domain.model.Notice
-import com.example.domain.model.StudyResource
 import com.example.domain.model.SyncMetadata
 import com.example.domain.model.SyncStatus
 import com.example.domain.model.UserPreferences
 import com.example.util.DeepLinkContract
+import com.example.util.ExamExportUtils
+import com.example.util.ExamSubjectStatus
+import com.example.util.ExternalLinks
 import com.example.worker.SyncScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 
-/**
- * Rich Cool Slate + Midnight Navy + Oceanic Teal palette for Glance Home Screen widgets.
- */
-object WidgetPalette {
-    val surfaceBg = ColorProvider(
-        day = Color(0xFFE6EEF8),
-        night = Color(0xFF091628)
-    )
-    val headerBg = ColorProvider(
-        day = Color(0xFF0B2244),
-        night = Color(0xFF07162C)
-    )
-    val headerActionBg = ColorProvider(
-        day = Color(0xFF143666),
-        night = Color(0xFF16325C)
-    )
-    val cardBg = ColorProvider(
-        day = Color(0xFFFCFDFE),
-        night = Color(0xFF142A4A)
-    )
-    val highlightCardBg = ColorProvider(
-        day = Color(0xFFD1FAF5),
-        night = Color(0xFF0D444B)
-    )
-    val urgentCardBg = ColorProvider(
-        day = Color(0xFFFEE2E2),
-        night = Color(0xFF450A0A)
-    )
-    val accentCyan = ColorProvider(
-        day = Color(0xFF0F766E),
-        night = Color(0xFF38BDF8)
-    )
-    val navyBadgeBg = ColorProvider(
-        day = Color(0xFF0B2244),
-        night = Color(0xFF1D4ED8)
-    )
-    val liveBadgeBg = ColorProvider(
-        day = Color(0xFF0D9488),
-        night = Color(0xFF0F766E)
-    )
-    val urgentBadgeBg = ColorProvider(
-        day = Color(0xFFDC2626),
-        night = Color(0xFF991B1B)
-    )
-    val urgentText = ColorProvider(
-        day = Color(0xFFDC2626),
-        night = Color(0xFFFCA5A5)
-    )
-    val onHeader = ColorProvider(
-        day = Color(0xFFFFFFFF),
-        night = Color(0xFFF8FAFC)
-    )
-    val onHeaderMuted = ColorProvider(
-        day = Color(0xFF38BDF8),
-        night = Color(0xFF7DD3FC)
-    )
-    val textPrimary = ColorProvider(
-        day = Color(0xFF0B172A),
-        night = Color(0xFFF1F5F9)
-    )
-    val textSecondary = ColorProvider(
-        day = Color(0xFF3E526D),
-        night = Color(0xFF94A3B8)
-    )
-    val badgePracticalBg = ColorProvider(
-        day = Color(0xFFE0E7FF),
-        night = Color(0xFF312E81)
-    )
-    val badgePracticalText = ColorProvider(
-        day = Color(0xFF4338CA),
-        night = Color(0xFFC7D2FE)
-    )
-}
+enum class WidgetSizeTier {
+    COMPACT_4X1,
+    COMPACT_2X2,
+    MEDIUM_4X2,
+    EXPANDED_4X3;
 
-@Composable
-fun WidgetBrandHeader(
-    title: String,
-    subtitle: String,
-    onHeaderClick: Action
-) {
-    Row(
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .background(WidgetPalette.headerBg)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .clickable(onHeaderClick),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = GlanceModifier
-                .size(28.dp)
-                .cornerRadius(8.dp)
-                .background(WidgetPalette.headerActionBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.img_ahc_logo),
-                contentDescription = "AHC Physics",
-                contentScale = ContentScale.Crop,
-                modifier = GlanceModifier
-                    .size(24.dp)
-                    .cornerRadius(6.dp)
-            )
-        }
-        Spacer(modifier = GlanceModifier.width(9.dp))
-        Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-                text = title,
-                style = TextStyle(
-                    color = WidgetPalette.onHeader,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = subtitle,
-                style = TextStyle(
-                    color = WidgetPalette.onHeaderMuted,
-                    fontSize = 10.sp
-                ),
-                maxLines = 1
-            )
-        }
-        Box(
-            modifier = GlanceModifier
-                .size(32.dp)
-                .cornerRadius(16.dp)
-                .background(WidgetPalette.headerActionBg)
-                .clickable(actionRunCallback<RefreshWidgetsAction>()),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_refresh),
-                contentDescription = "Refresh widget",
-                modifier = GlanceModifier.size(16.dp)
-            )
+    companion object {
+        fun resolve(size: DpSize): WidgetSizeTier = when {
+            size.height < 95.dp -> COMPACT_4X1
+            size.width < 225.dp -> COMPACT_2X2
+            size.height < 195.dp -> MEDIUM_4X2
+            else -> EXPANDED_4X3
         }
     }
 }
 
 data class WidgetSnapshot(
     val prefs: UserPreferences,
+    val colors: ResolvedWidgetColors,
+    val allYearRoutines: List<ClassRoutine>,
     val todayRoutines: List<ClassRoutine>,
     val currentClass: ClassRoutine?,
     val nextClass: ClassRoutine?,
+    val holidays: List<AcademicHoliday>,
+    val googleHolidays: List<GoogleHolidayItem>,
     val todayHolidayStatus: DayHolidayStatus,
     val notices: List<Notice>,
+    val totalRecentNoticeCount: Int,
     val nextExam: ExamCountdown?,
-    val latestStudyUpdates: List<StudyResource>,
+    val examGroups: List<ExamGroup>,
+    val examSubjects: List<ExamSubjectItem>,
+    val examGallery: List<ExamGalleryItem>,
+    val upcomingExamSubject: ExamSubjectItem?,
+    val previousExamSubject: ExamSubjectItem?,
+    val isExamWeek: Boolean,
     val syncMetadata: SyncMetadata,
-    val isBackendConfigured: Boolean
+    val isBackendConfigured: Boolean,
+    val isOffline: Boolean,
+    val cacheAgeLabel: String
 )
 
 object WidgetDataLoader {
@@ -219,17 +122,22 @@ object WidgetDataLoader {
         val dao = db.academicDao()
         val prefsRepo = PreferencesRepository(context)
         val prefs = prefsRepo.getSnapshot()
+        val colors = WidgetThemeEngine.resolveColors(
+            context = context,
+            themeMode = prefs.widgetTheme,
+            opacity = prefs.widgetOpacity
+        )
 
         val app = context.applicationContext as? AHCPhysicsApplication
         val isConfigured = app?.container?.academicRepository?.isBackendConfigured ?: false
 
         val todayDate = LocalDate.now()
-        val todayDow = todayDate.dayOfWeek.value
         val holidays = dao.getHolidaysSnapshot().map { it.toDomain() }
+        val googleHolidays = dao.getGoogleHolidaysSnapshot().map { it.toDomain() }
         val todayHolidayStatus = HolidayScheduleLogic.resolveDayHolidayStatus(todayDate, holidays)
 
-        val allToday = dao.getRoutinesForDaySnapshot(todayDow).map { it.toDomain() }
-        val filteredToday = allToday.filter { item ->
+        val allRoutines = dao.getAllRoutinesSnapshot().map { it.toDomain() }
+        val allYearRoutines = allRoutines.filter { item ->
             val yearMatches = item.academicYear.equals(prefs.academicYear.code, ignoreCase = true) ||
                 item.academicYear.equals("all", ignoreCase = true)
             val sessionMatches = prefs.academicSession.equals("All", ignoreCase = true) ||
@@ -237,14 +145,15 @@ object WidgetDataLoader {
                 item.session.equals(prefs.academicSession, ignoreCase = true)
             yearMatches && sessionMatches
         }
-        val highlight = AcademicScheduleLogic.resolveTodayHighlight(filteredToday)
+        val todayList = allYearRoutines.filter { it.dayOfWeek == todayDate.dayOfWeek.value }
+        val highlight = AcademicScheduleLogic.resolveTodayHighlight(todayList)
 
-        val allNotices = dao.getLatestNoticesSnapshot(10).map { it.toDomain() }
+        val allNotices = dao.getLatestNoticesSnapshot(12).map { it.toDomain() }
         val filteredNotices = if (prefs.importantNoticesOnly) {
             allNotices.filter { it.category.code == "important" }.ifEmpty { allNotices }
         } else {
             allNotices
-        }.take(3)
+        }
 
         val exams = dao.getExamsSnapshot().map { it.toDomain() }.filter { exam ->
             exam.academicYear.equals(prefs.academicYear.code, ignoreCase = true) ||
@@ -253,7 +162,20 @@ object WidgetDataLoader {
         }
         val nextExam = AcademicScheduleLogic.nextUpcomingExam(exams)
 
-        val study = dao.getStudyResourcesSnapshot(5).map { it.toDomain() }
+        val examGroups = dao.getExamGroupsSnapshot().map { it.toDomain() }
+        val examSubjects = dao.getExamSubjectsSnapshot().map { it.toDomain() }
+        val examGallery = dao.getExamGallerySnapshot().map { it.toDomain() }
+
+        val nowInstant = Instant.now()
+        val upcomingSubject = examSubjects.firstOrNull {
+            ExamExportUtils.resolveSubjectStatus(it, nowInstant) != ExamSubjectStatus.COMPLETED
+        } ?: examSubjects.lastOrNull()
+
+        val previousSubject = examSubjects.lastOrNull {
+            ExamExportUtils.resolveSubjectStatus(it, nowInstant) == ExamSubjectStatus.COMPLETED
+        }?.takeIf { it.id != upcomingSubject?.id }
+
+        val isExamWeek = AcademicScheduleLogic.isExamWeekActive(examSubjects, exams, todayDate)
 
         val syncMeta = dao.getSyncMetadataSnapshot("global")?.toDomain() ?: SyncMetadata(
             entityKey = "global",
@@ -262,33 +184,286 @@ object WidgetDataLoader {
             lastMessage = if (isConfigured) "Not synced yet" else "Setup required"
         )
 
+        val networkConnected = isNetworkConnected(context)
+        val isOffline = !networkConnected || syncMeta.lastStatus == SyncStatus.OFFLINE
+        val cacheAge = AcademicScheduleLogic.formatCacheAgeLabel(syncMeta.lastSuccessEpochMs)
+
         WidgetSnapshot(
             prefs = prefs,
+            colors = colors,
+            allYearRoutines = allYearRoutines,
             todayRoutines = highlight.orderedToday,
             currentClass = highlight.currentClass,
             nextClass = highlight.nextClass,
+            holidays = holidays,
+            googleHolidays = googleHolidays,
             todayHolidayStatus = todayHolidayStatus,
-            notices = filteredNotices,
+            notices = filteredNotices.take(4),
+            totalRecentNoticeCount = filteredNotices.size.coerceAtMost(9),
             nextExam = nextExam,
-            latestStudyUpdates = study,
+            examGroups = examGroups,
+            examSubjects = examSubjects,
+            examGallery = examGallery,
+            upcomingExamSubject = upcomingSubject,
+            previousExamSubject = previousSubject,
+            isExamWeek = isExamWeek,
             syncMetadata = syncMeta,
-            isBackendConfigured = isConfigured
+            isBackendConfigured = isConfigured,
+            isOffline = isOffline,
+            cacheAgeLabel = cacheAge
         )
+    }
+
+    private fun isNetworkConnected(context: Context): Boolean {
+        return runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return true
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }.getOrDefault(true)
     }
 
     fun openRouteAction(context: Context, route: String): Action {
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(DeepLinkContract.EXTRA_ROUTE, route)
+        }
+        return actionStartActivity(intent)
+    }
+
+    fun openNoticeAttachmentAction(context: Context, notice: Notice): Action {
+        val resolvedUrl = ExternalLinks.resolveMediaUrl(notice.attachmentUrl)
+        val route = when {
+            resolvedUrl != null && ExternalLinks.isPdfUrl(notice.attachmentUrl) ->
+                DeepLinkContract.pdfViewerRoute(resolvedUrl, notice.title)
+            resolvedUrl != null ->
+                DeepLinkContract.attachmentViewerRoute(resolvedUrl, notice.title)
+            else -> DeepLinkContract.noticeDetailRoute(notice.id)
+        }
+        return openRouteAction(context, route)
+    }
+
+    fun downloadAction(context: Context, url: String, title: String): Action {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(DeepLinkContract.EXTRA_WIDGET_ACTION, DeepLinkContract.WIDGET_ACTION_DOWNLOAD)
+            putExtra(DeepLinkContract.EXTRA_ACTION_URL, url)
+            putExtra(DeepLinkContract.EXTRA_ACTION_TITLE, title)
+        }
+        return actionStartActivity(intent)
+    }
+
+    fun shareAction(context: Context, title: String, body: String, url: String): Action {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(DeepLinkContract.EXTRA_WIDGET_ACTION, DeepLinkContract.WIDGET_ACTION_SHARE)
+            putExtra(DeepLinkContract.EXTRA_ACTION_TITLE, title)
+            putExtra(DeepLinkContract.EXTRA_ACTION_BODY, body)
+            putExtra(DeepLinkContract.EXTRA_ACTION_URL, url)
+        }
+        return actionStartActivity(intent)
+    }
+
+    fun calendarAction(context: Context, subject: ExamSubjectItem): Action {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(DeepLinkContract.EXTRA_WIDGET_ACTION, DeepLinkContract.WIDGET_ACTION_CALENDAR)
+            putExtra(DeepLinkContract.EXTRA_ACTION_TITLE, "${subject.subjectName} (${subject.subjectCode})")
+            putExtra(DeepLinkContract.EXTRA_ACTION_DATE, subject.examDate)
+            putExtra(DeepLinkContract.EXTRA_ACTION_START_TIME, subject.startTime)
+            putExtra(DeepLinkContract.EXTRA_ACTION_END_TIME, subject.endTime)
+            putExtra(DeepLinkContract.EXTRA_ACTION_DURATION_MIN, subject.durationMinutes)
+            putExtra(DeepLinkContract.EXTRA_ACTION_LOCATION, subject.roomNo.ifBlank { "Dept. of Physics, AHC" })
+            putExtra(DeepLinkContract.EXTRA_ACTION_BODY, "${subject.subjectType} • Marks: ${subject.fullMarks}")
         }
         return actionStartActivity(intent)
     }
 }
 
+@Composable
+fun WidgetCustomText(
+    context: Context,
+    text: String,
+    fontSp: Float,
+    color: Color,
+    bold: Boolean = false,
+    maxWidthDp: Int = 240,
+    maxLines: Int = 1,
+    modifier: GlanceModifier = GlanceModifier
+) {
+    val bmp = if (maxLines <= 1) {
+        WidgetTextBitmapRenderer.renderSingleLine(context, text, fontSp, color, bold, maxWidthDp)
+    } else {
+        WidgetTextBitmapRenderer.renderMultiLine(context, text, fontSp, color, bold, maxWidthDp, maxLines)
+    }
+    Image(
+        provider = ImageProvider(bmp),
+        contentDescription = text,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.wrapContentSize()
+    )
+}
+
 /**
- * Zero-argument ActionCallback required by Glance RunCallbackAction.
- * Triggers immediate background refresh and updates all widget states.
+ * Unified Slim Brand Header shared by all 4 AHC Physics home-screen widgets:
+ * 28dp rounded-square Teal (#0F766E) atom badge + Fraunces "AHC Physics" + subtitle,
+ * right contextual slot, optional offline badge, and 18dp refresh icon.
  */
+@Composable
+fun WidgetUnifiedHeader(
+    context: Context,
+    subtitle: String,
+    colors: ResolvedWidgetColors,
+    isOffline: Boolean,
+    cacheAgeLabel: String,
+    compact: Boolean = false,
+    onHeaderClick: Action,
+    rightBadgeContent: @Composable () -> Unit
+) {
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .clickable(onHeaderClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Brand Badge (28dp rounded square, 8dp radius)
+        Box(
+            modifier = GlanceModifier
+                .size(if (compact) 24.dp else 28.dp)
+                .cornerRadius(8.dp)
+                .background(colors.cp(colors.brandTeal)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_atom_white),
+                contentDescription = "AHC Physics",
+                modifier = GlanceModifier.size(if (compact) 15.dp else 18.dp)
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.width(9.dp))
+
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            WidgetCustomText(
+                context = context,
+                text = "AHC Physics",
+                fontSp = if (compact) 12.5f else 14f,
+                color = colors.textPrimary,
+                bold = true,
+                maxWidthDp = 128,
+                maxLines = 1
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (AcademicScheduleLogic.containsBengaliScript(subtitle)) {
+                    WidgetCustomText(
+                        context = context,
+                        text = subtitle,
+                        fontSp = if (compact) 9.5f else 10.5f,
+                        color = colors.textSecondary,
+                        bold = false,
+                        maxWidthDp = if (isOffline && !compact) 114 else 132,
+                        maxLines = 1
+                    )
+                } else {
+                    Text(
+                        text = subtitle,
+                        style = TextStyle(
+                            color = colors.cp(colors.textSecondary),
+                            fontSize = if (compact) 9.5.sp else 10.5.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+                if (isOffline && !compact) {
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                    Box(
+                        modifier = GlanceModifier
+                            .background(colors.cp(colors.warnBadgeBg))
+                            .cornerRadius(6.dp)
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "Offline · $cacheAgeLabel",
+                            style = TextStyle(
+                                color = colors.cp(colors.warnBadgeText),
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        rightBadgeContent()
+
+        Spacer(modifier = GlanceModifier.width(6.dp))
+
+        // Minimal Refresh Icon Button
+        Box(
+            modifier = GlanceModifier
+                .size(28.dp)
+                .cornerRadius(14.dp)
+                .background(colors.cp(colors.pillBg))
+                .clickable(actionRunCallback<RefreshWidgetsAction>()),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_refresh_vec),
+                contentDescription = "Refresh widget",
+                colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
+                modifier = GlanceModifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun WidgetPillBadge(
+    text: String,
+    bgColor: Color,
+    textColor: Color,
+    fontSp: Int = 9,
+    horizontalPadDp: Int = 7,
+    verticalPadDp: Int = 2,
+    bold: Boolean = true,
+    onClick: Action? = null
+) {
+    val mod = GlanceModifier
+        .background(ColorProvider(bgColor))
+        .cornerRadius(8.dp)
+        .padding(horizontal = horizontalPadDp.dp, vertical = verticalPadDp.dp)
+        .let { if (onClick != null) it.clickable(onClick) else it }
+    Box(
+        modifier = mod,
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                color = ColorProvider(textColor),
+                fontSize = fontSp.sp,
+                fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun WidgetThinDivider(color: Color, verticalPadDp: Dp = 6.dp) {
+    Spacer(modifier = GlanceModifier.height(verticalPadDp))
+    Box(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(ColorProvider(color))
+    ) {}
+    Spacer(modifier = GlanceModifier.height(verticalPadDp))
+}
+
 class RefreshWidgetsAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
@@ -310,7 +485,8 @@ object WidgetUpdater {
             RoutineWidget(),
             NoticeWidget(),
             StudyWidget(),
-            CombinedWidget()
+            CombinedWidget(),
+            CalendarWidget()
         )
 
         for (widget in widgets) {

@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -147,6 +148,7 @@ fun CampusAndLocationCard(
     var selectedLocationId by remember(resolvedLocations) {
         mutableStateOf(resolvedLocations.firstOrNull { it.id == "physics" }?.id ?: resolvedLocations.firstOrNull()?.id)
     }
+    var mapResetTrigger by remember { mutableIntStateOf(0) }
     val selectedLocation = resolvedLocations.firstOrNull { it.id == selectedLocationId }
 
     Surface(
@@ -279,17 +281,15 @@ fun CampusAndLocationCard(
                     CampusMapTab.CAMPUS -> CampusInteractiveMapTab(
                         locations = resolvedLocations,
                         selectedLocation = selectedLocation,
+                        resetTrigger = mapResetTrigger,
                         onSelectLocation = { selectedLocationId = it.id },
                         onResetSelection = {
                             selectedLocationId = resolvedLocations.firstOrNull { it.id == "physics" }?.id
                                 ?: resolvedLocations.firstOrNull()?.id
+                            mapResetTrigger++
                         },
                         onOpenFullMap = {
                             onOpenInAppLink(AppEndpoints.WEBSITE_CAMPUS_MAP_URL, "ক্যাম্পাস ম্যাপ")
-                        },
-                        onOpenDirections = { item ->
-                            val dirUrl = "https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}"
-                            ExternalLinks.openWebUrl(context, dirUrl)
                         }
                     )
 
@@ -390,10 +390,10 @@ fun CampusAndLocationCard(
 private fun CampusInteractiveMapTab(
     locations: List<CampusLocationItem>,
     selectedLocation: CampusLocationItem?,
+    resetTrigger: Int,
     onSelectLocation: (CampusLocationItem) -> Unit,
     onResetSelection: () -> Unit,
-    onOpenFullMap: () -> Unit,
-    onOpenDirections: (CampusLocationItem) -> Unit
+    onOpenFullMap: () -> Unit
 ) {
     val countBn = AcademicScheduleLogic.toBengaliDigits(locations.size.toString())
 
@@ -483,209 +483,19 @@ private fun CampusInteractiveMapTab(
             }
         }
 
-        // Offline-safe native Compose coordinate map
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = CardSurface,
-            border = BorderStroke(1.dp, CampusEmeraldBorder),
+        // Real interactive OpenStreetMap tile map
+        CampusOpenStreetMapView(
+            locations = locations,
+            selectedLocationId = selectedLocation?.id,
+            resetTrigger = resetTrigger,
+            onPinSelected = { id ->
+                locations.firstOrNull { it.id == id }?.let(onSelectLocation)
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
+                .height(250.dp)
                 .testTag("campus_interactive_map_canvas")
-        ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val minLat = locations.minOfOrNull { it.latitude } ?: (DefaultCampusLocations.CENTER_LATITUDE - 0.001)
-                val maxLat = locations.maxOfOrNull { it.latitude } ?: (DefaultCampusLocations.CENTER_LATITUDE + 0.001)
-                val minLng = locations.minOfOrNull { it.longitude } ?: (DefaultCampusLocations.CENTER_LONGITUDE - 0.001)
-                val maxLng = locations.maxOfOrNull { it.longitude } ?: (DefaultCampusLocations.CENTER_LONGITUDE + 0.001)
-                val latSpan = (maxLat - minLat).coerceAtLeast(0.0008)
-                val lngSpan = (maxLng - minLng).coerceAtLeast(0.0008)
-
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    // Subtle campus lawn & path canvas
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                CampusEmeraldStart,
-                                Color(0xFFF6FBF8),
-                                CampusEmeraldEnd.copy(alpha = 0.75f)
-                            )
-                        )
-                    )
-
-                    // Grid lines
-                    val gridStroke = Stroke(width = 1f)
-                    val cols = 6
-                    val rows = 4
-                    for (i in 1 until cols) {
-                        val x = size.width * i / cols
-                        drawLine(
-                            color = CampusEmeraldBorder.copy(alpha = 0.45f),
-                            start = Offset(x, 0f),
-                            end = Offset(x, size.height),
-                            strokeWidth = 1f
-                        )
-                    }
-                    for (j in 1 until rows) {
-                        val y = size.height * j / rows
-                        drawLine(
-                            color = CampusEmeraldBorder.copy(alpha = 0.45f),
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1f
-                        )
-                    }
-
-                    // Stylized campus boundary & main walkways
-                    drawRoundRect(
-                        color = CampusEmeraldBorder.copy(alpha = 0.75f),
-                        topLeft = Offset(size.width * 0.08f, size.height * 0.1f),
-                        size = Size(size.width * 0.84f, size.height * 0.8f),
-                        cornerRadius = CornerRadius(24f, 24f),
-                        style = Stroke(
-                            width = 2.5f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                        )
-                    )
-
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.88f),
-                        start = Offset(size.width * 0.14f, size.height * 0.78f),
-                        end = Offset(size.width * 0.86f, size.height * 0.24f),
-                        strokeWidth = 8f
-                    )
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.78f),
-                        start = Offset(size.width * 0.5f, size.height * 0.12f),
-                        end = Offset(size.width * 0.5f, size.height * 0.88f),
-                        strokeWidth = 5f
-                    )
-
-                    // Subtle campus center ring
-                    val cx = (((DefaultCampusLocations.CENTER_LONGITUDE - minLng) / lngSpan).toFloat().coerceIn(0.15f, 0.85f)) * size.width
-                    val cy = (1f - ((DefaultCampusLocations.CENTER_LATITUDE - minLat) / latSpan).toFloat().coerceIn(0.15f, 0.85f)) * size.height
-                    drawCircle(
-                        color = SuccessEmerald.copy(alpha = 0.14f),
-                        radius = 44f,
-                        center = Offset(cx, cy)
-                    )
-                    drawCircle(
-                        color = SuccessEmerald.copy(alpha = 0.35f),
-                        radius = 44f,
-                        center = Offset(cx, cy),
-                        style = gridStroke
-                    )
-                }
-
-                // North compass badge
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, CampusEmeraldBorder),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(28.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "N",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            ),
-                            color = CampusEmeraldInk
-                        )
-                    }
-                }
-
-                // Category label pill top-left
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color.White.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, CampusEmeraldBorder),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Navigation,
-                            contentDescription = null,
-                            tint = SuccessEmerald,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Text(
-                            text = "নিউ ক্যাম্পাস",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 9.5.sp
-                            ),
-                            color = CampusEmeraldInk
-                        )
-                    }
-                }
-
-                // Interactive plotted location pins
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val widthPx = with(density) { maxWidth.toPx() }
-                val heightPx = with(density) { maxHeight.toPx() }
-                val padX = widthPx * 0.14f
-                val padY = heightPx * 0.22f
-                val pinHalfPx = with(density) { 24.dp.toPx() }
-
-                locations.forEach { loc ->
-                    val normX = ((loc.longitude - minLng) / lngSpan).toFloat().coerceIn(0f, 1f)
-                    val normY = (1f - ((loc.latitude - minLat) / latSpan).toFloat().coerceIn(0f, 1f))
-                    val px = (padX + normX * (widthPx - padX * 2f) - pinHalfPx).roundToInt()
-                    val py = (padY + normY * (heightPx - padY * 1.85f) - pinHalfPx).roundToInt()
-                    val isSelected = loc.id == selectedLocation?.id
-                    val pinColor = loc.category.markerColor()
-
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .offset { IntOffset(px, py) }
-                            .minimumInteractiveComponentSize()
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .clickable { onSelectLocation(loc) }
-                            .testTag("campus_map_pin_${loc.id}")
-                    ) {
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(pinColor.copy(alpha = 0.22f))
-                                    .border(1.5.dp, pinColor.copy(alpha = 0.7f), CircleShape)
-                            )
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = pinColor,
-                            border = BorderStroke(2.dp, Color.White),
-                            shadowElevation = if (isSelected) 4.dp else 2.dp,
-                            modifier = Modifier.size(if (isSelected) 28.dp else 22.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = loc.category.markerIcon(),
-                                    contentDescription = loc.name,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(if (isSelected) 15.dp else 12.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        )
 
         // Category legend
         FlowRow(
@@ -851,38 +661,6 @@ private fun CampusInteractiveMapTab(
                                 color = InkSecondary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(9.dp),
-                        color = SuccessEmerald.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(9.dp))
-                            .clickable { onOpenDirections(item) }
-                            .testTag("campus_pin_directions_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Directions,
-                                contentDescription = "ডিরেকশন",
-                                tint = CampusEmeraldInk,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "ডিরেকশন",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp
-                                ),
-                                color = CampusEmeraldInk
                             )
                         }
                     }

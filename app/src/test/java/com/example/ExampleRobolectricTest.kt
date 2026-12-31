@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -617,8 +619,12 @@ class PopulatedScreensRobolectricTest {
     // 1. Campus & Location: tabs switch cleanly + counter + pin selection
     composeRule.onNodeWithTag("home_campus_location_card").assertIsDisplayed()
     composeRule.onNodeWithText("ক্যাম্পাসের মোট ২টি গুরুত্বপূর্ণ স্থান চিহ্নিত").assertIsDisplayed()
+    composeRule.onNodeWithTag("campus_osm_zoom_in").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("campus_osm_zoom_out").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("campus_map_pin_admin").assertIsDisplayed().performClick()
     composeRule.onNodeWithTag("campus_quick_chip_admin").assertIsDisplayed().performClick()
     composeRule.onNodeWithTag("campus_selected_pin_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("campus_pin_directions_button").assertDoesNotExist()
     composeRule.onNodeWithTag("campus_tab_location").assertIsDisplayed().performClick()
     composeRule.onNodeWithTag("campus_address_tab_content").assertIsDisplayed()
     composeRule.onNodeWithTag("campus_address_call_button").assertIsDisplayed()
@@ -872,7 +878,375 @@ class PopulatedScreensRobolectricTest {
       .performScrollToNode(androidx.compose.ui.test.hasAnyDescendant(hasTestTag("blood_emergency_banks_card")))
     composeRule.onNodeWithTag("blood_emergency_banks_card").performScrollTo().assertIsDisplayed()
   }
+
+  @Test
+  fun `english year labels widget previews teacher photo popup and subject index cleanup work`() {
+    // 1. Academic Year short labels must be strictly English-only
+    org.junit.Assert.assertEquals("1st", com.example.domain.model.AcademicYear.FIRST.shortLabel)
+    org.junit.Assert.assertEquals("2nd", com.example.domain.model.AcademicYear.SECOND.shortLabel)
+    org.junit.Assert.assertEquals("3rd", com.example.domain.model.AcademicYear.THIRD.shortLabel)
+    org.junit.Assert.assertEquals("4th", com.example.domain.model.AcademicYear.FOURTH.shortLabel)
+    org.junit.Assert.assertEquals("Masters", com.example.domain.model.AcademicYear.MASTERS.shortLabel)
+
+    val mode = androidx.compose.runtime.mutableIntStateOf(0)
+    val state = com.example.ui.viewmodel.AppUiState(
+      teachers = listOf(
+        com.example.domain.model.TeacherItem(
+          id = "tp1",
+          name = "Dr. Test Teacher",
+          designation = "Professor",
+          qualification = "Ph.D",
+          phone = "01700000000",
+          facebookLink = "https://facebook.com/test",
+          photoUrl = "https://ahcphysics.pro.bd/photo.jpg"
+        )
+      ),
+      syllabusSubjects = listOf(
+        com.example.domain.model.SyllabusSubjectItem(
+          id = "sub_idx",
+          academicYear = "1st",
+          yearGroupLabel = "1st Year",
+          subjectName = "Mechanics",
+          subjectCode = "212701",
+          indexLink = "https://ahcphysics.pro.bd/index.pdf",
+          syllabusImageUrl = "https://ahcphysics.pro.bd/sheet.jpg",
+          chapters = emptyList()
+        )
+      )
+    )
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        when (mode.intValue) {
+          0 -> androidx.compose.foundation.layout.Column {
+            com.example.ui.components.RoutineWidgetPreview(uiState = state)
+            com.example.ui.components.NoticeWidgetPreview(uiState = state)
+            com.example.ui.components.StudyWidgetPreview(uiState = state)
+            com.example.ui.components.CombinedWidgetPreview(uiState = state)
+          }
+          1 -> com.example.ui.screens.TeachersScreen(
+            uiState = state,
+            onBack = {},
+            onSyncNow = {},
+            onOpenInAppLink = { _, _ -> }
+          )
+          else -> com.example.ui.screens.SubjectIndexScreen(
+            uiState = state,
+            onBack = {},
+            onSyncNow = {},
+            onOpenAttachment = { _, _ -> }
+          )
+        }
+      }
+    }
+
+    // 2. All 4 Settings widget previews render cleanly
+    composeRule.onNodeWithTag("preview_routine_widget").assertExists()
+    composeRule.onNodeWithTag("preview_notice_widget").assertExists()
+    composeRule.onNodeWithTag("preview_study_widget").assertExists()
+    composeRule.onNodeWithTag("preview_combined_widget").assertExists()
+
+    // 3. Tapping teacher photo opens mobile-friendly preview dialog
+    mode.intValue = 1
+    composeRule.onNodeWithTag("teacher_profile_card_tp1_photo", useUnmergedTree = true).performClick()
+    composeRule.onNodeWithTag("profile_photo_preview_dialog").assertIsDisplayed()
+    composeRule.onNodeWithTag("profile_photo_preview_close").performClick()
+    composeRule.onNodeWithTag("profile_photo_preview_dialog").assertDoesNotExist()
+
+    // 4. Subject Index card no longer renders the "সূচিপত্র" button
+    mode.intValue = 2
+    composeRule.onNodeWithTag("subject_index_year_card_1st").performClick()
+    composeRule.onNodeWithTag("subject_index_card_sub_idx").assertIsDisplayed().performClick()
+    composeRule.onNodeWithText("শীট দেখুন").assertIsDisplayed()
+    composeRule.onNodeWithText("ডাউনলোড").assertIsDisplayed()
+    composeRule.onNodeWithText("সূচিপত্র").assertDoesNotExist()
+  }
+
+  @Test
+  fun `redesigned widgets themes fonts smart context modes and settings previews work properly`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+
+    // 1. Theme engine & opacity clamping
+    val light = com.example.widget.WidgetThemeEngine.resolveColors(
+      context = context,
+      themeMode = com.example.domain.model.WidgetThemeMode.LIGHT_MINIMAL,
+      opacity = 0.20f // clamps to 0.40f
+    )
+    val amoled = com.example.widget.WidgetThemeEngine.resolveColors(
+      context = context,
+      themeMode = com.example.domain.model.WidgetThemeMode.AMOLED_BLACK,
+      opacity = 1.0f
+    )
+    assertTrue("Opacity must clamp at minimum 0.40f", light.outerBg.alpha in 0.39f..0.41f)
+    assertTrue("AMOLED theme must be marked dark", amoled.isDark)
+
+    // 2. Bitmap typography renderer (Fraunces + Anek Bangla, compact Binder payload)
+    val enBmp = com.example.widget.WidgetTextBitmapRenderer.renderSingleLine(
+      context = context,
+      text = "AHC Physics",
+      fontSp = 14f,
+      color = androidx.compose.ui.graphics.Color(0xFF0F172A),
+      bold = true
+    )
+    val bnBmp = com.example.widget.WidgetTextBitmapRenderer.renderMultiLine(
+      context = context,
+      text = "দুর্গাপূজা ও ক্লাস বন্ধ সংক্রান্ত জরুরি বিজ্ঞপ্তি",
+      fontSp = 12f,
+      color = androidx.compose.ui.graphics.Color(0xFF0F172A),
+      bold = true
+    )
+    assertTrue("English bitmap must render non-empty", enBmp.width > 10 && enBmp.height > 8)
+    assertTrue("Bengali bitmap must render non-empty", bnBmp.width > 10 && bnBmp.height > 8)
+    assertTrue("Bitmap allocation must stay tiny (< 100KB each)", enBmp.allocationByteCount < 100_000 && bnBmp.allocationByteCount < 150_000)
+
+    // 3. Smart Context Logic: Live progress, Teacher initials, Holiday next class, Exam week
+    val sampleClass = com.example.domain.model.ClassRoutine(
+      id = "r_live",
+      academicYear = "2nd",
+      session = "2024-25",
+      dayOfWeek = 7, // Sunday
+      subjectName = "Classical Mechanics",
+      subjectCode = "PHY-201",
+      teacherName = "EA (Ebona Aziz Sohel)",
+      roomNumber = "201",
+      startTime = "09:00",
+      endTime = "10:00",
+      classType = com.example.domain.model.ClassType.THEORY,
+      updatedAt = ""
+    )
+    val halfProgress = com.example.domain.model.AcademicScheduleLogic.computeLiveClassProgressFraction(
+      sampleClass,
+      java.time.LocalTime.of(9, 30)
+    )
+    assertTrue("Expected ~0.5 live progress at 9:30, got $halfProgress", halfProgress != null && halfProgress in 0.45f..0.55f)
+    assertTrue(
+      "Expected null progress outside class time",
+      com.example.domain.model.AcademicScheduleLogic.computeLiveClassProgressFraction(
+        sampleClass,
+        java.time.LocalTime.of(10, 15)
+      ) == null
+    )
+    assertTrue(
+      "Initials must extract EA",
+      com.example.domain.model.AcademicScheduleLogic.teacherInitials(sampleClass.teacherName) == "EA"
+    )
+    assertTrue(
+      "Clean name must strip prefix code",
+      com.example.domain.model.AcademicScheduleLogic.cleanTeacherDisplayName(sampleClass.teacherName) == "Ebona Aziz Sohel"
+    )
+
+    // Holiday lookahead from Friday 2027-01-01 must skip Fri/Sat weekend and find Sunday 2027-01-03 class
+    val nextClassOnFriday = com.example.domain.model.AcademicScheduleLogic.findNextScheduledClass(
+      allYearRoutines = listOf(sampleClass),
+      holidays = emptyList(),
+      fromDate = java.time.LocalDate.of(2027, 1, 1),
+      now = java.time.LocalTime.of(10, 0)
+    )
+    assertTrue(
+      "Must find Sunday class across weekend",
+      nextClassOnFriday != null && nextClassOnFriday.first == java.time.LocalDate.of(2027, 1, 3)
+    )
+
+    val nearSubject = com.example.domain.model.ExamSubjectItem(
+      id = "ex_near",
+      examId = "eg_1",
+      subjectName = "Information & Communication Tech",
+      subjectCode = "216601",
+      subjectType = "Non-Major",
+      examDate = "2026-08-04",
+      examDay = "Tuesday",
+      startTime = "2:00 PM",
+      endTime = "5:00 PM",
+      durationMinutes = 180,
+      roomNo = "Shah Sultan College",
+      fullMarks = "60",
+      syllabusJson = "",
+      slug = "ict"
+    )
+    assertTrue(
+      "Exam week must be active within 7 days",
+      com.example.domain.model.AcademicScheduleLogic.isExamWeekActive(
+        examSubjects = listOf(nearSubject),
+        exams = emptyList(),
+        today = java.time.LocalDate.of(2026, 8, 1)
+      )
+    )
+
+    // 4. UI verification of redesigned Settings previews + Theme selector + strict rules
+    val sampleNotice = com.example.domain.model.Notice(
+      id = "n_pdf",
+      title = "Mandatory Functional English (Paper-I) course added",
+      summary = "Effective for NU Honours 2nd Year.",
+      body = "Official circular.",
+      category = com.example.domain.model.NoticeCategory.REGULAR,
+      publishedAt = "2026-07-31T10:00:00Z",
+      websiteUrl = "https://ahcphysics.pro.bd/notices/1",
+      attachmentUrl = "https://ahcphysics.pro.bd/docs/notice.pdf"
+    )
+    val state = androidx.compose.runtime.mutableStateOf(
+      com.example.ui.viewmodel.AppUiState(
+        preferences = com.example.domain.model.UserPreferences(
+          academicYear = com.example.domain.model.AcademicYear.SECOND,
+          academicSession = "2024-25",
+          widgetTheme = com.example.domain.model.WidgetThemeMode.LIGHT_MINIMAL,
+          widgetOpacity = 0.90f
+        ),
+        todayHighlight = com.example.domain.model.ClassScheduleHighlight(sampleClass, null, listOf(sampleClass)),
+        routines = listOf(sampleClass),
+        notices = listOf(sampleNotice),
+        examSubjects = listOf(nearSubject)
+      )
+    )
+    val screenMode = androidx.compose.runtime.mutableIntStateOf(0)
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        if (screenMode.intValue == 0) {
+          androidx.compose.foundation.layout.Column {
+            com.example.ui.components.RoutineWidgetPreview(uiState = state.value)
+            com.example.ui.components.NoticeWidgetPreview(uiState = state.value)
+            com.example.ui.components.StudyWidgetPreview(uiState = state.value)
+            com.example.ui.components.CombinedWidgetPreview(uiState = state.value)
+          }
+        } else {
+          com.example.ui.screens.SettingsScreen(
+            uiState = state.value,
+            onSelectYear = {},
+            onSelectSession = {},
+            onTogglePracticalSeparately = {},
+            onToggleTeacherAndRoom = {},
+            onToggleImportantOnly = {},
+            onToggleAutoSync = {},
+            onSelectSyncInterval = {},
+            onToggleCompactWidgets = {},
+            onSelectWidgetTheme = { t ->
+              state.value = state.value.copy(preferences = state.value.preferences.copy(widgetTheme = t))
+            },
+            onChangeWidgetOpacity = { o ->
+              state.value = state.value.copy(preferences = state.value.preferences.copy(widgetOpacity = o))
+            },
+            onSyncNow = {},
+            onPinWidget = { _, _ -> },
+            onCheckUpdates = {}
+          )
+        }
+      }
+    }
+
+    composeRule.waitForIdle()
+    // Previews render with exact redesigned subtitles & NO room number on Class Routine
+    composeRule.onNodeWithText("Class Routine").assertExists()
+    composeRule.onNodeWithText("Notice Board").assertExists()
+    composeRule.onNodeWithText("Exam Routine").assertExists()
+    composeRule.onNodeWithText("Master Hub").assertExists()
+    composeRule.onNodeWithText("Room 201", substring = true).assertDoesNotExist()
+    composeRule.onNodeWithText("Syllabus Progress", substring = true).assertDoesNotExist()
+    composeRule.onNodeWithTag("preview_routine_next_day", useUnmergedTree = true).performClick()
+    composeRule.onNodeWithTag("preview_routine_prev_day", useUnmergedTree = true).performClick()
+
+    // Settings screen theme & opacity controls
+    screenMode.intValue = 1
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(androidx.compose.ui.test.hasAnyDescendant(hasTestTag("widget_opacity_slider")))
+    composeRule.onNodeWithTag("widget_theme_chip_dark_glass").performScrollTo().assertIsDisplayed().performClick()
+    assertTrue(state.value.preferences.widgetTheme == com.example.domain.model.WidgetThemeMode.DARK_GLASS)
+    composeRule.onNodeWithTag("widget_theme_chip_amoled_black").performScrollTo().assertIsDisplayed().performClick()
+    assertTrue(state.value.preferences.widgetTheme == com.example.domain.model.WidgetThemeMode.AMOLED_BLACK)
+    composeRule.onNodeWithTag("widget_opacity_slider").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `academic calendar widget preview all 10 themes and weather update strip work`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+
+    // 1. All 10 widget themes resolve cleanly with calendar semantics
+    val themes = com.example.domain.model.WidgetThemeMode.entries
+    assertTrue("Expected at least 10 widget themes", themes.size >= 10)
+    themes.forEach { mode ->
+      val resolved = com.example.widget.WidgetThemeEngine.resolveColors(
+        context = context,
+        themeMode = mode,
+        opacity = 0.88f
+      )
+      assertTrue(
+        "Theme ${mode.code} alpha mismatch",
+        resolved.outerBg.alpha in 0.87f..0.89f
+      )
+    }
+
+    // 2. Calendar resume date logic skips closed college holiday + Fri/Sat weekends
+    val winterBreak = com.example.domain.model.AcademicHoliday(
+      id = "h_winter",
+      title = "শীতকালীন অবকাশ",
+      startDate = "2026-12-31",
+      endDate = "2026-12-31"
+    )
+    val resumeDate = com.example.domain.model.AcademicCalendarLogic.findNextClassResumeDate(
+      fromDate = java.time.LocalDate.of(2026, 12, 31), // Thursday -> Fri/Sat weekend -> Sun Jan 03
+      dbHolidays = listOf(winterBreak)
+    )
+    assertTrue(
+      "Expected resume date Sunday 2027-01-03, got $resumeDate",
+      resumeDate == java.time.LocalDate.of(2027, 1, 3)
+    )
+
+    val banner = com.example.domain.model.AcademicCalendarLogic.resolveDayBannerSummary(
+      date = java.time.LocalDate.of(2026, 12, 31),
+      events = listOf(
+        com.example.domain.model.CalendarDayEvent(
+          title = "শীতকালীন অবকাশ",
+          type = com.example.domain.model.CalendarEventType.COLLEGE,
+          description = "কলেজ নির্ধারিত ছুটি"
+        )
+      ),
+      dbHolidays = listOf(winterBreak)
+    )
+    assertTrue(banner.mainReasonText.contains("শীতকালীন অবকাশ"))
+    assertTrue(banner.resumeLineText.contains("রবিবার"))
+
+    // 3. CalendarWidgetPreview + Theme selector UI + Home Weather update label
+    val today = java.time.LocalDate.now()
+    val state = androidx.compose.runtime.mutableStateOf(
+      com.example.ui.viewmodel.AppUiState(
+        holidays = listOf(
+          com.example.domain.model.AcademicHoliday(
+            id = "h_today",
+            title = "শীতকালীন অবকাশ",
+            startDate = today.toString(),
+            endDate = today.toString()
+          )
+        ),
+        boguraWeather = com.example.domain.model.BoguraWeatherInfo(
+          temperatureC = 24.0,
+          weatherCode = 1,
+          windSpeedKmh = 6.5,
+          sunriseIso = "2026-12-31T06:42",
+          sunsetIso = "2026-12-31T17:22",
+          updatedAtEpochMs = System.currentTimeMillis()
+        )
+      )
+    )
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        androidx.compose.foundation.layout.Column {
+          com.example.ui.components.CalendarWidgetPreview(uiState = state.value)
+        }
+      }
+    }
+
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("preview_calendar_widget").assertExists()
+    composeRule.onNodeWithText("একাডেমিক ক্যালেন্ডার", substring = true).assertExists()
+    composeRule.onNodeWithText("সাধারণ ছুটি").assertExists()
+    composeRule.onNodeWithText("নির্বাহী ছুটি").assertExists()
+    composeRule.onNodeWithText("ঐচ্ছিক · মুসলিম").assertExists()
+    composeRule.onNodeWithText("ঐচ্ছিক · হিন্দু").assertExists()
+    composeRule.onAllNodesWithText("কলেজ ছুটি").onFirst().assertExists()
+    composeRule.onNodeWithText("পরীক্ষা").assertExists()
+    composeRule.onNodeWithTag("preview_calendar_detail_line", useUnmergedTree = true).assertExists()
+    composeRule.onNodeWithTag("preview_calendar_next_month", useUnmergedTree = true).performClick()
+    composeRule.onNodeWithTag("preview_calendar_prev_month", useUnmergedTree = true).performClick()
+  }
 }
-
-
-
