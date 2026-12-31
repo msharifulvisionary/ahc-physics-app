@@ -64,8 +64,9 @@ class CalendarWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(220.dp, 310.dp), // 3x5 Portrait / Tall
-            DpSize(330.dp, 220.dp)  // 5x3 Landscape / Wide
+            DpSize(250.dp, 235.dp), // 4x4 / Compact Full Width
+            DpSize(310.dp, 285.dp), // 5x4 Full Width · Half+1 Height
+            DpSize(340.dp, 340.dp)  // 5x4+ / 5x5 Expanded
         )
     )
 

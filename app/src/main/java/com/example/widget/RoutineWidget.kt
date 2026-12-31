@@ -56,8 +56,9 @@ class RoutineWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(220.dp, 310.dp), // 3x5 Portrait / Tall
-            DpSize(330.dp, 220.dp)  // 5x3 Landscape / Wide
+            DpSize(250.dp, 180.dp), // 4x3 / Compact Full Width
+            DpSize(310.dp, 215.dp), // 5x3 Full Width · Half Height
+            DpSize(340.dp, 290.dp)  // 5x4+ Taller Resized
         )
     )
 
