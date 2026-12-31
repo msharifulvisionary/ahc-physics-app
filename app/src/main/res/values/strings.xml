@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AHC Physics</string>
+    <string name="app_subtitle_bn">পদার্থবিজ্ঞান বিভাগ, সরকারি আজিজুল হক কলেজ</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_routine">Routine</string>
+    <string name="nav_notices">Notices</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_more">More</string>
+
+    <!-- Widget Labels & Descriptions -->
+    <string name="widget_routine_name">AHC Class Routine</string>
+    <string name="widget_routine_description">Today\'s class routine with next class highlight</string>
+    <string name="widget_notice_name">AHC Notices</string>
+    <string name="widget_notice_description">Latest published department notices with refresh</string>
+    <string name="widget_study_name">AHC Study &amp; Exams</string>
+    <string name="widget_study_description">Upcoming exam countdown and academic updates</string>
+    <string name="widget_combined_name">AHC Academic Hub</string>
+    <string name="widget_combined_description">Routine, notice and exam countdown on your Home Screen</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_app_logo">AHC Physics Logo</string>
+    <string name="cd_campus_banner">Govt. Azizul Haque College, Bogura campus</string>
+    <string name="cd_sync_now">Sync academic data</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_download">Download file</string>
+    <string name="cd_close">Close</string>
+</resources>

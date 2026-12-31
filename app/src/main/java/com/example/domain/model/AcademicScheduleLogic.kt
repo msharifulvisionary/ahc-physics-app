@@ -1,0 +1,276 @@
+package com.example.domain.model
+
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+data class ClassScheduleHighlight(
+    val currentClass: ClassRoutine?,
+    val nextClass: ClassRoutine?,
+    val orderedToday: List<ClassRoutine>
+)
+
+data class ExamCountdown(
+    val exam: ExamInfo,
+    val daysRemaining: Long,
+    val hoursRemaining: Long,
+    val minutesRemaining: Long,
+    val isPast: Boolean,
+    val formattedDate: String
+)
+
+object AcademicScheduleLogic {
+
+    private val timeFormatters = listOf(
+        DateTimeFormatter.ofPattern("HH:mm"),
+        DateTimeFormatter.ofPattern("HH:mm:ss"),
+        DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    )
+
+    private val displayTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    private val displayDateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US)
+    private val syncTimeFormatter = DateTimeFormatter.ofPattern("dd MMM, h:mm a", Locale.US)
+
+    /**
+     * Converts standard Arabic digits to Bengali numerals for bilingual labels.
+     */
+    fun toBengaliDigits(input: String): String {
+        val bnDigits = charArrayOf('০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯')
+        return buildString(input.length) {
+            for (ch in input) {
+                if (ch in '0'..'9') append(bnDigits[ch - '0']) else append(ch)
+            }
+        }
+    }
+
+    /**
+     * Academic days ordered Saturday -> Friday (Bangladesh academic week convention).
+     */
+    val academicWeekOrder: List<DayOfWeek> = listOf(
+        DayOfWeek.SUNDAY,
+        DayOfWeek.MONDAY,
+        DayOfWeek.TUESDAY,
+        DayOfWeek.WEDNESDAY,
+        DayOfWeek.THURSDAY,
+        DayOfWeek.SATURDAY,
+        DayOfWeek.FRIDAY
+    )
+
+    fun dayShortEn(day: DayOfWeek): String = when (day) {
+        DayOfWeek.SATURDAY -> "Sat"
+        DayOfWeek.SUNDAY -> "Sun"
+        DayOfWeek.MONDAY -> "Mon"
+        DayOfWeek.TUESDAY -> "Tue"
+        DayOfWeek.WEDNESDAY -> "Wed"
+        DayOfWeek.THURSDAY -> "Thu"
+        DayOfWeek.FRIDAY -> "Fri"
+    }
+
+    fun dayShortBn(day: DayOfWeek): String = when (day) {
+        DayOfWeek.SATURDAY -> "শনি"
+        DayOfWeek.SUNDAY -> "রবি"
+        DayOfWeek.MONDAY -> "সোম"
+        DayOfWeek.TUESDAY -> "মঙ্গল"
+        DayOfWeek.WEDNESDAY -> "বুধ"
+        DayOfWeek.THURSDAY -> "বৃহঃ"
+        DayOfWeek.FRIDAY -> "শুক্র"
+    }
+
+    fun dayFullBilingual(day: DayOfWeek): String = when (day) {
+        DayOfWeek.SATURDAY -> "Saturday • শনিবার"
+        DayOfWeek.SUNDAY -> "Sunday • রবিবার"
+        DayOfWeek.MONDAY -> "Monday • সোমবার"
+        DayOfWeek.TUESDAY -> "Tuesday • মঙ্গলবার"
+        DayOfWeek.WEDNESDAY -> "Wednesday • বুধবার"
+        DayOfWeek.THURSDAY -> "Thursday • বৃহস্পতিবার"
+        DayOfWeek.FRIDAY -> "Friday • শুক্রবার"
+    }
+
+    fun dayOnlyBn(day: DayOfWeek): String = when (day) {
+        DayOfWeek.SATURDAY -> "শনিবার"
+        DayOfWeek.SUNDAY -> "রবিবার"
+        DayOfWeek.MONDAY -> "সোমবার"
+        DayOfWeek.TUESDAY -> "মঙ্গলবার"
+        DayOfWeek.WEDNESDAY -> "বুধবার"
+        DayOfWeek.THURSDAY -> "বৃহস্পতিবার"
+        DayOfWeek.FRIDAY -> "শুক্রবার"
+    }
+
+    fun nextDateForDay(day: DayOfWeek, today: LocalDate = LocalDate.now()): LocalDate {
+        val diff = (day.value - today.dayOfWeek.value + 7) % 7
+        return today.plusDays(diff.toLong())
+    }
+
+    private fun bengaliMonthName(monthValue: Int): String = when (monthValue) {
+        1 -> "জানুয়ারি"
+        2 -> "ফেব্রুয়ারি"
+        3 -> "মার্চ"
+        4 -> "এপ্রিল"
+        5 -> "মে"
+        6 -> "জুন"
+        7 -> "জুলাই"
+        8 -> "আগস্ট"
+        9 -> "সেপ্টেম্বর"
+        10 -> "অক্টোবর"
+        11 -> "নভেম্বর"
+        12 -> "ডিসেম্বর"
+        else -> ""
+    }
+
+    fun formatBengaliFullDate(date: LocalDate): String {
+        val dayStr = toBengaliDigits(date.dayOfMonth.toString())
+        val monthStr = bengaliMonthName(date.monthValue)
+        val yearStr = toBengaliDigits(date.year.toString())
+        return "$dayStr $monthStr, $yearStr"
+    }
+
+    fun parseLocalTime(raw: String): LocalTime? {
+        val trimmed = raw.trim().uppercase(Locale.US).replace(Regex("\\s+"), " ")
+        if (trimmed.isEmpty()) return null
+        for (formatter in timeFormatters) {
+            runCatching { return LocalTime.parse(trimmed, formatter) }
+        }
+        return null
+    }
+
+    /**
+     * Combines Supabase exam_date ("YYYY-MM-DD") and optional start_time
+     * ("10:00 AM" / "10:00") into a UTC ISO-8601 instant using BST (Asia/Dhaka, UTC+6).
+     */
+    fun combineBstDateTimeToIso(examDate: String?, startTime: String?): String {
+        val dateStr = examDate?.trim().orEmpty()
+        if (dateStr.isEmpty()) return ""
+        val parsedDate = runCatching { LocalDate.parse(dateStr.take(10)) }.getOrNull() ?: return dateStr
+        val parsedTime = startTime?.let { parseLocalTime(it) } ?: LocalTime.of(9, 0)
+        return LocalDateTime.of(parsedDate, parsedTime)
+            .atZone(ZoneId.of("Asia/Dhaka"))
+            .toInstant()
+            .toString()
+    }
+
+    fun formatTimeRange(startRaw: String, endRaw: String): String {
+        val start = parseLocalTime(startRaw)?.format(displayTimeFormatter) ?: startRaw
+        val end = parseLocalTime(endRaw)?.format(displayTimeFormatter) ?: endRaw
+        return "$start – $end"
+    }
+
+    fun formatShortTime(raw: String): String =
+        parseLocalTime(raw)?.format(displayTimeFormatter) ?: raw
+
+    fun resolveTodayHighlight(
+        routinesForDay: List<ClassRoutine>,
+        now: LocalTime = LocalTime.now()
+    ): ClassScheduleHighlight {
+        val sorted = routinesForDay.sortedWith(
+            compareBy<ClassRoutine>(
+                { parseLocalTime(it.startTime) ?: LocalTime.MAX },
+                { it.sortOrder },
+                { it.id }
+            )
+        )
+        var current: ClassRoutine? = null
+        var next: ClassRoutine? = null
+
+        for (item in sorted) {
+            val start = parseLocalTime(item.startTime) ?: continue
+            val end = parseLocalTime(item.endTime) ?: start.plusMinutes(50)
+            if (!now.isBefore(start) && now.isBefore(end)) {
+                current = item
+            } else if (now.isBefore(start) && next == null) {
+                next = item
+            }
+        }
+        return ClassScheduleHighlight(currentClass = current, nextClass = next, orderedToday = sorted)
+    }
+
+    fun parseInstant(iso: String): Instant? {
+        val trimmed = iso.trim()
+        if (trimmed.isEmpty()) return null
+        runCatching { return Instant.parse(trimmed) }
+        runCatching { return OffsetDateTime.parse(trimmed).toInstant() }
+        runCatching {
+            return LocalDateTime.parse(trimmed).atZone(ZoneId.systemDefault()).toInstant()
+        }
+        runCatching {
+            return LocalDate.parse(trimmed).atStartOfDay(ZoneId.systemDefault()).toInstant()
+        }
+        return null
+    }
+
+    fun formatDisplayDate(iso: String): String {
+        val instant = parseInstant(iso) ?: return iso.take(10)
+        return instant.atZone(ZoneId.systemDefault()).toLocalDate().format(displayDateFormatter)
+    }
+
+    fun formatBengaliDate(iso: String): String {
+        val instant = parseInstant(iso)
+        val date = instant?.atZone(ZoneId.systemDefault())?.toLocalDate()
+            ?: runCatching { LocalDate.parse(iso.trim().take(10)) }.getOrNull()
+            ?: return toBengaliDigits(iso.take(10))
+        return formatBengaliFullDate(date)
+    }
+
+    fun formatSyncTimestamp(epochMs: Long): String {
+        if (epochMs <= 0L) return "Not synced yet • এখনো সিঙ্ক হয়নি"
+        return Instant.ofEpochMilli(epochMs)
+            .atZone(ZoneId.systemDefault())
+            .format(syncTimeFormatter)
+    }
+
+    fun computeExamCountdown(
+        exam: ExamInfo,
+        now: Instant = Instant.now()
+    ): ExamCountdown {
+        val target = parseInstant(exam.examDateIso)
+        if (target == null) {
+            return ExamCountdown(
+                exam = exam,
+                daysRemaining = 0,
+                hoursRemaining = 0,
+                minutesRemaining = 0,
+                isPast = false,
+                formattedDate = exam.examDateIso.ifBlank { "TBA" }
+            )
+        }
+        val duration = Duration.between(now, target)
+        val isPast = duration.isNegative
+        val absDuration = if (isPast) duration.negated() else duration
+        val days = absDuration.toDays()
+        val hours = absDuration.toHours() % 24
+        val minutes = absDuration.toMinutes() % 60
+        return ExamCountdown(
+            exam = exam,
+            daysRemaining = days,
+            hoursRemaining = hours,
+            minutesRemaining = minutes,
+            isPast = isPast,
+            formattedDate = target.atZone(ZoneId.systemDefault()).toLocalDate().format(displayDateFormatter)
+        )
+    }
+
+    fun nextUpcomingExam(
+        exams: List<ExamInfo>,
+        now: Instant = Instant.now()
+    ): ExamCountdown? {
+        return exams
+            .map { computeExamCountdown(it, now) }
+            .filter { !it.isPast }
+            .minByOrNull { it.daysRemaining * 24 * 60 + it.hoursRemaining * 60 + it.minutesRemaining }
+    }
+
+    /**
+     * Strict HTTPS URL validation before opening external links.
+     */
+    fun safeHttpsUrlOrNull(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        return if (trimmed.startsWith("https://", ignoreCase = true)) trimmed else null
+    }
+}

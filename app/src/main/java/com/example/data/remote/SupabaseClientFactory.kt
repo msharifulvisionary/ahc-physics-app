@@ -1,0 +1,77 @@
+package com.example.data.remote
+
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
+import java.util.concurrent.TimeUnit
+
+object SupabaseClientFactory {
+
+    private fun buildMoshi(): Moshi = Moshi.Builder()
+        .add(FlexibleIdAdapter())
+        .add(RawJsonStringAdapter())
+        .addLast(KotlinJsonAdapterFactory())
+        .build()
+
+    fun createSupabaseApi(config: SupabaseConfig, debugLogging: Boolean): SupabaseApiService? {
+        if (!config.isSupabaseConfigured) return null
+
+        val okHttp = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("apikey", config.publishableKey)
+                    .header("Authorization", "Bearer ${config.publishableKey}")
+                    .header("Accept", "application/json")
+                    .build()
+                chain.proceed(req)
+            }
+            .apply {
+                if (debugLogging) {
+                    addInterceptor(HttpLoggingInterceptor().apply {
+                        level = HttpLoggingInterceptor.Level.BASIC
+                    })
+                }
+            }
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl(config.restBaseUrl)
+            .client(okHttp)
+            .addConverterFactory(MoshiConverterFactory.create(buildMoshi()))
+            .build()
+            .create(SupabaseApiService::class.java)
+    }
+
+    fun createUpdateCheckApi(): UpdateCheckApiService {
+        val okHttp = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl(AppEndpoints.WEBSITE_BASE_URL)
+            .client(okHttp)
+            .addConverterFactory(MoshiConverterFactory.create(buildMoshi()))
+            .build()
+            .create(UpdateCheckApiService::class.java)
+    }
+
+    fun createWeatherApi(): WeatherApiService {
+        val okHttp = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl("https://api.open-meteo.com/")
+            .client(okHttp)
+            .addConverterFactory(MoshiConverterFactory.create(buildMoshi()))
+            .build()
+            .create(WeatherApiService::class.java)
+    }
+}

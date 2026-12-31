@@ -1,0 +1,6 @@
+{
+  "name": "AHC Physics",
+  "description": "Student Companion app for Department of Physics, Govt. Azizul Haque College (ahcphysics.pro.bd), featuring four native Android Home Screen widgets, offline class routines, notices, exam countdowns, and study resources.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
