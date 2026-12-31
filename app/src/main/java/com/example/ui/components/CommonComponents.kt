@@ -116,9 +116,9 @@ fun MidnightHeaderBanner(
     footerContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = AcademicNavy,
-        shadowElevation = 5.dp,
+        shadowElevation = 3.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -135,16 +135,16 @@ fun MidnightHeaderBanner(
                         color = SkyHighlight.copy(alpha = 0.08f),
                         radius = size.height * 0.85f,
                         center = center,
-                        style = Stroke(width = 1.5.dp.toPx())
+                        style = Stroke(width = 1.2.dp.toPx())
                     )
                     drawCircle(
                         color = AcademicTeal.copy(alpha = 0.14f),
                         radius = size.height * 0.55f,
                         center = center,
-                        style = Stroke(width = 1.2.dp.toPx())
+                        style = Stroke(width = 1.dp.toPx())
                     )
                 }
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -157,10 +157,10 @@ fun MidnightHeaderBanner(
                 ) {
                     if (showLogo) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.4f)),
-                            modifier = Modifier.size(48.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.White.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.35f)),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.img_ahc_logo),
@@ -168,28 +168,29 @@ fun MidnightHeaderBanner(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                     }
                     Column {
                         Text(
                             text = bilingualText(titleEn),
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.5.sp
                             ),
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (titleBn.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = bilingualText(titleBn),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontSize = 13.sp
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 11.sp
                                 ),
                                 color = SkyHighlight,
                                 maxLines = 1,
@@ -199,14 +200,14 @@ fun MidnightHeaderBanner(
                     }
                 }
                 if (trailing != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     trailing()
                 }
             }
             if (footerContent != null) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 footerContent()
             }
         }
@@ -232,20 +233,23 @@ fun BilingualSectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .width(3.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(3.dp))
                     .background(
                         Brush.verticalGradient(
                             listOf(AcademicNavy, AcademicTeal)
                         )
                     )
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Column {
                 Text(
                     text = bilingualText(titleEn),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    ),
                     color = AcademicNavy,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -253,7 +257,11 @@ fun BilingualSectionHeader(
                 if (titleBn.isNotBlank()) {
                     Text(
                         text = titleBn,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 11.sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -264,20 +272,21 @@ fun BilingualSectionHeader(
         if (actionLabel != null && onActionClick != null) {
             Surface(
                 onClick = onActionClick,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = AcademicNavyTint,
-                border = BorderStroke(1.dp, SlateBorderStrong.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, SlateBorderStrong.copy(alpha = 0.55f)),
                 modifier = Modifier.minimumInteractiveComponentSize()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = actionLabel,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = academicFontFor(actionLabel),
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
                         ),
                         color = AcademicNavy
                     )
@@ -286,7 +295,7 @@ fun BilingualSectionHeader(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = AcademicTealDeep,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
@@ -319,7 +328,7 @@ fun MoreModuleTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -329,17 +338,21 @@ fun MoreModuleTopBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 4.dp)
+                        .padding(horizontal = 2.dp)
                 ) {
                     Text(
                         text = bilingualText(titleEn),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        ),
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -347,7 +360,11 @@ fun MoreModuleTopBar(
                     if (titleBn.isNotBlank()) {
                         Text(
                             text = titleBn,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 11.sp
+                            ),
                             color = SkyHighlight,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -432,20 +449,20 @@ fun EmptyAcademicStateCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = CardSurface,
         border = BorderStroke(1.dp, SlateBorder),
-        shadowElevation = 2.dp
+        shadowElevation = 1.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 22.dp),
+                .padding(horizontal = 14.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(AcademicNavyTint),
                 contentAlignment = Alignment.Center
@@ -454,13 +471,13 @@ fun EmptyAcademicStateCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = AcademicNavy,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = bilingualText(titleEn),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = AcademicNavy,
                 textAlign = TextAlign.Center
             )
@@ -470,23 +487,24 @@ fun EmptyAcademicStateCard(
                     text = titleBn,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = AnekBanglaFont,
-                        fontSize = 13.sp
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 11.5.sp
                     ),
                     color = AcademicTealDeep,
                     textAlign = TextAlign.Center
                 )
             }
             if (description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = bilingualText(description),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
             }
             if (actionLabel != null && onActionClick != null) {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Button(
                     onClick = onActionClick,
                     colors = ButtonDefaults.buttonColors(containerColor = AcademicNavy),
@@ -532,13 +550,13 @@ fun SyncStatusChip(
             .testTag("sync_status_chip")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSyncing) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(12.dp),
+                    strokeWidth = 1.8.dp,
                     color = tint
                 )
             } else {
@@ -546,13 +564,16 @@ fun SyncStatusChip(
                     imageVector = icon,
                     contentDescription = stringResource(R.string.cd_sync_now),
                     tint = tint,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.5.sp
+                ),
                 color = if (onDarkBanner) Color.White else MaterialTheme.colorScheme.onSurface
             )
         }
@@ -662,11 +683,11 @@ fun RoutineClassCard(
         modifier = modifier
             .fillMaxWidth()
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = if (isCancelled) UrgentCrimsonTint.copy(alpha = 0.45f) else CardSurface,
-        shadowElevation = if (isHighlighted) 4.dp else 2.dp,
+        shadowElevation = if (isHighlighted) 2.dp else 1.dp,
         border = BorderStroke(
-            width = if (isHighlighted || isCancelled) 1.5.dp else 1.dp,
+            width = if (isHighlighted || isCancelled) 1.3.dp else 1.dp,
             color = when {
                 isCancelled -> UrgentCrimson.copy(alpha = 0.45f)
                 isHighlighted -> AcademicTeal
@@ -678,7 +699,7 @@ fun RoutineClassCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(horizontal = 11.dp, vertical = 9.dp)
         ) {
             // Top Row: Time range & Period / Live status pills
             Row(
@@ -698,14 +719,15 @@ fun RoutineClassCard(
                             isHighlighted -> AcademicTealDeep
                             else -> AcademicNavy
                         },
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = timeText,
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = JetBrainsMono,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
                         ),
                         color = if (isCancelled) UrgentCrimson else AcademicNavy,
                         maxLines = 1,
@@ -714,63 +736,64 @@ fun RoutineClassCard(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isCancelled) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = UrgentCrimson
                         ) {
                             Text(
                                 text = "ক্লাস বন্ধ",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 ),
                                 color = Color.White,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     } else if (isHighlighted) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = AcademicTealDeep
                         ) {
                             Text(
-                                text = if (isCurrent) "চলমান • NOW" else "পরবর্তী • NEXT",
+                                text = if (isCurrent) "চলমান" else "পরবর্তী",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 ),
                                 color = Color.White,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
                     if (isPractical) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = PracticalIndigoTint
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Science,
                                     contentDescription = null,
                                     tint = PracticalIndigo,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(11.dp)
                                 )
-                                Spacer(modifier = Modifier.width(3.dp))
+                                Spacer(modifier = Modifier.width(2.dp))
                                 Text(
                                     text = "ব্যবহারিক",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontSize = 10.sp
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 9.5.sp
                                     ),
                                     color = PracticalIndigo
                                 )
@@ -779,18 +802,18 @@ fun RoutineClassCard(
                     }
                     if (periodNumber != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = AcademicTealTint
                         ) {
                             Text(
                                 text = "পিরিয়ড ${AcademicScheduleLogic.toBengaliDigits(periodNumber.toString())}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 9.5.sp
                                 ),
                                 color = AcademicTealDeep,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -798,18 +821,19 @@ fun RoutineClassCard(
             }
 
             if (isCancelled && !cancelledReason.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "বন্ধের কারণ: $cancelledReason",
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 11.sp
                     ),
                     color = UrgentCrimson
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(7.dp))
 
             // Subject Row
             Row(
@@ -820,32 +844,35 @@ fun RoutineClassCard(
                     imageVector = Icons.Rounded.MenuBook,
                     contentDescription = null,
                     tint = if (isPractical) PracticalIndigo else AcademicTealDeep,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(7.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = bilingualText(routine.subjectName),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.8.sp
                         ),
-                        color = AcademicNavy
+                        color = AcademicNavy,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (routine.subjectCode.isNotBlank()) {
                         Text(
                             text = routine.subjectCode,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = AcademicCyan
                         )
                     }
                 }
             }
 
-            // Teacher Profile Row (Website-style avatar + name + "কোর্স শিক্ষক" + chevron)
+            // Teacher Profile Row (compact)
             if (showTeacherAndRoom && (routine.teacherName.isNotBlank() || routine.roomNumber.isNotBlank())) {
-                Spacer(modifier = Modifier.height(11.dp))
-                HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(7.dp))
+                HorizontalDivider(color = SlateBorder.copy(alpha = 0.65f))
+                Spacer(modifier = Modifier.height(7.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -853,14 +880,15 @@ fun RoutineClassCard(
                     TeacherAvatar(
                         teacherName = routine.teacherName,
                         teacherImageUrl = routine.teacherImageUrl,
-                        size = 42.dp
+                        size = 32.dp
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = bilingualText(routine.teacherName.ifBlank { "Course Teacher" }),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.8.sp
                             ),
                             color = AcademicNavy,
                             maxLines = 1,
@@ -868,12 +896,14 @@ fun RoutineClassCard(
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = "কোর্স শিক্ষক",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = AnekBanglaFont
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 10.5.sp
                                 ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -883,12 +913,12 @@ fun RoutineClassCard(
                                         imageVector = Icons.Rounded.LocationOn,
                                         contentDescription = null,
                                         tint = AcademicCyan,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(11.dp)
                                     )
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(
                                         text = routine.roomNumber,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = AcademicCyan
                                     )
                                 }
@@ -900,7 +930,7 @@ fun RoutineClassCard(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = "Details",
                             tint = AcademicTealDeep,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -1010,36 +1040,37 @@ fun NoticeListCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("notice_card_${notice.id}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(
-            width = if (isImportant) 1.5.dp else 1.dp,
-            color = if (isImportant) UrgentCrimson.copy(alpha = 0.45f) else SlateBorder
+            width = if (isImportant) 1.3.dp else 1.dp,
+            color = if (isImportant) UrgentCrimson.copy(alpha = 0.4f) else SlateBorder
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 11.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Top
         ) {
             if (indexNumber != null) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(9.dp),
                     color = if (isImportant) UrgentCrimsonTint else AcademicTealTint,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (isImportant) UrgentCrimson.copy(alpha = 0.35f) else AcademicTeal.copy(alpha = 0.35f)
+                        color = if (isImportant) UrgentCrimson.copy(alpha = 0.3f) else AcademicTeal.copy(alpha = 0.3f)
                     ),
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = AcademicScheduleLogic.toBengaliDigits(indexNumber.toString()),
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
                             ),
                             color = if (isImportant) UrgentCrimson else AcademicTealDeep
                         )
@@ -1048,22 +1079,26 @@ fun NoticeListCard(
             } else {
                 Box(
                     modifier = Modifier
-                        .width(4.dp)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .width(3.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(3.dp))
                         .background(if (isImportant) UrgentCrimson else AcademicTeal)
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = bilingualText(notice.title),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.8.sp,
+                        lineHeight = 17.5.sp
+                    ),
                     color = AcademicNavy,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1182,9 +1217,9 @@ fun ExamCountdownCard(
         modifier = modifier
             .fillMaxWidth()
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = CardSurface,
-        shadowElevation = 3.dp,
+        shadowElevation = 2.dp,
         border = BorderStroke(1.dp, SlateBorderStrong)
     ) {
         Column {
@@ -1197,7 +1232,7 @@ fun ExamCountdownCard(
                             listOf(NavyAbyss, AcademicNavyMid)
                         )
                     )
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1206,13 +1241,14 @@ fun ExamCountdownCard(
                     color = if (countdown.isPast) Color.White.copy(alpha = 0.16f) else AcademicTeal
                 ) {
                     Text(
-                        text = if (countdown.isPast) "COMPLETED • সমাপ্ত" else "UPCOMING • আসন্ন",
+                        text = if (countdown.isPast) "সমাপ্ত" else "আসন্ন • UPCOMING",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.5.sp
                         ),
                         color = Color.White,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1220,38 +1256,41 @@ fun ExamCountdownCard(
                         imageVector = Icons.Rounded.AccessTime,
                         contentDescription = null,
                         tint = SkyHighlight,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(12.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = countdown.formattedDate,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = Color.White
                     )
                 }
             }
 
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(11.dp)) {
                 Text(
                     text = bilingualText(countdown.exam.title),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    ),
                     color = AcademicNavy
                 )
                 if (countdown.exam.description.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = bilingualText(countdown.exam.description),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (!countdown.isPast) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(9.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         CountdownBox(
                             value = countdown.daysRemaining.toString(),
@@ -1287,25 +1326,26 @@ private fun CountdownBox(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = CardSurfaceTinted,
         border = BorderStroke(1.dp, SlateBorder)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 9.dp),
+            modifier = Modifier.padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = JetBrainsMono,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp
                 ),
                 color = accent
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

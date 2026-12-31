@@ -94,6 +94,7 @@ import com.example.domain.model.HeroSlide
 import com.example.domain.model.HolidayScheduleLogic
 import com.example.domain.model.Notice
 import com.example.domain.model.ScrollingUpdate
+import com.example.domain.model.StudyNote
 import com.example.domain.model.SyncStatus
 import com.example.domain.model.WeatherConditionKind
 import com.example.ui.components.BilingualSectionHeader
@@ -145,7 +146,8 @@ fun DashboardScreen(
     onNavigateMore: () -> Unit,
     onNavigateSettings: () -> Unit,
     onOpenInAppLink: (String, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onNavigateMaterials: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val todayDate = LocalDate.now()
@@ -199,8 +201,8 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 840.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 1. Clean & Compact Top Header
             item {
@@ -246,10 +248,10 @@ fun DashboardScreen(
                     )
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = CardSurface,
-                        shadowElevation = 4.dp,
-                        border = BorderStroke(1.5.dp, Color.White),
+                        shadowElevation = 2.dp,
+                        border = BorderStroke(1.dp, Color.White),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Image(
@@ -258,7 +260,7 @@ fun DashboardScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(16f / 10f)
+                                .aspectRatio(16f / 9f)
                         )
                     }
                 }
@@ -421,12 +423,45 @@ fun DashboardScreen(
                 }
             }
 
-            // 8. Styled Midnight Navy Department Footer Card
+            // 7b. Compact Latest Study Notes Section
+            item {
+                BilingualSectionHeader(
+                    titleEn = "Study Notes",
+                    titleBn = "সর্বশেষ নোট ও ম্যাটেরিয়ালস",
+                    actionLabel = "সব নোট",
+                    onActionClick = onNavigateMaterials
+                )
+            }
+
+            if (uiState.studyNotes.isEmpty()) {
+                item {
+                    EmptyAcademicStateCard(
+                        icon = Icons.AutoMirrored.Rounded.MenuBook,
+                        titleEn = "No Study Notes Yet",
+                        titleBn = "কোনো নোট যুক্ত হয়নি",
+                        actionLabel = "নোটস পাতা",
+                        onActionClick = onNavigateMaterials
+                    )
+                }
+            } else {
+                itemsIndexed(
+                    items = uiState.studyNotes.take(2),
+                    key = { index, item -> "dash_note_${index}_${item.id}" }
+                ) { index, note ->
+                    CompactHomeStudyNoteCard(
+                        note = note,
+                        indexNumber = index + 1,
+                        onClick = onNavigateMaterials
+                    )
+                }
+            }
+
+            // 8. Styled Compact Midnight Navy Department Footer Card
             item {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = AcademicNavy,
-                    shadowElevation = 4.dp,
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("dashboard_website_footer")
@@ -439,17 +474,17 @@ fun DashboardScreen(
                                     listOf(NavyAbyss, AcademicNavy, AcademicTealDeep.copy(alpha = 0.9f))
                                 )
                             )
-                            .padding(16.dp)
+                            .padding(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.35f)),
-                                modifier = Modifier.size(42.dp)
+                                shape = RoundedCornerShape(9.dp),
+                                color = Color.White.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.3f)),
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Image(
                                     painter = painterResource(R.drawable.img_ahc_logo),
@@ -457,46 +492,55 @@ fun DashboardScreen(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(9.dp))
                                 )
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(9.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "AHC Physics • পদার্থবিজ্ঞান বিভাগ",
-                                    style = MaterialTheme.typography.titleSmall.copy(
+                                    style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
                                     ),
-                                    color = Color.White
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "সরকারি আজিজুল হক কলেজ, বগুড়া",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                                    color = SkyHighlight
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = AnekBanglaFont,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = SkyHighlight,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(6.dp),
                                 color = Color.White.copy(alpha = 0.14f)
                             ) {
                                 Text(
                                     text = "v${BuildConfig.VERSION_NAME}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMono,
-                                        fontSize = 10.sp
+                                        fontSize = 9.5.sp
                                     ),
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(9.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             FooterQuickChip(
                                 icon = Icons.Rounded.CalendarMonth,
@@ -511,9 +555,9 @@ fun DashboardScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             FooterQuickChip(
-                                icon = Icons.Rounded.GridView,
-                                label = "মডিউল",
-                                onClick = onNavigateMore,
+                                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                label = "নোটস",
+                                onClick = onNavigateMaterials,
                                 modifier = Modifier.weight(1f)
                             )
                             FooterQuickChip(
@@ -524,26 +568,26 @@ fun DashboardScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(9.dp))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         Surface(
                             onClick = { onOpenInAppLink(AppEndpoints.WEBSITE_BASE_URL, "AHC Physics Website") },
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.White.copy(alpha = 0.1f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(26.dp)
                                         .clip(CircleShape)
                                         .background(AcademicTeal.copy(alpha = 0.35f)),
                                     contentAlignment = Alignment.Center
@@ -552,16 +596,17 @@ fun DashboardScreen(
                                         imageVector = Icons.Rounded.Language,
                                         contentDescription = null,
                                         tint = SkyHighlight,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "ahcphysics.pro.bd",
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = JetBrainsMono,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 11.sp
                                         ),
                                         color = Color.White
                                     )
@@ -569,7 +614,8 @@ fun DashboardScreen(
                                         text = "মূল ওয়েবসাইট • অ্যাপ থেকেই দেখুন",
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontSize = 11.sp
+                                            fontWeight = FontWeight.Normal,
+                                            fontSize = 10.sp
                                         ),
                                         color = SkyHighlight
                                     )
@@ -581,14 +627,14 @@ fun DashboardScreen(
                                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                         contentDescription = "Open in Browser",
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
         }
     }
@@ -609,10 +655,10 @@ private fun ScrollingUpdatesTickerStrip(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.28f)),
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.24f)),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
@@ -621,47 +667,49 @@ private fun ScrollingUpdatesTickerStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = AcademicTealDeep
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Campaign,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(12.dp)
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "আপডেট",
-                        style = MaterialTheme.typography.labelMedium.copy(
+                        style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp
                         ),
                         color = Color.White
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(5.dp)
                     .clip(CircleShape)
                     .background(AcademicTeal)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = bilingualText(combinedTicker),
-                style = MaterialTheme.typography.bodyMedium.copy(
+                style = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = AnekBanglaFont,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 11.5.sp
                 ),
                 color = AcademicNavy,
                 maxLines = 1,
@@ -700,10 +748,10 @@ private fun HeroImageSliderCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = NavyAbyss,
-        shadowElevation = 5.dp,
-        border = BorderStroke(1.5.dp, Color.White),
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, Color.White),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("home_hero_slider")
@@ -711,7 +759,7 @@ private fun HeroImageSliderCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 10f)
+                .aspectRatio(16f / 9f)
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -796,16 +844,17 @@ private fun HeroImageSliderCard(
                     if (slide.title.isNotBlank()) {
                         Text(
                             text = bilingualText(slide.title),
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp
                             ),
                             color = Color.White,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(start = 14.dp, end = 110.dp, bottom = 14.dp)
+                                .padding(start = 12.dp, end = 96.dp, bottom = 10.dp)
                         )
                     }
                 }
@@ -896,10 +945,10 @@ private fun HomeHeroSummaryCard(
     onSelectClass: (ClassRoutine, Int) -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = CardSurface,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.32f)),
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.28f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("home_summary_weather_card")
@@ -912,87 +961,90 @@ private fun HomeHeroSummaryCard(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                AcademicTealTint.copy(alpha = 0.45f),
+                                AcademicTealTint.copy(alpha = 0.4f),
                                 CardSurface
                             )
                         )
                     )
-                    .padding(16.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "আজকের সারসংক্ষেপ",
-                            style = MaterialTheme.typography.labelLarge.copy(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
                             ),
                             color = AcademicTealDeep
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = AcademicScheduleLogic.dayOnlyBn(todayDate.dayOfWeek),
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 26.sp
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp
                             ),
                             color = AcademicNavy
                         )
                         Text(
                             text = AcademicScheduleLogic.formatBengaliFullDate(todayDate),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = AnekBanglaFont
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 11.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Surface(
                         onClick = onNavigateRoutine,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = AcademicTealTint,
-                        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(46.dp)
+                        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.3f)),
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier.padding(9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.CalendarToday,
                                 contentDescription = "Open Routine",
                                 tint = AcademicTealDeep,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(9.dp))
 
-                // Segmented Year Selector inside Summary Card
+                // Compact Segmented Year Selector inside Summary Card
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = AcademicTealTint.copy(alpha = 0.65f),
-                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.25f)),
+                    shape = RoundedCornerShape(10.dp),
+                    color = AcademicTealTint.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.22f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AcademicYear.entries.forEach { year ->
                             val selected = year == activeYear
                             Surface(
                                 onClick = { onSelectYear(year) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = if (selected) AcademicTealDeep else Color.Transparent,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
@@ -1000,12 +1052,13 @@ private fun HomeHeroSummaryCard(
                             ) {
                                 Text(
                                     text = year.labelBn,
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontSize = 11.sp
                                     ),
                                     color = if (selected) Color.White else AcademicNavy,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                     maxLines = 1
                                 )
                             }
@@ -1048,12 +1101,12 @@ private fun HomeHeroSummaryCard(
 
             HorizontalDivider(color = AcademicTeal.copy(alpha = 0.18f))
 
-            // Middle Section: আজকের ক্লাস • ২য় বর্ষ + পূর্ণ রুটিন ->
+            // Middle Section: আজকের ক্লাস + পূর্ণ রুটিন ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(CardSurface)
-                    .padding(16.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1065,14 +1118,15 @@ private fun HomeHeroSummaryCard(
                             imageVector = Icons.Rounded.Schedule,
                             contentDescription = null,
                             tint = AcademicTealDeep,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(15.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "আজকের ক্লাস • ${activeYear.labelBn}",
+                            text = "আজকের ক্লাস রুটিন • ${activeYear.labelBn}",
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
                             ),
                             color = AcademicNavy
                         )
@@ -1080,61 +1134,63 @@ private fun HomeHeroSummaryCard(
 
                     Surface(
                         onClick = onNavigateRoutine,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = Color.Transparent,
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "পূর্ণ রুটিন",
-                                style = MaterialTheme.typography.labelLarge.copy(
+                                style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
                                 ),
                                 color = AcademicTealDeep
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = null,
                                 tint = AcademicTealDeep,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(7.dp))
 
                 if (todayHolidayStatus.isClosedDay) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = UrgentCrimsonTint.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.3f)),
+                        shape = RoundedCornerShape(10.dp),
+                        color = UrgentCrimsonTint.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.28f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("home_holiday_closed_banner")
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column(modifier = Modifier.padding(10.dp)) {
                             Text(
                                 text = "আজ বিভাগীয় ক্লাস বন্ধ",
-                                style = MaterialTheme.typography.titleMedium.copy(
+                                style = MaterialTheme.typography.titleSmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.5.sp
                                 ),
                                 color = UrgentCrimson
                             )
                             if (todayHolidayStatus.homeClosureReason.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = todayHolidayStatus.homeClosureReason,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                    style = MaterialTheme.typography.bodySmall.copy(
                                         fontFamily = AnekBanglaFont,
-                                        lineHeight = 21.sp
+                                        fontWeight = FontWeight.Normal,
+                                        lineHeight = 16.sp
                                     ),
                                     color = AcademicNavy
                                 )
@@ -1144,32 +1200,35 @@ private fun HomeHeroSummaryCard(
                 } else {
                     todayHolidayStatus.optionalHolidayNote?.let { note ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = AmberWarmTint,
-                            border = BorderStroke(1.dp, AmberWarm.copy(alpha = 0.35f)),
+                            border = BorderStroke(1.dp, AmberWarm.copy(alpha = 0.3f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = note,
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Normal
                                 ),
                                 color = AcademicNavy,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(7.dp))
                     }
 
                     if (todayClasses.isEmpty()) {
                         Text(
                             text = "আজ ${activeYear.labelBn}-এর কোনো নির্ধারিত ক্লাস নেই।",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Normal
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             todayClasses.take(4).forEachIndexed { idx, routine ->
                                 val periodNo = idx + 1
                                 val partialMatch = HolidayScheduleLogic.findOverlappingPartialHoliday(
@@ -1191,9 +1250,9 @@ private fun HomeHeroSummaryCard(
                 }
             }
 
-            HorizontalDivider(color = AcademicTeal.copy(alpha = 0.18f))
+            HorizontalDivider(color = AcademicTeal.copy(alpha = 0.16f))
 
-            // Bottom Section: বগুড়া আবহাওয়া (matching Screenshot 3)
+            // Bottom Section: বগুড়া আবহাওয়া (compact)
             BoguraWeatherStrip(weather = weather)
         }
     }
@@ -1211,8 +1270,8 @@ private fun BoguraWeatherStrip(weather: BoguraWeatherInfo) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AcademicTealTint.copy(alpha = 0.65f))
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .background(AcademicTealTint.copy(alpha = 0.58f))
+            .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("home_bogura_weather"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -1223,27 +1282,28 @@ private fun BoguraWeatherStrip(weather: BoguraWeatherInfo) {
                     imageVector = Icons.Rounded.LocationOn,
                     contentDescription = null,
                     tint = AcademicTealDeep,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(13.dp)
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = "বগুড়া আবহাওয়া",
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp
                     ),
                     color = AcademicNavy
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = weatherIcon,
                     contentDescription = meta.labelBn,
                     tint = AcademicTealDeep,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(26.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     val tempStr = if (weather.hasData) {
                         "${AcademicScheduleLogic.toBengaliDigits(weather.temperatureC.roundToInt().toString())}°C"
@@ -1252,16 +1312,20 @@ private fun BoguraWeatherStrip(weather: BoguraWeatherInfo) {
                     }
                     Text(
                         text = tempStr,
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                        style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp
                         ),
                         color = AcademicNavy
                     )
                     Text(
                         text = if (weather.hasData) meta.labelBn else "আবহাওয়া লোড হচ্ছে...",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 10.5.sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1447,27 +1511,28 @@ private fun FooterQuickChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        shape = RoundedCornerShape(9.dp),
+        color = Color.White.copy(alpha = 0.1f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
         modifier = modifier.minimumInteractiveComponentSize()
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = SkyHighlight,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(15.dp)
             )
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = AnekBanglaFont,
-                    fontSize = 11.sp
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 10.sp
                 ),
                 color = Color.White,
                 maxLines = 1,
@@ -1492,21 +1557,21 @@ private fun QuickModuleTile(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .testTag(testTag),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 4.dp),
+                .padding(vertical = 9.dp, horizontal = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(accentColor),
                 contentAlignment = Alignment.Center
             ) {
@@ -1514,15 +1579,16 @@ private fun QuickModuleTile(
                     imageVector = icon,
                     contentDescription = titleEn,
                     tint = Color.White,
-                    modifier = Modifier.size(21.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(7.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = titleEn,
-                style = MaterialTheme.typography.labelLarge.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FrauncesFont,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp
                 ),
                 color = AcademicNavy,
                 maxLines = 1,
@@ -1530,7 +1596,11 @@ private fun QuickModuleTile(
             )
             Text(
                 text = titleBn,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 10.sp
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1538,3 +1608,90 @@ private fun QuickModuleTile(
         }
     }
 }
+
+@Composable
+private fun CompactHomeStudyNoteCard(
+    note: StudyNote,
+    indexNumber: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(13.dp),
+        color = CardSurface,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, SlateBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_study_note_${note.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = AcademicTealTint,
+                border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.28f)),
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = AcademicScheduleLogic.toBengaliDigits(indexNumber.toString()),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
+                        ),
+                        color = AcademicTealDeep
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = bilingualText(note.title),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp
+                    ),
+                    color = AcademicNavy,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val isPdf = ExternalLinks.isPdfUrl(note.downloadLink)
+                val isImage = !isPdf && ExternalLinks.isLikelyImageUrl(note.downloadLink)
+                val typeLabel = when {
+                    isImage -> "ছবি"
+                    isPdf -> "পিডিএফ"
+                    else -> "নোট"
+                }
+                val dateLabel = AcademicScheduleLogic.formatBengaliDate(note.date.ifBlank { note.createdAt })
+                val metaText = listOf(typeLabel, dateLabel).filter { it.isNotBlank() }.joinToString(" • ")
+                if (metaText.isNotBlank()) {
+                    Text(
+                        text = bilingualText(metaText),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 10.5.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = "Open Notes",
+                tint = AcademicTealDeep,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+    }
+}
+

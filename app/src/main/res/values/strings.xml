@@ -27,4 +27,14 @@
     <string name="cd_back">Navigate back</string>
     <string name="cd_download">Download file</string>
     <string name="cd_close">Close</string>
+
+    <!-- App Shortcuts -->
+    <string name="shortcut_routine_short">রুটিন</string>
+    <string name="shortcut_routine_long">আজকের ক্লাস রুটিন</string>
+    <string name="shortcut_notices_short">নোটিশ</string>
+    <string name="shortcut_notices_long">সর্বশেষ নোটিশ বোর্ড</string>
+    <string name="shortcut_exam_short">পরীক্ষা</string>
+    <string name="shortcut_exam_long">পরীক্ষার রুটিন</string>
+    <string name="shortcut_notes_short">নোটস</string>
+    <string name="shortcut_notes_long">স্টাডি নোটস ও ম্যাটেরিয়ালস</string>
 </resources>

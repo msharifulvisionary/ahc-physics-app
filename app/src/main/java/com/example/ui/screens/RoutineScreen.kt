@@ -165,8 +165,8 @@ fun RoutineScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 840.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             item {
                 MidnightHeaderBanner(
@@ -209,25 +209,30 @@ fun RoutineScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "ডিফল্ট বর্ষ: ${uiState.preferences.academicYear.labelBn} (হোম ও উইজেট)",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont),
-                                color = Color.White.copy(alpha = 0.92f)
+                                text = "ডিফল্ট বর্ষ: ${uiState.preferences.academicYear.labelBn}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 11.sp
+                                ),
+                                color = Color.White.copy(alpha = 0.9f)
                             )
                             Surface(
                                 onClick = { showRoutineSettingsDialog = true },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = AcademicTeal.copy(alpha = 0.35f),
-                                border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.35f)),
+                                border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.3f)),
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
                                 Text(
                                     text = "পরিবর্তন",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.sp
                                     ),
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -238,9 +243,9 @@ fun RoutineScreen(
             // 1. Segmented Academic Year Container (Default Year marked with golden dot)
             item {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = CardSurface,
-                    shadowElevation = 2.dp,
+                    shadowElevation = 1.dp,
                     border = BorderStroke(1.dp, SlateBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -248,8 +253,8 @@ fun RoutineScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AcademicYear.entries.forEach { year ->
@@ -257,31 +262,32 @@ fun RoutineScreen(
                             val isSavedDefault = uiState.preferences.academicYear == year
                             Surface(
                                 onClick = { onPreviewYear(year) },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 color = if (selected) AcademicTealDeep else Color.Transparent,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("routine_year_chip_${year.code}")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Text(
                                         text = year.labelBn,
-                                        style = MaterialTheme.typography.labelLarge.copy(
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            fontSize = 11.5.sp
                                         ),
                                         color = if (selected) Color.White else AcademicNavy,
                                         maxLines = 1
                                     )
                                     if (isSavedDefault) {
-                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         Box(
                                             modifier = Modifier
-                                                .size(7.dp)
+                                                .size(5.dp)
                                                 .clip(CircleShape)
                                                 .background(Color(0xFFFACC15))
                                         )
@@ -353,7 +359,7 @@ fun RoutineScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = CardSurface,
                         shadowElevation = 1.dp,
                         border = BorderStroke(1.dp, SlateBorder)
@@ -365,7 +371,8 @@ fun RoutineScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                                 contentDescription = "Previous day",
-                                tint = AcademicNavy
+                                tint = AcademicNavy,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -376,19 +383,20 @@ fun RoutineScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(
                                 text = AcademicScheduleLogic.dayOnlyBn(selectedDate.dayOfWeek),
-                                style = MaterialTheme.typography.titleLarge.copy(
+                                style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.5.sp
                                 ),
                                 color = AcademicNavy
                             )
                             if (isViewingToday) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(6.dp),
                                     color = Color(0xFFFACC15),
                                     modifier = Modifier.clickable { onSelectDate(todayDate) }
                                 ) {
@@ -396,41 +404,47 @@ fun RoutineScreen(
                                         text = "আজ",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 9.5.sp
                                         ),
                                         color = AcademicNavy,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                                     )
                                 }
                             } else {
                                 Surface(
                                     onClick = { onSelectDate(todayDate) },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(6.dp),
                                     color = AcademicTealTint,
-                                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.35f)),
+                                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.3f)),
                                     modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Text(
                                         text = "আজকে ফিরুন",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 9.5.sp
                                         ),
                                         color = AcademicTealDeep,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                                     )
                                 }
                             }
                         }
                         Text(
                             text = AcademicScheduleLogic.formatBengaliFullDate(selectedDate),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 11.sp
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = CardSurface,
                         shadowElevation = 1.dp,
                         border = BorderStroke(1.dp, SlateBorder)
@@ -442,7 +456,8 @@ fun RoutineScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = "Next day",
-                                tint = AcademicNavy
+                                tint = AcademicNavy,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -461,17 +476,17 @@ fun RoutineScreen(
                     DayOfWeek.FRIDAY
                 )
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = CardSurface,
-                    shadowElevation = 2.dp,
+                    shadowElevation = 1.dp,
                     border = BorderStroke(1.dp, SlateBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         weekDisplayOrder.forEach { day ->
@@ -484,7 +499,7 @@ fun RoutineScreen(
                             }
                             Surface(
                                 onClick = { onSelectDay(day) },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 color = bgColor,
                                 modifier = Modifier
                                     .weight(1f)
@@ -492,20 +507,20 @@ fun RoutineScreen(
                                     .testTag("routine_day_chip_${day.value}")
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 2.dp),
+                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 1.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = AcademicScheduleLogic.dayShortBn(day),
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected || isTodayDay) FontWeight.Bold else FontWeight.SemiBold
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected || isTodayDay) FontWeight.SemiBold else FontWeight.Normal
                                         ),
                                         color = if (selected) Color.White else AcademicNavy,
                                         textAlign = TextAlign.Center,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Clip
                                     )
                                 }
                             }
@@ -739,7 +754,7 @@ fun RoutineScreen(
             // Bottom Date & Year Summary Strip (matching Screenshot 1 footer bar)
             item {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(11.dp),
                     color = CardSurfaceTinted,
                     border = BorderStroke(1.dp, SlateBorder),
                     modifier = Modifier.fillMaxWidth()
@@ -747,29 +762,30 @@ fun RoutineScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 11.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CalendarToday,
                             contentDescription = null,
                             tint = AcademicTealDeep,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "${uiState.routineBrowsingYear.labelBn} • ${
                                 AcademicScheduleLogic.dayOnlyBn(selectedDate.dayOfWeek)
                             }, ${AcademicScheduleLogic.formatBengaliFullDate(selectedDate)}",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 11.sp
                             ),
                             color = AcademicNavy
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
         }
     }
@@ -781,10 +797,10 @@ private fun FullDayHolidayCard(
     reasons: List<String>
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.5.dp, UrgentCrimson.copy(alpha = 0.25f)),
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.25f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("routine_holiday_card")
@@ -792,76 +808,77 @@ private fun FullDayHolidayCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 28.dp),
+                .padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = UrgentCrimsonTint,
-                border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.25f)),
-                modifier = Modifier.size(56.dp)
+                border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.22f)),
+                modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.ErrorOutline,
                         contentDescription = null,
                         tint = UrgentCrimson,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = "${AcademicScheduleLogic.formatBengaliFullDate(date)} • ${
                     AcademicScheduleLogic.dayOnlyBn(date.dayOfWeek)
                 }",
-                style = MaterialTheme.typography.labelLarge.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = AnekBanglaFont,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp
+                ),
+                color = UrgentCrimson,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "ছুটির দিন",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp
                 ),
                 color = UrgentCrimson,
                 textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "ছুটির দিন",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = AnekBanglaFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp
-                ),
-                color = UrgentCrimson,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
 
             reasons.forEach { reason ->
                 Text(
                     text = reason,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        lineHeight = 25.sp
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp
                     ),
                     color = AcademicNavy,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
-
-            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = "এই তারিখে বিভাগীয় ও একাডেমিক সকল ক্লাস বন্ধ থাকবে।",
-                style = MaterialTheme.typography.bodyMedium.copy(
+                style = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = AnekBanglaFont,
-                    lineHeight = 21.sp
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.5.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -873,10 +890,10 @@ private fun FullDayHolidayCard(
 @Composable
 private fun WeeklyOffDayCard(dayOfWeek: DayOfWeek) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.35f)),
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.3f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("routine_weekend_card")
@@ -884,37 +901,42 @@ private fun WeeklyOffDayCard(dayOfWeek: DayOfWeek) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 26.dp),
+                .padding(horizontal = 16.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = AcademicTealTint,
-                modifier = Modifier.size(54.dp)
+                modifier = Modifier.size(42.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.EventBusy,
                         contentDescription = null,
                         tint = AcademicTealDeep,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "সাপ্তাহিক ছুটি",
-                style = MaterialTheme.typography.titleLarge.copy(
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = AnekBanglaFont,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp
                 ),
                 color = AcademicNavy,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = "${AcademicScheduleLogic.dayOnlyBn(dayOfWeek)}-এ কোনো নির্ধারিত ক্লাস নেই।",
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 11.5.sp
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AHCPhysics" parent="android:Theme.DeviceDefault.NoActionBar" />
+    <style name="Theme.AHCPhysics" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_splash_bg</item>
+        <item name="android:statusBarColor">#07162C</item>
+        <item name="android:navigationBarColor">#07162C</item>
+    </style>
     <!-- Keep alias for compatibility if referenced -->
     <style name="Theme.MyApplication" parent="Theme.AHCPhysics" />
 </resources>

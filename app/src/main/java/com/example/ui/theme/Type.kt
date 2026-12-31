@@ -80,7 +80,7 @@ val AnekBanglaFont = FontFamily(
         resId = R.font.anek_bangla,
         weight = FontWeight.Bold,
         variationSettings = FontVariation.Settings(
-            FontVariation.weight(700),
+            FontVariation.weight(600),
             FontVariation.width(100f)
         )
     )
@@ -127,76 +127,76 @@ fun bilingualText(text: String): AnnotatedString {
 val AppTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FrauncesFont,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.3).sp
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 23.sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.2).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = FrauncesFont,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.2).sp
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.15).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = FrauncesFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
-        lineHeight = 26.sp
+        fontSize = 16.sp,
+        lineHeight = 22.sp
     ),
     titleLarge = TextStyle(
         fontFamily = FrauncesFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        lineHeight = 24.sp
+        fontSize = 15.sp,
+        lineHeight = 20.sp
     ),
     titleMedium = TextStyle(
         fontFamily = FrauncesFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp
     ),
     titleSmall = TextStyle(
         fontFamily = FrauncesFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
+        fontSize = 12.5.sp,
+        lineHeight = 17.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = FrauncesFont,
-        fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FrauncesFont,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
-        lineHeight = 19.sp
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 17.5.sp
     ),
     bodySmall = TextStyle(
         fontFamily = AnekBanglaFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 18.sp
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 15.5.sp
     ),
     labelLarge = TextStyle(
         fontFamily = FrauncesFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
+        fontSize = 12.sp,
+        lineHeight = 16.sp
     ),
     labelMedium = TextStyle(
         fontFamily = FrauncesFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 16.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp
     ),
     labelSmall = TextStyle(
         fontFamily = JetBrainsMono,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 10.sp,
+        lineHeight = 13.sp
     )
 )

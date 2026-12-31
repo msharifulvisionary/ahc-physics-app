@@ -31,6 +31,8 @@ class ExampleRobolectricTest {
 
   @Test
   fun `main activity launches and displays home and routine screens`() {
+    composeTestRule.mainClock.advanceTimeBy(1500L)
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("home_summary_weather_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_home").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_routine").assertIsDisplayed().performClick()

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_routine"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_routine"
+        android:shortcutShortLabel="@string/shortcut_routine_short"
+        android:shortcutLongLabel="@string/shortcut_routine_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="bd.pro.ahcphysics"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="ahc_deep_link_route"
+                android:value="routine" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_notices"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_notices"
+        android:shortcutShortLabel="@string/shortcut_notices_short"
+        android:shortcutLongLabel="@string/shortcut_notices_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="bd.pro.ahcphysics"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="ahc_deep_link_route"
+                android:value="notices" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_exam"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_exam"
+        android:shortcutShortLabel="@string/shortcut_exam_short"
+        android:shortcutLongLabel="@string/shortcut_exam_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="bd.pro.ahcphysics"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="ahc_deep_link_route"
+                android:value="exam" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_notes"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_notes"
+        android:shortcutShortLabel="@string/shortcut_notes_short"
+        android:shortcutLongLabel="@string/shortcut_notes_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="bd.pro.ahcphysics"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="ahc_deep_link_route"
+                android:value="materials" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -165,8 +165,8 @@ fun MaterialsNotesScreen(
                 .fillMaxSize()
                 .widthIn(max = 840.dp)
                 .align(Alignment.CenterHorizontally),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             item {
                 OutlinedTextField(
@@ -175,15 +175,30 @@ fun MaterialsNotesScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("materials_search_input"),
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = AcademicNavy) },
-                    placeholder = {
-                        Text(
-                            text = bilingualText("Search notes • নোট খুঁজুন"),
-                            style = MaterialTheme.typography.bodyMedium
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = AcademicNavy,
+                            modifier = Modifier.size(18.dp)
                         )
                     },
+                    placeholder = {
+                        Text(
+                            text = bilingualText("নোট খুঁজুন • Search notes"),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 12.sp
+                            )
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 12.5.sp
+                    ),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = CardSurface,
                         unfocusedContainerColor = CardSurface,
@@ -310,167 +325,183 @@ private fun StudyNoteCard(
     val isDriveOrDocument = hasDirectHttpsLink && !isImage
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(14.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("note_card_${note.id}")
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(9.dp),
                     color = AcademicTealTint,
-                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(42.dp)
+                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.3f)),
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = AcademicScheduleLogic.toBengaliDigits(indexNumber.toString()),
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
                             ),
                             color = AcademicTealDeep
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = bilingualText(note.title),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            lineHeight = 24.sp
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.5.sp
                         ),
                         color = AcademicNavy
                     )
-                    Spacer(modifier = Modifier.height(7.dp))
-                    val badgeBg = when {
-                        isImage -> AcademicTealTint
-                        isPdf || isDriveOrDocument -> UrgentCrimsonTint
-                        else -> AcademicNavyTint
-                    }
-                    val badgeFg = when {
-                        isImage -> AcademicTealDeep
-                        isPdf || isDriveOrDocument -> UrgentCrimson
-                        else -> AcademicNavy
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = badgeBg,
-                        border = BorderStroke(1.dp, badgeFg.copy(alpha = 0.3f))
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        val badgeBg = when {
+                            isImage -> AcademicTealTint
+                            isPdf || isDriveOrDocument -> UrgentCrimsonTint
+                            else -> AcademicNavyTint
+                        }
+                        val badgeFg = when {
+                            isImage -> AcademicTealDeep
+                            isPdf || isDriveOrDocument -> UrgentCrimson
+                            else -> AcademicNavy
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = badgeBg,
+                            border = BorderStroke(1.dp, badgeFg.copy(alpha = 0.28f))
                         ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = when {
+                                        isImage -> Icons.Rounded.Image
+                                        isPdf || isDriveOrDocument -> Icons.Rounded.PictureAsPdf
+                                        else -> Icons.Rounded.Description
+                                    },
+                                    contentDescription = null,
+                                    tint = badgeFg,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = when {
+                                        isImage -> "ছবি"
+                                        isPdf || isDriveOrDocument -> "পিডিএফ"
+                                        else -> "নোট"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AnekBanglaFont,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    color = badgeFg
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = when {
-                                    isImage -> Icons.Rounded.Image
-                                    isPdf || isDriveOrDocument -> Icons.Rounded.PictureAsPdf
-                                    else -> Icons.Rounded.Description
-                                },
+                                imageVector = Icons.Rounded.CalendarToday,
                                 contentDescription = null,
-                                tint = badgeFg,
-                                modifier = Modifier.size(13.dp)
+                                tint = AcademicTealDeep,
+                                modifier = Modifier.size(11.5.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = when {
-                                    isImage -> "ছবি"
-                                    isPdf || isDriveOrDocument -> "পিডিএফ"
-                                    else -> "নোট"
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(
+                                text = AcademicScheduleLogic.formatBengaliDate(note.date.ifBlank { note.createdAt }),
+                                style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 10.5.sp
                                 ),
-                                color = badgeFg
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = null,
-                            tint = AcademicTealDeep,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = AcademicScheduleLogic.formatBengaliDate(note.date.ifBlank { note.createdAt }),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
 
             if (note.description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(7.dp))
                 Text(
                     text = bilingualText(note.description),
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = AnekBanglaFont,
-                        lineHeight = 22.sp
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 11.8.sp,
+                        lineHeight = 16.5.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = SlateBorder.copy(alpha = 0.8f))
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            if (hasDirectHttpsLink) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // Single Compact Action Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Button(
+                    onClick = onViewInApp,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("note_view_button_${note.id}")
                 ) {
-                    Button(
-                        onClick = onViewInApp,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("note_view_button_${note.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Visibility,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = when {
-                                isImage -> "ছবি দেখুন"
-                                isPdf || isDriveOrDocument -> "পিডিএফ দেখুন"
-                                else -> "নোট দেখুন"
-                            },
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = when {
+                            isImage -> "দেখুন"
+                            isPdf || isDriveOrDocument -> "পিডিএফ"
+                            else -> "দেখুন"
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
+                if (hasDirectHttpsLink) {
                     Button(
                         onClick = onDownload,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SuccessEmerald),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("note_download_button_${note.id}")
@@ -478,14 +509,15 @@ private fun StudyNoteCard(
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "ডাউনলোড",
-                            style = MaterialTheme.typography.labelLarge.copy(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.5.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -493,114 +525,39 @@ private fun StudyNoteCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier.testTag("note_share_button_${note.id}")
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(9.dp),
                         color = CardSurfaceTinted,
                         border = BorderStroke(1.dp, SlateBorder)
-                    ) {
-                        IconButton(
-                            onClick = onShare,
-                            modifier = Modifier.testTag("note_share_button_${note.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share note",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AcademicNavyTint,
-                        border = BorderStroke(1.dp, SlateBorder)
-                    ) {
-                        IconButton(
-                            onClick = onOpenWebInApp,
-                            modifier = Modifier.testTag("note_web_button_${note.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = "Open note page",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onViewInApp,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("note_view_button_${note.id}")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Visibility,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "নোট দেখুন",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share note",
+                            tint = AcademicNavy,
+                            modifier = Modifier.padding(7.dp).size(15.dp)
                         )
                     }
+                }
 
+                IconButton(
+                    onClick = onOpenWebInApp,
+                    modifier = Modifier.testTag("note_web_button_${note.id}")
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = CardSurfaceTinted,
-                        border = BorderStroke(1.dp, SlateBorder)
-                    ) {
-                        IconButton(
-                            onClick = onShare,
-                            modifier = Modifier.testTag("note_share_button_${note.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share note",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(9.dp),
                         color = AcademicNavyTint,
                         border = BorderStroke(1.dp, SlateBorder)
                     ) {
-                        IconButton(
-                            onClick = onOpenWebInApp,
-                            modifier = Modifier.testTag("note_web_button_${note.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = "Open note page",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = "Open note page",
+                            tint = AcademicNavy,
+                            modifier = Modifier.padding(7.dp).size(15.dp)
+                        )
                     }
                 }
             }

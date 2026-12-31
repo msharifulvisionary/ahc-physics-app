@@ -147,8 +147,8 @@ fun NoticesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 840.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             item {
                 MidnightHeaderBanner(
@@ -170,12 +170,20 @@ fun NoticesScreen(
                         ) {
                             Text(
                                 text = "মোট ${AcademicScheduleLogic.toBengaliDigits(uiState.notices.size.toString())} টি নোটিশ",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = AnekBanglaFont),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 11.sp
+                                ),
                                 color = Color.White
                             )
                             Text(
                                 text = "${AcademicScheduleLogic.toBengaliDigits(importantCount.toString())} টি জরুরি",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 10.5.sp
+                                ),
                                 color = SkyHighlight
                             )
                         }
@@ -190,15 +198,30 @@ fun NoticesScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("notice_search_input"),
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = AcademicNavy) },
-                    placeholder = {
-                        Text(
-                            text = bilingualText("Search notices • নোটিশ খুঁজুন"),
-                            style = MaterialTheme.typography.bodyMedium
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = AcademicNavy,
+                            modifier = Modifier.size(18.dp)
                         )
                     },
+                    placeholder = {
+                        Text(
+                            text = bilingualText("নোটিশ খুঁজুন • Search notices"),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 12.sp
+                            )
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 12.5.sp
+                    ),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = CardSurface,
                         unfocusedContainerColor = CardSurface,
@@ -327,56 +350,57 @@ private fun WebsiteStyleNoticeCard(
 
     Surface(
         onClick = onOpenDetail,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(14.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(
-            width = if (isImportant) 1.5.dp else 1.dp,
-            color = if (isImportant) UrgentCrimson.copy(alpha = 0.4f) else SlateBorder
+            width = if (isImportant) 1.3.dp else 1.dp,
+            color = if (isImportant) UrgentCrimson.copy(alpha = 0.38f) else SlateBorder
         ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("notice_card_${notice.id}")
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(9.dp),
                     color = if (isImportant) UrgentCrimsonTint else AcademicTealTint,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (isImportant) UrgentCrimson.copy(alpha = 0.35f) else AcademicTeal.copy(alpha = 0.35f)
+                        color = if (isImportant) UrgentCrimson.copy(alpha = 0.3f) else AcademicTeal.copy(alpha = 0.3f)
                     ),
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = AcademicScheduleLogic.toBengaliDigits(indexNumber.toString()),
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
                             ),
                             color = if (isImportant) UrgentCrimson else AcademicTealDeep
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = bilingualText(notice.title),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            lineHeight = 24.sp
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.5.sp
                         ),
                         color = AcademicNavy
                     )
-                    Spacer(modifier = Modifier.height(7.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (hasAttachment) {
@@ -391,12 +415,12 @@ private fun WebsiteStyleNoticeCard(
                                 else -> AcademicNavy
                             }
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(6.dp),
                                 color = badgeBg,
-                                border = BorderStroke(1.dp, badgeFg.copy(alpha = 0.3f))
+                                border = BorderStroke(1.dp, badgeFg.copy(alpha = 0.28f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
@@ -407,9 +431,9 @@ private fun WebsiteStyleNoticeCard(
                                         },
                                         contentDescription = null,
                                         tint = badgeFg,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(11.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = when {
                                             isPdf -> "পিডিএফ"
@@ -418,7 +442,8 @@ private fun WebsiteStyleNoticeCard(
                                         },
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 9.5.sp
                                         ),
                                         color = badgeFg
                                     )
@@ -427,110 +452,121 @@ private fun WebsiteStyleNoticeCard(
                         }
                         if (isImportant) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(6.dp),
                                 color = UrgentCrimsonTint,
-                                border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.35f))
+                                border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.3f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.PriorityHigh,
                                         contentDescription = null,
                                         tint = UrgentCrimson,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(10.dp)
                                     )
                                     Text(
                                         text = "জরুরি",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 9.5.sp
                                         ),
                                         color = UrgentCrimson
                                     )
                                 }
                             }
                         }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = null,
-                            tint = AcademicTealDeep,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = AcademicScheduleLogic.formatBengaliDate(notice.publishedAt),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarToday,
+                                contentDescription = null,
+                                tint = AcademicTealDeep,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = AcademicScheduleLogic.formatBengaliDate(notice.publishedAt),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 10.5.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
             val bodyPreview = notice.body.ifBlank { notice.summary }
             if (bodyPreview.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(7.dp))
                 Text(
                     text = bilingualText(bodyPreview),
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = AnekBanglaFont,
-                        lineHeight = 22.sp
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 11.8.sp,
+                        lineHeight = 16.5.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 4,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = SlateBorder.copy(alpha = 0.8f))
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            if (hasAttachment) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // Single Compact Action Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Button(
+                    onClick = if (hasAttachment) onViewAttachment else onOpenDetail,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("notice_card_view_${notice.id}")
                 ) {
-                    Button(
-                        onClick = onViewAttachment,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("notice_card_view_${notice.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Visibility,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = when {
-                                isImage -> "ছবি দেখুন"
-                                isPdf -> "পিডিএফ দেখুন"
-                                else -> "দেখুন"
-                            },
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = when {
+                            hasAttachment && isImage -> "দেখুন"
+                            hasAttachment && isPdf -> "পিডিএফ"
+                            hasAttachment -> "দেখুন"
+                            else -> "বিস্তারিত"
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
+                if (hasAttachment) {
                     Button(
                         onClick = onDownloadAttachment,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SuccessEmerald),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("notice_card_download_${notice.id}")
@@ -538,14 +574,15 @@ private fun WebsiteStyleNoticeCard(
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "ডাউনলোড",
-                            style = MaterialTheme.typography.labelLarge.copy(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.5.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -553,114 +590,39 @@ private fun WebsiteStyleNoticeCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier.testTag("notice_card_share_${notice.id}")
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(9.dp),
                         color = CardSurfaceTinted,
                         border = BorderStroke(1.dp, SlateBorder)
-                    ) {
-                        IconButton(
-                            onClick = onShare,
-                            modifier = Modifier.testTag("notice_card_share_${notice.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share notice",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AcademicNavyTint,
-                        border = BorderStroke(1.dp, SlateBorder)
-                    ) {
-                        IconButton(
-                            onClick = onOpenWebInApp,
-                            modifier = Modifier.testTag("notice_card_web_${notice.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = "Open notice page",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onOpenDetail,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("notice_card_view_${notice.id}")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Visibility,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "বিস্তারিত দেখুন",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share notice",
+                            tint = AcademicNavy,
+                            modifier = Modifier.padding(7.dp).size(15.dp)
                         )
                     }
+                }
 
+                IconButton(
+                    onClick = onOpenWebInApp,
+                    modifier = Modifier.testTag("notice_card_web_${notice.id}")
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = CardSurfaceTinted,
-                        border = BorderStroke(1.dp, SlateBorder)
-                    ) {
-                        IconButton(
-                            onClick = onShare,
-                            modifier = Modifier.testTag("notice_card_share_${notice.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share notice",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(9.dp),
                         color = AcademicNavyTint,
                         border = BorderStroke(1.dp, SlateBorder)
                     ) {
-                        IconButton(
-                            onClick = onOpenWebInApp,
-                            modifier = Modifier.testTag("notice_card_web_${notice.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = "Open notice page",
-                                tint = AcademicNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = "Open notice page",
+                            tint = AcademicNavy,
+                            modifier = Modifier.padding(7.dp).size(15.dp)
+                        )
                     }
                 }
             }
@@ -748,24 +710,24 @@ fun NoticeDetailScreen(
                     val isImage = !isPdf && ExternalLinks.isLikelyImageUrl(notice.attachmentUrl)
 
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = CardSurface,
-                        shadowElevation = 3.dp,
+                        shadowElevation = 2.dp,
                         border = BorderStroke(1.dp, SlateBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
+                        Column(modifier = Modifier.padding(14.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(6.dp),
                                     color = if (isImportant) UrgentCrimsonTint else AcademicTealTint
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         if (isImportant) {
@@ -773,12 +735,16 @@ fun NoticeDetailScreen(
                                                 imageVector = Icons.Rounded.PriorityHigh,
                                                 contentDescription = null,
                                                 tint = UrgentCrimson,
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(12.dp)
                                             )
                                         }
                                         Text(
                                             text = "${notice.category.labelEn} • ${notice.category.labelBn}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = AnekBanglaFont,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 10.sp
+                                            ),
                                             color = if (isImportant) UrgentCrimson else AcademicTealInk
                                         )
                                     }
@@ -788,29 +754,41 @@ fun NoticeDetailScreen(
                                         imageVector = Icons.Rounded.CalendarToday,
                                         contentDescription = null,
                                         tint = AcademicTealDeep,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(12.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = AcademicScheduleLogic.formatBengaliDate(notice.publishedAt),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = AnekBanglaFont,
+                                            fontWeight = FontWeight.Normal,
+                                            fontSize = 10.5.sp
+                                        ),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = bilingualText(notice.title),
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    lineHeight = 21.sp
+                                ),
                                 color = AcademicNavy
                             )
                             val bodyContent = notice.body.ifBlank { notice.summary }
                             if (bodyContent.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = bilingualText(bodyContent),
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 18.5.sp
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
