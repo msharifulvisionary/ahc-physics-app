@@ -157,10 +157,10 @@ fun MidnightHeaderBanner(
                 ) {
                     if (showLogo) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = Color.White.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.35f)),
-                            modifier = Modifier.size(36.dp)
+                            border = BorderStroke(0.8.dp, SkyHighlight.copy(alpha = 0.3f)),
+                            modifier = Modifier.size(26.dp)
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.img_ahc_logo),
@@ -168,10 +168,10 @@ fun MidnightHeaderBanner(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                             )
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
                     Column {
                         Text(

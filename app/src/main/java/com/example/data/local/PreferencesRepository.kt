@@ -53,7 +53,7 @@ class PreferencesRepository(private val context: Context) {
             showTeacherAndRoom = prefs[Keys.SHOW_TEACHER_AND_ROOM] ?: true,
             importantNoticesOnly = prefs[Keys.IMPORTANT_NOTICES_ONLY] ?: false,
             autoSyncEnabled = prefs[Keys.AUTO_SYNC_ENABLED] ?: true,
-            syncIntervalHours = prefs[Keys.SYNC_INTERVAL_HOURS] ?: 12,
+            syncIntervalHours = prefs[Keys.SYNC_INTERVAL_HOURS] ?: 2,
             compactWidgetMode = prefs[Keys.COMPACT_WIDGET_MODE] ?: false,
             widgetTheme = WidgetThemeMode.fromCode(prefs[Keys.WIDGET_THEME_MODE]),
             widgetOpacity = (prefs[Keys.WIDGET_OPACITY]?.toFloat() ?: 0.96f).coerceIn(0.40f, 1.0f)

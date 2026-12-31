@@ -723,7 +723,7 @@ private fun NewsArticleCard(
 private fun NewsAuthorAvatar(
     authorAvatar: String,
     authorName: String,
-    sizeDp: Int = 28
+    sizeDp: Int = 20
 ) {
     val resolvedAvatar = remember(authorAvatar) {
         ExternalLinks.resolveMediaUrl(authorAvatar)

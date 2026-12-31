@@ -22,6 +22,8 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
@@ -54,10 +56,8 @@ class RoutineWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(160.dp, 110.dp), // 2x2
-            DpSize(260.dp, 72.dp),  // 4x1
-            DpSize(260.dp, 155.dp), // 4x2
-            DpSize(320.dp, 230.dp)  // 4x3
+            DpSize(220.dp, 310.dp), // 3x5 Portrait / Tall
+            DpSize(330.dp, 220.dp)  // 5x3 Landscape / Wide
         )
     )
 
@@ -85,8 +85,9 @@ class RoutineWidget : GlanceAppWidget() {
     ) {
         val colors = snapshot.colors
         val size = LocalSize.current
-        val tier = WidgetSizeTier.resolve(size)
+        val isNarrow = size.width < 275.dp
         val todayDate = LocalDate.now()
+        val nowTime = LocalTime.now()
         val selectedDate = todayDate.plusDays(dayOffset.toLong())
         val isToday = dayOffset == 0
         val dayLabel = "${AcademicScheduleLogic.dayShortEn(selectedDate.dayOfWeek).uppercase(Locale.US)} · ${selectedDate.format(headerDateFormatter)}"
@@ -102,7 +103,7 @@ class RoutineWidget : GlanceAppWidget() {
             )
         val selectedHolidayStatus = HolidayScheduleLogic.resolveDayHolidayStatus(selectedDate, snapshot.holidays)
         val highlight = if (isToday) {
-            AcademicScheduleLogic.resolveTodayHighlight(dayRoutines)
+            AcademicScheduleLogic.resolveTodayHighlight(dayRoutines, nowTime)
         } else {
             null
         }
@@ -112,8 +113,7 @@ class RoutineWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(colors.cp(colors.outerBg))
                 .cornerRadius(24.dp)
-                .padding(14.dp)
-                .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_ROUTINE))
+                .padding(12.dp)
         ) {
             WidgetUnifiedHeader(
                 context = context,
@@ -121,17 +121,10 @@ class RoutineWidget : GlanceAppWidget() {
                 colors = colors,
                 isOffline = snapshot.isOffline,
                 cacheAgeLabel = snapshot.cacheAgeLabel,
-                compact = tier == WidgetSizeTier.COMPACT_4X1 || tier == WidgetSizeTier.COMPACT_2X2,
+                compact = isNarrow,
                 onHeaderClick = WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_ROUTINE)
             ) {
-                if (tier != WidgetSizeTier.COMPACT_2X2) {
-                    DaySwitcherPill(colors = colors, label = dayLabel)
-                }
-            }
-
-            if (tier == WidgetSizeTier.COMPACT_2X2) {
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                DaySwitcherPill(colors = colors, label = dayLabel, fullWidth = true)
+                DaySwitcherPill(colors = colors, label = dayLabel, compact = isNarrow)
             }
 
             Spacer(modifier = GlanceModifier.height(8.dp))
@@ -148,30 +141,13 @@ class RoutineWidget : GlanceAppWidget() {
                 dayRoutines.isEmpty() -> {
                     EmptyRoutineCard(context = context, snapshot = snapshot)
                 }
-                tier == WidgetSizeTier.COMPACT_4X1 -> {
-                    val spotlight = highlight?.currentClass ?: highlight?.nextClass ?: dayRoutines.first()
-                    val index = dayRoutines.indexOfFirst { it.id == spotlight.id }.coerceAtLeast(0)
-                    RoutineClassRow(
-                        context = context,
-                        routine = spotlight,
-                        periodNumber = index + 1,
-                        isLive = isToday && spotlight.id == highlight?.currentClass?.id,
-                        isNext = isToday && highlight?.currentClass == null && spotlight.id == highlight?.nextClass?.id,
-                        compact = true,
-                        showTeacher = snapshot.prefs.showTeacherAndRoom && !snapshot.prefs.compactWidgetMode,
-                        colors = colors
-                    )
-                }
                 else -> {
-                    val maxRows = when {
-                        snapshot.prefs.compactWidgetMode -> 2
-                        tier == WidgetSizeTier.COMPACT_2X2 -> 2
-                        tier == WidgetSizeTier.MEDIUM_4X2 -> 3
-                        else -> 4
-                    }
-                    val visible = dayRoutines.take(maxRows)
-                    Column(modifier = GlanceModifier.fillMaxWidth()) {
-                        visible.forEachIndexed { idx, routine ->
+                    LazyColumn(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .defaultWeight()
+                    ) {
+                        itemsIndexed(dayRoutines) { idx, routine ->
                             val partialHoliday = HolidayScheduleLogic.findOverlappingPartialHoliday(
                                 routine,
                                 selectedHolidayStatus.partialHolidays
@@ -180,21 +156,32 @@ class RoutineWidget : GlanceAppWidget() {
                             val isLive = isToday && !isCancelled && routine.id == highlight?.currentClass?.id
                             val isNext = isToday && !isCancelled && highlight?.currentClass == null &&
                                 routine.id == highlight?.nextClass?.id
+                            val endTime = AcademicScheduleLogic.parseLocalTime(routine.endTime)
+                                ?: AcademicScheduleLogic.parseLocalTime(routine.startTime)?.plusMinutes(45)
+                            val isCompleted = isToday && !isLive && !isNext && !isCancelled &&
+                                (endTime != null && !nowTime.isBefore(endTime))
 
-                            RoutineClassRow(
-                                context = context,
-                                routine = routine,
-                                periodNumber = idx + 1,
-                                isLive = isLive,
-                                isNext = isNext,
-                                isCancelled = isCancelled,
-                                cancelledReason = partialHoliday?.title,
-                                compact = tier == WidgetSizeTier.COMPACT_2X2,
-                                showTeacher = snapshot.prefs.showTeacherAndRoom && !snapshot.prefs.compactWidgetMode,
-                                colors = colors
-                            )
-                            if (idx < visible.lastIndex) {
-                                Spacer(modifier = GlanceModifier.height(7.dp))
+                            Column(
+                                modifier = GlanceModifier
+                                    .fillMaxWidth()
+                                    .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_ROUTINE))
+                            ) {
+                                RoutineClassRow(
+                                    context = context,
+                                    routine = routine,
+                                    periodNumber = idx + 1,
+                                    isLive = isLive,
+                                    isNext = isNext,
+                                    isCompleted = isCompleted,
+                                    isCancelled = isCancelled,
+                                    cancelledReason = partialHoliday?.title,
+                                    compact = isNarrow,
+                                    showTeacher = snapshot.prefs.showTeacherAndRoom,
+                                    colors = colors
+                                )
+                                if (idx < dayRoutines.lastIndex) {
+                                    Spacer(modifier = GlanceModifier.height(7.dp))
+                                }
                             }
                         }
                     }
@@ -207,20 +194,20 @@ class RoutineWidget : GlanceAppWidget() {
     private fun DaySwitcherPill(
         colors: ResolvedWidgetColors,
         label: String,
-        fullWidth: Boolean = false
+        compact: Boolean
     ) {
         Row(
-            modifier = (if (fullWidth) GlanceModifier.fillMaxWidth() else GlanceModifier)
+            modifier = GlanceModifier
                 .background(colors.cp(colors.cardBg))
-                .cornerRadius(14.dp)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .cornerRadius(12.dp)
+                .padding(horizontal = 4.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = GlanceModifier
-                    .size(22.dp)
-                    .cornerRadius(11.dp)
+                    .size(20.dp)
+                    .cornerRadius(10.dp)
                     .clickable(actionRunCallback<PrevRoutineDayAction>()),
                 contentAlignment = Alignment.Center
             ) {
@@ -228,24 +215,24 @@ class RoutineWidget : GlanceAppWidget() {
                     provider = ImageProvider(R.drawable.ic_widget_chevron_left),
                     contentDescription = "Previous day",
                     colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                    modifier = GlanceModifier.size(13.dp)
+                    modifier = GlanceModifier.size(12.dp)
                 )
             }
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Spacer(modifier = GlanceModifier.width(2.dp))
             Text(
                 text = label,
                 style = TextStyle(
                     color = colors.cp(colors.textPrimary),
-                    fontSize = 10.sp,
+                    fontSize = if (compact) 8.5.sp else 9.5.sp,
                     fontWeight = FontWeight.Bold
                 ),
                 maxLines = 1
             )
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Spacer(modifier = GlanceModifier.width(2.dp))
             Box(
                 modifier = GlanceModifier
-                    .size(22.dp)
-                    .cornerRadius(11.dp)
+                    .size(20.dp)
+                    .cornerRadius(10.dp)
                     .clickable(actionRunCallback<NextRoutineDayAction>()),
                 contentAlignment = Alignment.Center
             ) {
@@ -253,7 +240,7 @@ class RoutineWidget : GlanceAppWidget() {
                     provider = ImageProvider(R.drawable.ic_widget_chevron_right),
                     contentDescription = "Next day",
                     colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                    modifier = GlanceModifier.size(13.dp)
+                    modifier = GlanceModifier.size(12.dp)
                 )
             }
         }
@@ -266,6 +253,7 @@ class RoutineWidget : GlanceAppWidget() {
         periodNumber: Int,
         isLive: Boolean,
         isNext: Boolean,
+        isCompleted: Boolean,
         isCancelled: Boolean = false,
         cancelledReason: String? = null,
         compact: Boolean,
@@ -275,12 +263,14 @@ class RoutineWidget : GlanceAppWidget() {
         val bgColor = when {
             isCancelled -> colors.noticeStripBg
             isLive -> colors.liveHighlightBg
+            isCompleted -> colors.subtleSurface
             else -> colors.cardBg
         }
         val periodText = when {
-            isCancelled -> "P$periodNumber"
+            isCancelled -> "P$periodNumber · OFF"
             isLive -> "P$periodNumber · LIVE"
             isNext -> "P$periodNumber · NEXT"
+            isCompleted -> "P$periodNumber · DONE"
             else -> "P$periodNumber"
         }
         val progressFraction = if (isLive) {
@@ -297,25 +287,24 @@ class RoutineWidget : GlanceAppWidget() {
                 .fillMaxWidth()
                 .background(colors.cp(bgColor))
                 .cornerRadius(14.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             Row(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .padding(start = if (isLive) 0.dp else 10.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
+                modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (isLive) {
                     Box(
                         modifier = GlanceModifier
-                            .width(4.dp)
-                            .height(26.dp)
+                            .width(3.5.dp)
+                            .height(22.dp)
                             .background(colors.cp(colors.brandTeal))
                             .cornerRadius(2.dp)
                     ) {}
                     Spacer(modifier = GlanceModifier.width(7.dp))
                 }
 
-                // Period Badge
+                // Period Pill
                 Box(
                     modifier = GlanceModifier
                         .background(
@@ -328,8 +317,8 @@ class RoutineWidget : GlanceAppWidget() {
                                 }
                             )
                         )
-                        .cornerRadius(10.dp)
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .cornerRadius(8.dp)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -343,65 +332,55 @@ class RoutineWidget : GlanceAppWidget() {
                                     else -> colors.textSecondary
                                 }
                             ),
-                            fontSize = 9.sp,
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
                     )
                 }
 
-                if (!compact) {
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Text(
-                        text = timeRange,
-                        style = TextStyle(
-                            color = colors.cp(colors.textSecondary),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        maxLines = 1
-                    )
-                }
+                Spacer(modifier = GlanceModifier.width(7.dp))
 
-                Spacer(modifier = GlanceModifier.width(8.dp))
+                Text(
+                    text = timeRange,
+                    style = TextStyle(
+                        color = colors.cp(if (isLive) colors.brandTealText else colors.textSecondary),
+                        fontSize = 9.sp,
+                        fontWeight = if (isLive) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    maxLines = 1
+                )
+            }
 
-                Column(modifier = GlanceModifier.defaultWeight()) {
-                    WidgetCustomText(
-                        context = context,
-                        text = routine.subjectName,
-                        fontSp = if (compact) 11f else 12f,
-                        color = colors.textPrimary,
-                        bold = true,
-                        maxWidthDp = if (compact) 110 else 135,
-                        maxLines = 1
-                    )
-                    if (isCancelled && !cancelledReason.isNullOrBlank()) {
-                        Text(
-                            text = cancelledReason,
-                            style = TextStyle(
-                                color = colors.cp(colors.noticePdfText),
-                                fontSize = 8.5.sp
-                            ),
-                            maxLines = 1
-                        )
-                    } else if (compact) {
-                        Text(
-                            text = timeRange,
-                            style = TextStyle(
-                                color = colors.cp(colors.textMuted),
-                                fontSize = 8.5.sp
-                            ),
-                            maxLines = 1
-                        )
-                    }
-                }
+            Spacer(modifier = GlanceModifier.height(4.dp))
 
-                if (showTeacher && !compact && cleanTeacher.isNotBlank()) {
-                    Spacer(modifier = GlanceModifier.width(6.dp))
+            WidgetCustomText(
+                context = context,
+                text = routine.subjectName,
+                fontSp = if (compact) 11f else 12f,
+                color = if (isCompleted) colors.textSecondary else colors.textPrimary,
+                bold = true,
+                maxWidthDp = if (compact) 185 else 270,
+                maxLines = 2
+            )
+
+            if (isCancelled && !cancelledReason.isNullOrBlank()) {
+                Spacer(modifier = GlanceModifier.height(2.dp))
+                Text(
+                    text = cancelledReason,
+                    style = TextStyle(
+                        color = colors.cp(colors.noticePdfText),
+                        fontSize = 8.5.sp
+                    ),
+                    maxLines = 1
+                )
+            } else if (showTeacher && cleanTeacher.isNotBlank()) {
+                Spacer(modifier = GlanceModifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = GlanceModifier
-                            .size(22.dp)
-                            .cornerRadius(11.dp)
+                            .size(18.dp)
+                            .cornerRadius(9.dp)
                             .background(colors.cp(if (isLive) colors.brandTealTint else colors.avatarBg)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -409,7 +388,7 @@ class RoutineWidget : GlanceAppWidget() {
                             text = initials,
                             style = TextStyle(
                                 color = colors.cp(if (isLive) colors.brandTealText else colors.avatarText),
-                                fontSize = 8.sp,
+                                fontSize = 7.5.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             maxLines = 1
@@ -420,28 +399,27 @@ class RoutineWidget : GlanceAppWidget() {
                         text = cleanTeacher,
                         style = TextStyle(
                             color = colors.cp(colors.textSecondary),
-                            fontSize = 9.5.sp
+                            fontSize = 9.sp
                         ),
-                        maxLines = 1,
-                        modifier = GlanceModifier.width(74.dp)
+                        maxLines = 1
                     )
                 }
             }
 
-            // Live class progress bar
             if (progressFraction != null) {
-                val fillSteps = (progressFraction * 100).toInt().coerceIn(8, 98)
+                Spacer(modifier = GlanceModifier.height(5.dp))
+                val trackW = if (compact) 172 else 252
+                val fillW = (trackW * progressFraction).toInt().coerceIn(14, trackW)
                 Row(
                     modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(start = 11.dp, end = 10.dp, bottom = 5.dp)
+                        .width(trackW.dp)
                         .height(3.dp)
                         .background(colors.cp(colors.brandTealTint))
                         .cornerRadius(2.dp)
                 ) {
                     Box(
                         modifier = GlanceModifier
-                            .width((fillSteps * 2.2f).toInt().coerceAtLeast(16).dp)
+                            .width(fillW.dp)
                             .height(3.dp)
                             .background(colors.cp(colors.brandTeal))
                             .cornerRadius(2.dp)
@@ -469,7 +447,8 @@ class RoutineWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(colors.cp(colors.subtleSurface))
                 .cornerRadius(14.dp)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_ROUTINE)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             WidgetPillBadge(
@@ -485,8 +464,8 @@ class RoutineWidget : GlanceAppWidget() {
                 fontSp = 12.5f,
                 color = colors.textPrimary,
                 bold = true,
-                maxWidthDp = 240,
-                maxLines = 1
+                maxWidthDp = 210,
+                maxLines = 2
             )
             if (nextScheduled != null) {
                 Spacer(modifier = GlanceModifier.height(4.dp))
@@ -499,7 +478,7 @@ class RoutineWidget : GlanceAppWidget() {
                         color = colors.cp(colors.textSecondary),
                         fontSize = 10.sp
                     ),
-                    maxLines = 1
+                    maxLines = 2
                 )
             }
         }
@@ -513,7 +492,8 @@ class RoutineWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(colors.cp(colors.cardBg))
                 .cornerRadius(14.dp)
-                .padding(12.dp),
+                .padding(12.dp)
+                .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_ROUTINE)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -527,7 +507,7 @@ class RoutineWidget : GlanceAppWidget() {
                 fontSp = 12f,
                 color = colors.textPrimary,
                 bold = true,
-                maxWidthDp = 220,
+                maxWidthDp = 200,
                 maxLines = 1
             )
         }

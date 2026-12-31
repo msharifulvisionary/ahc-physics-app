@@ -1249,4 +1249,59 @@ class PopulatedScreensRobolectricTest {
     composeRule.onNodeWithTag("preview_calendar_next_month", useUnmergedTree = true).performClick()
     composeRule.onNodeWithTag("preview_calendar_prev_month", useUnmergedTree = true).performClick()
   }
+
+  @Test
+  fun `midnight navy default theme and exam widget timeline and date switcher work`() {
+    // 1. Default widget theme must be MIDNIGHT_NAVY
+    assertTrue(
+      "Default UserPreferences.widgetTheme must be MIDNIGHT_NAVY",
+      com.example.domain.model.UserPreferences().widgetTheme == com.example.domain.model.WidgetThemeMode.MIDNIGHT_NAVY
+    )
+    assertTrue(
+      "Fallback WidgetThemeMode.fromCode must return MIDNIGHT_NAVY",
+      com.example.domain.model.WidgetThemeMode.fromCode("unknown") == com.example.domain.model.WidgetThemeMode.MIDNIGHT_NAVY
+    )
+    assertTrue(
+      "Default background sync interval must be 2 hours",
+      com.example.domain.model.UserPreferences().syncIntervalHours == 2 &&
+        2 in com.example.domain.model.UserPreferences.SYNC_INTERVAL_OPTIONS
+    )
+
+    // 2. Exam-only date resolution & live progress bar fraction
+    val s1 = com.example.domain.model.ExamSubjectItem(
+      id = "ex1", examId = "g1", subjectName = "Classical Mechanics", subjectCode = "222701",
+      subjectType = "Major", examDate = "2026-12-31", examDay = "Thursday",
+      startTime = "9:00 AM", endTime = "12:00 PM", durationMinutes = 180,
+      roomNo = "Room 101", fullMarks = "80", syllabusJson = "", slug = "cm"
+    )
+    val s2 = com.example.domain.model.ExamSubjectItem(
+      id = "ex2", examId = "g1", subjectName = "Optics", subjectCode = "222703",
+      subjectType = "Major", examDate = "2027-01-04", examDay = "Monday",
+      startTime = "2:00 PM", endTime = "5:00 PM", durationMinutes = 180,
+      roomNo = "Room 202", fullMarks = "80", syllabusJson = "", slug = "optics"
+    )
+    val distinctDates = com.example.util.ExamExportUtils.resolveDistinctExamDates(listOf(s2, s1, s1))
+    assertTrue("Expected 2 sorted distinct exam dates", distinctDates == listOf("2026-12-31", "2027-01-04"))
+
+    val midExamInstant = java.time.LocalDateTime.of(2026, 12, 31, 10, 30)
+      .atZone(java.time.ZoneId.of("Asia/Dhaka")).toInstant()
+    val liveFrac = com.example.util.ExamExportUtils.computeLiveExamProgressFraction(s1, midExamInstant)
+    assertTrue("Expected ~0.5 live exam progress, got $liveFrac", liveFrac != null && liveFrac in 0.45f..0.55f)
+
+    // 3. StudyWidgetPreview shows exam-only date switcher & NO download/calendar action labels
+    val state = com.example.ui.viewmodel.AppUiState(
+      examSubjects = listOf(s1, s2)
+    )
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.components.StudyWidgetPreview(uiState = state)
+      }
+    }
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("preview_study_widget").assertExists()
+    composeRule.onNodeWithText("Download", substring = true).assertDoesNotExist()
+    composeRule.onNodeWithText("Calendar", substring = true).assertDoesNotExist()
+    composeRule.onNodeWithTag("preview_study_next_date", useUnmergedTree = true).performClick()
+    composeRule.onNodeWithTag("preview_study_prev_date", useUnmergedTree = true).performClick()
+  }
 }

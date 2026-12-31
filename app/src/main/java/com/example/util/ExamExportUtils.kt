@@ -127,6 +127,36 @@ object ExamExportUtils {
         }
     }
 
+    fun computeLiveExamProgressFraction(
+        subject: ExamSubjectItem,
+        now: Instant = Instant.now()
+    ): Float? {
+        val start = parseBstExamInstant(subject.examDate, subject.startTime, defaultHour = 9) ?: return null
+        val end = parseBstExamInstant(subject.examDate, subject.endTime, defaultHour = 13)
+            ?: start.plusSeconds((subject.durationMinutes.takeIf { it > 0 } ?: 240) * 60L)
+        val totalSeconds = java.time.Duration.between(start, end).seconds.toFloat()
+        if (totalSeconds <= 0f) return null
+        if (now.isBefore(start) || now.isAfter(end)) return null
+        val elapsedSeconds = java.time.Duration.between(start, now).seconds.toFloat()
+        return (elapsedSeconds / totalSeconds).coerceIn(0.05f, 0.98f)
+    }
+
+    fun resolveDistinctExamDates(subjects: List<ExamSubjectItem>): List<String> =
+        subjects.mapNotNull { sub ->
+            val raw = sub.examDate.trim().take(10)
+            runCatching { LocalDate.parse(raw).toString() }.getOrNull()
+        }.distinct().sorted()
+
+    fun resolveDefaultExamDateIndex(
+        distinctDates: List<String>,
+        now: Instant = Instant.now()
+    ): Int {
+        if (distinctDates.isEmpty()) return 0
+        val todayStr = now.atZone(bstZone).toLocalDate().toString()
+        val exactOrNext = distinctDates.indexOfFirst { it >= todayStr }
+        return if (exactOrNext >= 0) exactOrNext else distinctDates.lastIndex
+    }
+
     /**
      * Parses `exam_subjects.syllabus` supporting BOTH website array format
      * `[{ "chapter": "...", "topics": "a, b, c" }]` (comma-separated string or array)

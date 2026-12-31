@@ -2,22 +2,30 @@ package com.example.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
@@ -40,7 +48,9 @@ import com.example.domain.model.ExamSubjectItem
 import com.example.util.DeepLinkContract
 import com.example.util.ExamExportUtils
 import com.example.util.ExamSubjectStatus
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -48,36 +58,85 @@ class StudyWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(160.dp, 110.dp), // 2x2
-            DpSize(260.dp, 72.dp),  // 4x1
-            DpSize(260.dp, 155.dp), // 4x2
-            DpSize(320.dp, 225.dp)  // 4x3
+            DpSize(220.dp, 310.dp), // 3x5 Portrait / Tall
+            DpSize(330.dp, 220.dp)  // 5x3 Landscape / Wide
         )
     )
+
+    companion object {
+        val EXAM_DAY_OFFSET_KEY = intPreferencesKey("study_exam_day_offset")
+        private val headerDateFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.US)
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = WidgetDataLoader.loadSnapshot(context)
         provideContent {
+            val prefs = currentState<Preferences>()
             @Suppress("UNUSED_VARIABLE")
-            val revision = currentState<Preferences>()[WidgetDataLoader.REVISION_KEY]
-            StudyWidgetContent(context, snapshot)
+            val revision = prefs[WidgetDataLoader.REVISION_KEY]
+            val dayOffset = (prefs[EXAM_DAY_OFFSET_KEY] ?: 0).coerceIn(-20, 40)
+            StudyWidgetContent(context, snapshot, dayOffset)
         }
     }
 
     @Composable
-    private fun StudyWidgetContent(context: Context, snapshot: WidgetSnapshot) {
+    private fun StudyWidgetContent(
+        context: Context,
+        snapshot: WidgetSnapshot,
+        dayOffset: Int
+    ) {
         val colors = snapshot.colors
         val size = LocalSize.current
-        val tier = WidgetSizeTier.resolve(size)
-        val yearSessionBadge = "${snapshot.prefs.academicYear.shortLabel} Yr · ${snapshot.prefs.academicSession}"
+        val isNarrow = size.width < 275.dp
+        val nowInstant = Instant.now()
+        val todayBstIso = nowInstant.atZone(ZoneId.of("Asia/Dhaka")).toLocalDate().toString()
+
+        val sortedSubjects = snapshot.examSubjects.sortedWith(
+            compareBy<ExamSubjectItem>(
+                { it.examDate.trim().take(10) },
+                { it.displayOrder },
+                { AcademicScheduleLogic.parseLocalTime(it.startTime)?.toSecondOfDay() ?: Int.MAX_VALUE }
+            )
+        )
+        val distinctExamDates = ExamExportUtils.resolveDistinctExamDates(sortedSubjects)
+        val defaultIdx = ExamExportUtils.resolveDefaultExamDateIndex(distinctExamDates, nowInstant)
+        val activeIdx = if (distinctExamDates.isNotEmpty()) {
+            (defaultIdx + dayOffset).coerceIn(0, distinctExamDates.lastIndex)
+        } else {
+            0
+        }
+        val selectedDateIso = distinctExamDates.getOrNull(activeIdx)
+        val selectedDateObj = selectedDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val daySubjects = if (selectedDateIso != null) {
+            sortedSubjects.filter { it.examDate.trim().take(10) == selectedDateIso }
+        } else {
+            emptyList()
+        }
+
+        // Live exam today (always surfaced prominently when active!)
+        val liveExamToday = sortedSubjects.firstOrNull {
+            ExamExportUtils.resolveSubjectStatus(it, nowInstant) == ExamSubjectStatus.ONGOING
+        }
+        val upcomingOtherDates = if (selectedDateIso != null) {
+            sortedSubjects.filter { it.examDate.trim().take(10) > selectedDateIso }
+        } else {
+            emptyList()
+        }
+
+        val headerBadgeText = when {
+            selectedDateObj != null -> {
+                val dayShort = AcademicScheduleLogic.dayShortEn(selectedDateObj.dayOfWeek).uppercase(Locale.US)
+                "$dayShort · ${selectedDateObj.format(headerDateFormatter)}"
+            }
+            else -> "${snapshot.prefs.academicYear.shortLabel} Yr"
+        }
 
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(colors.cp(colors.outerBg))
                 .cornerRadius(24.dp)
-                .padding(14.dp)
-                .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_EXAM))
+                .padding(12.dp)
         ) {
             WidgetUnifiedHeader(
                 context = context,
@@ -85,12 +144,18 @@ class StudyWidget : GlanceAppWidget() {
                 colors = colors,
                 isOffline = snapshot.isOffline,
                 cacheAgeLabel = snapshot.cacheAgeLabel,
-                compact = tier == WidgetSizeTier.COMPACT_4X1 || tier == WidgetSizeTier.COMPACT_2X2,
+                compact = isNarrow,
                 onHeaderClick = WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_EXAM)
             ) {
-                if (tier != WidgetSizeTier.COMPACT_2X2) {
+                if (distinctExamDates.size > 1) {
+                    ExamDateSwitcherPill(
+                        colors = colors,
+                        label = headerBadgeText,
+                        compact = isNarrow
+                    )
+                } else {
                     WidgetPillBadge(
-                        text = yearSessionBadge,
+                        text = headerBadgeText,
                         bgColor = colors.pillBg,
                         textColor = colors.textPrimary,
                         fontSp = 9
@@ -100,59 +165,120 @@ class StudyWidget : GlanceAppWidget() {
 
             Spacer(modifier = GlanceModifier.height(8.dp))
 
-            val subject = snapshot.upcomingExamSubject
-            val fallbackExam = snapshot.nextExam
-
             when {
-                subject != null && tier == WidgetSizeTier.COMPACT_4X1 -> {
-                    CompactExamStrip(context, subject, colors)
-                }
-                subject != null -> {
-                    MainExamSubjectCard(
-                        context = context,
-                        subject = subject,
-                        compact = tier == WidgetSizeTier.COMPACT_2X2,
-                        colors = colors
-                    )
-                    if (tier != WidgetSizeTier.COMPACT_2X2 && !snapshot.prefs.compactWidgetMode) {
-                        snapshot.previousExamSubject?.let { prev ->
-                            Spacer(modifier = GlanceModifier.height(7.dp))
-                            PreviousExamFooterStrip(context, prev, colors)
+                sortedSubjects.isNotEmpty() -> {
+                    LazyColumn(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .defaultWeight()
+                    ) {
+                        if (liveExamToday != null && liveExamToday.examDate.trim().take(10) != selectedDateIso) {
+                            item {
+                                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                                    ExamSubjectCard(
+                                        context = context,
+                                        subject = liveExamToday,
+                                        isTodayExam = true,
+                                        nowInstant = nowInstant,
+                                        compact = isNarrow,
+                                        colors = colors
+                                    )
+                                    Spacer(modifier = GlanceModifier.height(8.dp))
+                                }
+                            }
+                        }
+
+                        itemsIndexed(daySubjects) { idx, subject ->
+                            val isTodayExam = subject.examDate.trim().take(10) == todayBstIso
+                            Column(modifier = GlanceModifier.fillMaxWidth()) {
+                                ExamSubjectCard(
+                                    context = context,
+                                    subject = subject,
+                                    isTodayExam = isTodayExam,
+                                    nowInstant = nowInstant,
+                                    compact = isNarrow,
+                                    colors = colors
+                                )
+                                if (idx < daySubjects.lastIndex || upcomingOtherDates.isNotEmpty()) {
+                                    Spacer(modifier = GlanceModifier.height(8.dp))
+                                }
+                            }
+                        }
+
+                        if (upcomingOtherDates.isNotEmpty()) {
+                            item {
+                                Column(
+                                    modifier = GlanceModifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp, bottom = 4.dp)
+                                ) {
+                                    WidgetCustomText(
+                                        context = context,
+                                        text = "পরবর্তী পরীক্ষার সূচি",
+                                        fontSp = 10f,
+                                        color = colors.brandTealText,
+                                        bold = true,
+                                        maxWidthDp = 220
+                                    )
+                                }
+                            }
+                            itemsIndexed(upcomingOtherDates) { idx, nextSub ->
+                                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                                    UpcomingExamCompactRow(
+                                        context = context,
+                                        subject = nextSub,
+                                        colors = colors
+                                    )
+                                    if (idx < upcomingOtherDates.lastIndex) {
+                                        Spacer(modifier = GlanceModifier.height(6.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                fallbackExam != null -> {
-                    Column(
+                snapshot.nextExam != null -> {
+                    val fallbackExam = snapshot.nextExam
+                    LazyColumn(
                         modifier = GlanceModifier
-                            .fillMaxSize()
-                            .background(colors.cp(colors.cardBg))
-                            .cornerRadius(14.dp)
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .defaultWeight()
                     ) {
-                        WidgetPillBadge(
-                            text = "UPCOMING",
-                            bgColor = colors.brandTealTint,
-                            textColor = colors.brandTealText,
-                            fontSp = 8
-                        )
-                        Spacer(modifier = GlanceModifier.height(4.dp))
-                        WidgetCustomText(
-                            context = context,
-                            text = fallbackExam.exam.title,
-                            fontSp = 12.5f,
-                            color = colors.textPrimary,
-                            bold = true,
-                            maxWidthDp = 230
-                        )
-                        Spacer(modifier = GlanceModifier.height(3.dp))
-                        Text(
-                            text = "${fallbackExam.formattedDate} · ${fallbackExam.daysRemaining}d left",
-                            style = TextStyle(
-                                color = colors.cp(colors.textSecondary),
-                                fontSize = 10.sp
-                            )
-                        )
+                        item {
+                            Column(
+                                modifier = GlanceModifier
+                                    .fillMaxWidth()
+                                    .background(colors.cp(colors.cardBg))
+                                    .cornerRadius(14.dp)
+                                    .padding(12.dp)
+                                    .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_EXAM))
+                            ) {
+                                WidgetPillBadge(
+                                    text = "UPCOMING EXAM",
+                                    bgColor = colors.brandTealTint,
+                                    textColor = colors.brandTealText,
+                                    fontSp = 8
+                                )
+                                Spacer(modifier = GlanceModifier.height(5.dp))
+                                WidgetCustomText(
+                                    context = context,
+                                    text = fallbackExam.exam.title,
+                                    fontSp = 12.5f,
+                                    color = colors.textPrimary,
+                                    bold = true,
+                                    maxWidthDp = 220,
+                                    maxLines = 2
+                                )
+                                Spacer(modifier = GlanceModifier.height(4.dp))
+                                Text(
+                                    text = "${fallbackExam.formattedDate} · ${fallbackExam.daysRemaining}d left",
+                                    style = TextStyle(
+                                        color = colors.cp(colors.textSecondary),
+                                        fontSize = 10.sp
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
                 else -> {
@@ -161,7 +287,8 @@ class StudyWidget : GlanceAppWidget() {
                             .fillMaxSize()
                             .background(colors.cp(colors.cardBg))
                             .cornerRadius(14.dp)
-                            .padding(12.dp),
+                            .padding(12.dp)
+                            .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_EXAM)),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -175,7 +302,7 @@ class StudyWidget : GlanceAppWidget() {
                             fontSp = 12f,
                             color = colors.textPrimary,
                             bold = true,
-                            maxWidthDp = 220
+                            maxWidthDp = 200
                         )
                     }
                 }
@@ -184,170 +311,236 @@ class StudyWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun MainExamSubjectCard(
+    private fun ExamDateSwitcherPill(
+        colors: ResolvedWidgetColors,
+        label: String,
+        compact: Boolean
+    ) {
+        Row(
+            modifier = GlanceModifier
+                .background(colors.cp(colors.cardBg))
+                .cornerRadius(12.dp)
+                .padding(horizontal = 4.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(20.dp)
+                    .cornerRadius(10.dp)
+                    .clickable(actionRunCallback<PrevExamDateAction>()),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_chevron_left),
+                    contentDescription = "Previous exam date",
+                    colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
+                    modifier = GlanceModifier.size(12.dp)
+                )
+            }
+            Box(
+                modifier = GlanceModifier
+                    .clickable(actionRunCallback<ResetExamTodayAction>())
+                    .padding(horizontal = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = TextStyle(
+                        color = colors.cp(colors.textPrimary),
+                        fontSize = if (compact) 8.5.sp else 9.5.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1
+                )
+            }
+            Box(
+                modifier = GlanceModifier
+                    .size(20.dp)
+                    .cornerRadius(10.dp)
+                    .clickable(actionRunCallback<NextExamDateAction>()),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_chevron_right),
+                    contentDescription = "Next exam date",
+                    colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
+                    modifier = GlanceModifier.size(12.dp)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun ExamSubjectCard(
         context: Context,
         subject: ExamSubjectItem,
+        isTodayExam: Boolean,
+        nowInstant: Instant,
         compact: Boolean,
         colors: ResolvedWidgetColors
     ) {
         val (dayNum, monthStr) = ExamExportUtils.formatDateBox(subject.examDate)
         val weekdayUpper = runCatching {
-            LocalDate.parse(subject.examDate.trim().take(10))
-                .dayOfWeek
-                .name
-        }.getOrDefault(subject.examDay.uppercase(Locale.US))
-        val status = ExamExportUtils.resolveSubjectStatus(subject)
-        val isBengali = AcademicScheduleLogic.containsBengaliScript(subject.subjectName)
-        val statusText = when (status) {
-            ExamSubjectStatus.ONGOING -> if (isBengali) "চলমান" else "ONGOING"
-            ExamSubjectStatus.COMPLETED -> if (isBengali) "সম্পন্ন" else "COMPLETED"
-            ExamSubjectStatus.UPCOMING -> if (isBengali) "আসন্ন" else "UPCOMING"
+            LocalDate.parse(subject.examDate.trim().take(10)).dayOfWeek.name.take(3)
+        }.getOrDefault(subject.examDay.take(3).uppercase(Locale.US))
+        val status = ExamExportUtils.resolveSubjectStatus(subject, nowInstant)
+        val liveFraction = ExamExportUtils.computeLiveExamProgressFraction(subject, nowInstant)
+        val isOngoing = status == ExamSubjectStatus.ONGOING
+
+        val statusLabel = when (status) {
+            ExamSubjectStatus.ONGOING -> "LIVE · চলমান"
+            ExamSubjectStatus.COMPLETED -> "সম্পন্ন"
+            ExamSubjectStatus.UPCOMING -> if (isTodayExam) "আজ পরীক্ষা" else ExamExportUtils.formatDaysRemainingLabel(subject, nowInstant)
+        }
+        val statusBg = when {
+            isOngoing -> colors.brandTeal
+            isTodayExam -> colors.brandTealTint
+            status == ExamSubjectStatus.COMPLETED -> colors.pillBg
+            else -> colors.brandTealTint
+        }
+        val statusFg = when {
+            isOngoing -> Color.White
+            status == ExamSubjectStatus.COMPLETED -> colors.textSecondary
+            else -> colors.brandTealText
         }
 
         val timeLine = buildString {
-            val range = AcademicScheduleLogic.formatTimeRange(subject.startTime, subject.endTime)
-            append(range)
+            append(AcademicScheduleLogic.formatTimeRange(subject.startTime, subject.endTime))
             if (subject.durationMinutes > 0) {
                 val hrs = subject.durationMinutes / 60
                 val mins = subject.durationMinutes % 60
-                if (mins == 0) append(" ($hrs hr)") else append(" (${hrs}h ${mins}m)")
+                if (mins == 0) append(" (${hrs}h)") else append(" (${hrs}h ${mins}m)")
             }
             if (subject.fullMarks.isNotBlank()) {
                 append(" · Marks: ${subject.fullMarks}")
             }
         }
 
-        val groupImageOrPage = "https://ahcphysics.pro.bd/exam-routine"
-
-        Row(
+        Column(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .background(colors.cp(colors.cardBg))
+                .background(colors.cp(if (isOngoing) colors.liveHighlightBg else colors.cardBg))
                 .cornerRadius(14.dp)
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(10.dp)
+                .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_EXAM))
         ) {
-            // Left mint Date Block
-            Column(
-                modifier = GlanceModifier
-                    .width(if (compact) 52.dp else 64.dp)
-                    .background(colors.cp(colors.examDateBoxBg))
-                    .cornerRadius(12.dp)
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WidgetCustomText(
-                    context = context,
-                    text = dayNum,
-                    fontSp = if (compact) 18f else 22f,
-                    color = colors.brandTealText,
-                    bold = true,
-                    maxWidthDp = 52
-                )
-                Text(
-                    text = monthStr,
-                    style = TextStyle(
-                        color = colors.cp(colors.brandTealText),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1
-                )
-                if (!compact && weekdayUpper.isNotBlank()) {
+                // Left Mint Date Block
+                Column(
+                    modifier = GlanceModifier
+                        .width(if (compact) 46.dp else 56.dp)
+                        .background(colors.cp(colors.examDateBoxBg))
+                        .cornerRadius(11.dp)
+                        .padding(horizontal = 4.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WidgetCustomText(
+                        context = context,
+                        text = dayNum,
+                        fontSp = if (compact) 16f else 19f,
+                        color = colors.brandTealText,
+                        bold = true,
+                        maxWidthDp = 44
+                    )
                     Text(
-                        text = weekdayUpper,
+                        text = monthStr,
                         style = TextStyle(
                             color = colors.cp(colors.brandTealText),
-                            fontSize = 7.5.sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
                     )
+                    if (weekdayUpper.isNotBlank()) {
+                        Text(
+                            text = weekdayUpper,
+                            style = TextStyle(
+                                color = colors.cp(colors.brandTealText),
+                                fontSize = 7.5.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
-            }
 
-            Spacer(modifier = GlanceModifier.width(10.dp))
+                Spacer(modifier = GlanceModifier.width(9.dp))
 
-            // Right details column
-            Column(modifier = GlanceModifier.defaultWeight()) {
-                // Badges row: Subject Type + Subject Code + Status
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (subject.subjectType.isNotBlank()) {
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         WidgetPillBadge(
-                            text = subject.subjectType,
-                            bgColor = colors.warnBadgeBg,
-                            textColor = colors.warnBadgeText,
+                            text = statusLabel,
+                            bgColor = statusBg,
+                            textColor = statusFg,
                             fontSp = 8,
                             horizontalPadDp = 6,
                             verticalPadDp = 2
+                        )
+                        if (subject.subjectCode.isNotBlank()) {
+                            Spacer(modifier = GlanceModifier.width(4.dp))
+                            WidgetPillBadge(
+                                text = subject.subjectCode,
+                                bgColor = colors.infoBadgeBg,
+                                textColor = colors.infoBadgeText,
+                                fontSp = 8,
+                                horizontalPadDp = 5,
+                                verticalPadDp = 2
+                            )
+                        }
+                        if (!compact && subject.subjectType.isNotBlank()) {
+                            Spacer(modifier = GlanceModifier.width(4.dp))
+                            WidgetPillBadge(
+                                text = subject.subjectType,
+                                bgColor = colors.warnBadgeBg,
+                                textColor = colors.warnBadgeText,
+                                fontSp = 8,
+                                horizontalPadDp = 5,
+                                verticalPadDp = 2
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+
+                    WidgetCustomText(
+                        context = context,
+                        text = subject.subjectName,
+                        fontSp = if (compact) 11f else 12f,
+                        color = colors.textPrimary,
+                        bold = true,
+                        maxWidthDp = if (compact) 128 else 210,
+                        maxLines = 2
+                    )
+
+                    Spacer(modifier = GlanceModifier.height(3.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_widget_clock),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
+                            modifier = GlanceModifier.size(11.dp)
                         )
                         Spacer(modifier = GlanceModifier.width(4.dp))
-                    }
-                    if (subject.subjectCode.isNotBlank()) {
-                        WidgetPillBadge(
-                            text = subject.subjectCode,
-                            bgColor = colors.infoBadgeBg,
-                            textColor = colors.infoBadgeText,
-                            fontSp = 8,
-                            horizontalPadDp = 6,
-                            verticalPadDp = 2
-                        )
-                        Spacer(modifier = GlanceModifier.width(4.dp))
-                    }
-                    if (!compact) {
-                        WidgetPillBadge(
-                            text = statusText,
-                            bgColor = colors.brandTealTint,
-                            textColor = colors.brandTealText,
-                            fontSp = 8,
-                            horizontalPadDp = 6,
-                            verticalPadDp = 2
+                        Text(
+                            text = timeLine,
+                            style = TextStyle(
+                                color = colors.cp(colors.textSecondary),
+                                fontSize = 9.sp
+                            ),
+                            maxLines = 1
                         )
                     }
-                }
 
-                Spacer(modifier = GlanceModifier.height(4.dp))
-
-                WidgetCustomText(
-                    context = context,
-                    text = subject.subjectName,
-                    fontSp = if (compact) 11.5f else 12.5f,
-                    color = colors.textPrimary,
-                    bold = true,
-                    maxWidthDp = if (compact) 110 else 185,
-                    maxLines = 1
-                )
-
-                Spacer(modifier = GlanceModifier.height(4.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        provider = ImageProvider(R.drawable.ic_widget_clock),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                        modifier = GlanceModifier.size(11.dp)
-                    )
-                    Spacer(modifier = GlanceModifier.width(4.dp))
-                    Text(
-                        text = timeLine,
-                        style = TextStyle(
-                            color = colors.cp(colors.textSecondary),
-                            fontSize = 9.sp
-                        ),
-                        maxLines = 1
-                    )
-                }
-
-                if (!compact) {
-                    Spacer(modifier = GlanceModifier.height(5.dp))
-                    Row(
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (subject.roomNo.isNotBlank()) {
+                    if (subject.roomNo.isNotBlank()) {
+                        Spacer(modifier = GlanceModifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Image(
-                                provider = ImageProvider(R.drawable.ic_widget_pin),
+                                provider = ImageProvider(R.drawable.ic_widget_building),
                                 contentDescription = null,
                                 colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
                                 modifier = GlanceModifier.size(11.dp)
@@ -359,65 +552,68 @@ class StudyWidget : GlanceAppWidget() {
                                     color = colors.cp(colors.textSecondary),
                                     fontSize = 9.sp
                                 ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
+                                maxLines = 1
                             )
-                        } else {
-                            Spacer(modifier = GlanceModifier.defaultWeight())
                         }
+                    }
+                }
+            }
 
-                        // 3 quick action icons: Download, Share, Add to Calendar
+            // Today's Exam Timeline / Progress Bar (without Download or Add-to-Calendar buttons)
+            if (isTodayExam) {
+                Spacer(modifier = GlanceModifier.height(7.dp))
+                val barFraction = when {
+                    liveFraction != null -> liveFraction
+                    status == ExamSubjectStatus.COMPLETED -> 1.0f
+                    else -> 0.08f
+                }
+                val startShort = AcademicScheduleLogic.formatShortTime(subject.startTime).ifBlank { "Start" }
+                val endShort = AcademicScheduleLogic.formatShortTime(subject.endTime).ifBlank { "End" }
+                val timelineTitle = when {
+                    isOngoing -> "আজকের চলমান পরীক্ষা টাইমলাইন (${(barFraction * 100).toInt()}%)"
+                    status == ExamSubjectStatus.COMPLETED -> "আজকের পরীক্ষা সম্পন্ন হয়েছে"
+                    else -> "আজকের পরীক্ষা টাইমলাইন · $startShort → $endShort"
+                }
+
+                Column(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .background(colors.cp(colors.subtleSurface))
+                        .cornerRadius(9.dp)
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                ) {
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        WidgetCustomText(
+                            context = context,
+                            text = timelineTitle,
+                            fontSp = 8.5f,
+                            color = colors.brandTealText,
+                            bold = true,
+                            maxWidthDp = if (compact) 165 else 245,
+                            maxLines = 1,
+                            modifier = GlanceModifier.defaultWeight()
+                        )
+                    }
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    val trackWidthDp = if (compact) 172 else 252
+                    val fillWidthDp = (trackWidthDp * barFraction).toInt().coerceIn(14, trackWidthDp)
+                    Row(
+                        modifier = GlanceModifier
+                            .width(trackWidthDp.dp)
+                            .height(4.dp)
+                            .background(colors.cp(colors.brandTealTint))
+                            .cornerRadius(2.dp)
+                    ) {
                         Box(
                             modifier = GlanceModifier
-                                .size(22.dp)
-                                .cornerRadius(6.dp)
-                                .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_EXAM)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                provider = ImageProvider(R.drawable.ic_widget_download),
-                                contentDescription = "Open exam export",
-                                colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                                modifier = GlanceModifier.size(13.dp)
-                            )
-                        }
-                        Spacer(modifier = GlanceModifier.width(4.dp))
-                        Box(
-                            modifier = GlanceModifier
-                                .size(22.dp)
-                                .cornerRadius(6.dp)
-                                .clickable(
-                                    WidgetDataLoader.shareAction(
-                                        context = context,
-                                        title = "${subject.subjectName} (${subject.subjectCode})",
-                                        body = "${subject.examDate} · $timeLine\nHall: ${subject.roomNo}",
-                                        url = groupImageOrPage
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                provider = ImageProvider(R.drawable.ic_widget_share),
-                                contentDescription = "Share exam",
-                                colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                                modifier = GlanceModifier.size(13.dp)
-                            )
-                        }
-                        Spacer(modifier = GlanceModifier.width(4.dp))
-                        Box(
-                            modifier = GlanceModifier
-                                .size(22.dp)
-                                .cornerRadius(6.dp)
-                                .clickable(WidgetDataLoader.calendarAction(context, subject)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                provider = ImageProvider(R.drawable.ic_widget_calendar_add),
-                                contentDescription = "Add to Calendar",
-                                colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                                modifier = GlanceModifier.size(13.dp)
-                            )
-                        }
+                                .width(fillWidthDp.dp)
+                                .height(4.dp)
+                                .background(colors.cp(colors.brandTeal))
+                                .cornerRadius(2.dp)
+                        ) {}
                     }
                 }
             }
@@ -425,87 +621,105 @@ class StudyWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun PreviousExamFooterStrip(
-        context: Context,
-        prev: ExamSubjectItem,
-        colors: ResolvedWidgetColors
-    ) {
-        val dateText = runCatching {
-            LocalDate.parse(prev.examDate.trim().take(10))
-                .format(DateTimeFormatter.ofPattern("dd MMM", Locale.US))
-        }.getOrDefault(prev.examDate)
-        val marksPart = prev.fullMarks.takeIf { it.isNotBlank() }?.let { " (Marks: $it)" }.orEmpty()
-        val codePart = prev.subjectCode.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-
-        Row(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .background(colors.cp(colors.subtleSurface))
-                .cornerRadius(10.dp)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_calendar_add),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                modifier = GlanceModifier.size(11.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(5.dp))
-            Text(
-                text = "Prev: $dateText$codePart · ${prev.subjectName}$marksPart",
-                style = TextStyle(
-                    color = colors.cp(colors.textSecondary),
-                    fontSize = 9.sp
-                ),
-                maxLines = 1
-            )
-        }
-    }
-
-    @Composable
-    private fun CompactExamStrip(
+    private fun UpcomingExamCompactRow(
         context: Context,
         subject: ExamSubjectItem,
         colors: ResolvedWidgetColors
     ) {
         val (dayNum, monthStr) = ExamExportUtils.formatDateBox(subject.examDate)
+        val timeShort = AcademicScheduleLogic.formatShortTime(subject.startTime)
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .background(colors.cp(colors.cardBg))
+                .background(colors.cp(colors.subtleSurface))
                 .cornerRadius(12.dp)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_EXAM)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             WidgetPillBadge(
                 text = "$dayNum $monthStr",
                 bgColor = colors.brandTealTint,
                 textColor = colors.brandTealText,
-                fontSp = 9
+                fontSp = 8,
+                horizontalPadDp = 6,
+                verticalPadDp = 2
             )
             Spacer(modifier = GlanceModifier.width(8.dp))
-            WidgetCustomText(
-                context = context,
-                text = subject.subjectName,
-                fontSp = 11f,
-                color = colors.textPrimary,
-                bold = true,
-                maxWidthDp = 155,
-                modifier = GlanceModifier.defaultWeight()
-            )
-            if (subject.startTime.isNotBlank()) {
-                Text(
-                    text = AcademicScheduleLogic.formatShortTime(subject.startTime),
-                    style = TextStyle(
-                        color = colors.cp(colors.textSecondary),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
+            Column(modifier = GlanceModifier.defaultWeight()) {
+                WidgetCustomText(
+                    context = context,
+                    text = subject.subjectName,
+                    fontSp = 11f,
+                    color = colors.textPrimary,
+                    bold = true,
+                    maxWidthDp = 160,
                     maxLines = 1
                 )
+                val metaText = buildString {
+                    if (subject.subjectCode.isNotBlank()) append(subject.subjectCode)
+                    if (timeShort.isNotBlank()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(timeShort)
+                    }
+                    if (subject.roomNo.isNotBlank()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(subject.roomNo)
+                    }
+                }
+                if (metaText.isNotBlank()) {
+                    Text(
+                        text = metaText,
+                        style = TextStyle(
+                            color = colors.cp(colors.textSecondary),
+                            fontSize = 8.5.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
             }
         }
+    }
+}
+
+class PrevExamDateAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            val current = prefs[StudyWidget.EXAM_DAY_OFFSET_KEY] ?: 0
+            prefs[StudyWidget.EXAM_DAY_OFFSET_KEY] = (current - 1).coerceAtLeast(-20)
+        }
+        StudyWidget().update(context, glanceId)
+    }
+}
+
+class NextExamDateAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            val current = prefs[StudyWidget.EXAM_DAY_OFFSET_KEY] ?: 0
+            prefs[StudyWidget.EXAM_DAY_OFFSET_KEY] = (current + 1).coerceAtMost(40)
+        }
+        StudyWidget().update(context, glanceId)
+    }
+}
+
+class ResetExamTodayAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            prefs[StudyWidget.EXAM_DAY_OFFSET_KEY] = 0
+        }
+        StudyWidget().update(context, glanceId)
     }
 }
 

@@ -2,7 +2,6 @@ package com.example.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,6 +18,8 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.currentState
@@ -50,10 +51,8 @@ class NoticeWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(160.dp, 110.dp), // 2x2
-            DpSize(260.dp, 72.dp),  // 4x1
-            DpSize(260.dp, 155.dp), // 4x2
-            DpSize(320.dp, 240.dp)  // 4x3
+            DpSize(220.dp, 310.dp), // 3x5 Portrait / Tall
+            DpSize(330.dp, 220.dp)  // 5x3 Landscape / Wide
         )
     )
 
@@ -70,22 +69,14 @@ class NoticeWidget : GlanceAppWidget() {
     private fun NoticeWidgetContent(context: Context, snapshot: WidgetSnapshot) {
         val colors = snapshot.colors
         val size = LocalSize.current
-        val tier = WidgetSizeTier.resolve(size)
-
-        val maxNotices = when {
-            tier == WidgetSizeTier.COMPACT_4X1 -> 1
-            tier == WidgetSizeTier.COMPACT_2X2 -> 1
-            snapshot.prefs.compactWidgetMode -> 1
-            tier == WidgetSizeTier.MEDIUM_4X2 -> 2
-            else -> 2
-        }
+        val isNarrow = size.width < 275.dp
 
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(colors.cp(colors.outerBg))
                 .cornerRadius(24.dp)
-                .padding(14.dp)
+                .padding(12.dp)
         ) {
             WidgetUnifiedHeader(
                 context = context,
@@ -93,7 +84,7 @@ class NoticeWidget : GlanceAppWidget() {
                 colors = colors,
                 isOffline = snapshot.isOffline,
                 cacheAgeLabel = snapshot.cacheAgeLabel,
-                compact = tier == WidgetSizeTier.COMPACT_4X1 || tier == WidgetSizeTier.COMPACT_2X2,
+                compact = isNarrow,
                 onHeaderClick = WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_NOTICES)
             ) {
                 if (snapshot.totalRecentNoticeCount > 0) {
@@ -125,22 +116,28 @@ class NoticeWidget : GlanceAppWidget() {
                         fontSp = 12f,
                         color = colors.textPrimary,
                         bold = true,
-                        maxWidthDp = 220
+                        maxWidthDp = 210
                     )
                 }
             } else {
-                val visible = snapshot.notices.take(maxNotices)
-                visible.forEachIndexed { idx, notice ->
-                    NoticeBoardCard(
-                        context = context,
-                        notice = notice,
-                        serialNumber = idx + 1,
-                        compact = tier == WidgetSizeTier.COMPACT_4X1 || tier == WidgetSizeTier.COMPACT_2X2,
-                        showSummary = tier != WidgetSizeTier.COMPACT_4X1 && tier != WidgetSizeTier.COMPACT_2X2,
-                        colors = colors
-                    )
-                    if (idx < visible.lastIndex) {
-                        Spacer(modifier = GlanceModifier.height(8.dp))
+                LazyColumn(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight()
+                ) {
+                    itemsIndexed(snapshot.notices) { idx, notice ->
+                        Column(modifier = GlanceModifier.fillMaxWidth()) {
+                            NoticeBoardCard(
+                                context = context,
+                                notice = notice,
+                                serialNumber = idx + 1,
+                                isNarrow = isNarrow,
+                                colors = colors
+                            )
+                            if (idx < snapshot.notices.lastIndex) {
+                                Spacer(modifier = GlanceModifier.height(8.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -152,8 +149,7 @@ class NoticeWidget : GlanceAppWidget() {
         context: Context,
         notice: Notice,
         serialNumber: Int,
-        compact: Boolean,
-        showSummary: Boolean,
+        isNarrow: Boolean,
         colors: ResolvedWidgetColors
     ) {
         val isImportant = notice.category == NoticeCategory.IMPORTANT
@@ -184,12 +180,14 @@ class NoticeWidget : GlanceAppWidget() {
             "#$serialNumber"
         }
 
+        val summaryOrBody = notice.summary.ifBlank { notice.body }.trim()
+
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .background(colors.cp(colors.cardBg))
                 .cornerRadius(14.dp)
-                .padding(top = 8.dp, bottom = 8.dp, end = 10.dp)
+                .padding(top = 9.dp, bottom = 9.dp, end = 10.dp)
                 .clickable(WidgetDataLoader.openRouteAction(context, DeepLinkContract.noticeDetailRoute(notice.id))),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -197,7 +195,7 @@ class NoticeWidget : GlanceAppWidget() {
             Box(
                 modifier = GlanceModifier
                     .width(3.5.dp)
-                    .height(if (compact) 46.dp else 72.dp)
+                    .height(74.dp)
                     .background(colors.cp(railColor))
                     .cornerRadius(2.dp)
             ) {}
@@ -232,7 +230,7 @@ class NoticeWidget : GlanceAppWidget() {
                         text = dateLabel,
                         style = TextStyle(
                             color = colors.cp(colors.textMuted),
-                            fontSize = 9.sp
+                            fontSize = 8.5.sp
                         ),
                         maxLines = 1
                     )
@@ -240,71 +238,69 @@ class NoticeWidget : GlanceAppWidget() {
 
                 Spacer(modifier = GlanceModifier.height(4.dp))
 
-                // Title in custom font (Fraunces / Anek Bangla matching script)
                 WidgetCustomText(
                     context = context,
                     text = notice.title,
-                    fontSp = if (compact) 11f else 12f,
+                    fontSp = if (isNarrow) 11f else 12f,
                     color = colors.textPrimary,
                     bold = true,
-                    maxWidthDp = if (compact) 180 else 245,
-                    maxLines = if (compact) 1 else 2
+                    maxWidthDp = if (isNarrow) 182 else 265,
+                    maxLines = 3
                 )
 
-                if (showSummary && notice.summary.isNotBlank()) {
-                    Spacer(modifier = GlanceModifier.height(2.dp))
+                if (summaryOrBody.isNotBlank()) {
+                    Spacer(modifier = GlanceModifier.height(3.dp))
                     Text(
-                        text = notice.summary,
+                        text = summaryOrBody,
                         style = TextStyle(
                             color = colors.cp(colors.textSecondary),
-                            fontSize = 9.5.sp
+                            fontSize = 9.sp
                         ),
-                        maxLines = 1
+                        maxLines = 2
                     )
                 }
 
-                if (!compact) {
-                    Spacer(modifier = GlanceModifier.height(6.dp))
-                    // Action buttons row
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val viewText = when {
-                            isPdf && isBengali -> "পিডিএফ দেখুন"
-                            isPdf -> "View PDF"
-                            isBengali -> "দেখুন"
-                            else -> "View"
-                        }
+                Spacer(modifier = GlanceModifier.height(6.dp))
+
+                // Action buttons row
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val viewText = when {
+                        isPdf && isBengali -> "পিডিএফ"
+                        isPdf -> "View PDF"
+                        isBengali -> "দেখুন"
+                        else -> "View"
+                    }
+                    NoticeActionChip(
+                        iconRes = if (isPdf) R.drawable.ic_widget_pdf else R.drawable.ic_widget_eye,
+                        label = viewText,
+                        colors = colors,
+                        onClick = WidgetDataLoader.openNoticeAttachmentAction(context, notice)
+                    )
+                    if (hasAttachment) {
+                        Spacer(modifier = GlanceModifier.width(5.dp))
                         NoticeActionChip(
-                            iconRes = if (isPdf) R.drawable.ic_widget_pdf else R.drawable.ic_widget_eye,
-                            label = viewText,
+                            iconRes = R.drawable.ic_widget_download,
+                            label = if (isBengali) "ডাউনলোড" else "Download",
                             colors = colors,
-                            onClick = WidgetDataLoader.openNoticeAttachmentAction(context, notice)
-                        )
-                        if (hasAttachment) {
-                            Spacer(modifier = GlanceModifier.width(6.dp))
-                            NoticeActionChip(
-                                iconRes = R.drawable.ic_widget_download,
-                                label = if (isBengali) "ডাউনলোড" else "Download",
-                                colors = colors,
-                                onClick = WidgetDataLoader.downloadAction(
-                                    context = context,
-                                    url = notice.attachmentUrl,
-                                    title = notice.title
-                                )
-                            )
-                        }
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                        NoticeActionChip(
-                            iconRes = R.drawable.ic_widget_share,
-                            label = if (isBengali) "শেয়ার" else "Share",
-                            colors = colors,
-                            onClick = WidgetDataLoader.shareAction(
+                            onClick = WidgetDataLoader.downloadAction(
                                 context = context,
-                                title = notice.title,
-                                body = notice.summary.ifBlank { notice.body },
-                                url = notice.websiteUrl.ifBlank { notice.attachmentUrl }
+                                url = notice.attachmentUrl,
+                                title = notice.title
                             )
                         )
                     }
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                    NoticeActionChip(
+                        iconRes = R.drawable.ic_widget_share,
+                        label = if (isBengali) "শেয়ার" else "Share",
+                        colors = colors,
+                        onClick = WidgetDataLoader.shareAction(
+                            context = context,
+                            title = notice.title,
+                            body = summaryOrBody,
+                            url = notice.websiteUrl.ifBlank { notice.attachmentUrl }
+                        )
+                    )
                 }
             }
         }
@@ -321,7 +317,7 @@ class NoticeWidget : GlanceAppWidget() {
             modifier = GlanceModifier
                 .background(colors.cp(colors.subtleSurface))
                 .cornerRadius(7.dp)
-                .padding(horizontal = 7.dp, vertical = 3.dp)
+                .padding(horizontal = 6.dp, vertical = 3.dp)
                 .clickable(onClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -329,14 +325,14 @@ class NoticeWidget : GlanceAppWidget() {
                 provider = ImageProvider(iconRes),
                 contentDescription = label,
                 colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                modifier = GlanceModifier.size(11.dp)
+                modifier = GlanceModifier.size(10.dp)
             )
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Spacer(modifier = GlanceModifier.width(3.dp))
             Text(
                 text = label,
                 style = TextStyle(
                     color = colors.cp(colors.textPrimary),
-                    fontSize = 8.5.sp,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Medium
                 ),
                 maxLines = 1

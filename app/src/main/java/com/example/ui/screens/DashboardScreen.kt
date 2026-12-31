@@ -575,10 +575,10 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(9.dp),
+                                shape = RoundedCornerShape(7.dp),
                                 color = Color.White.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.3f)),
-                                modifier = Modifier.size(32.dp)
+                                border = BorderStroke(0.8.dp, SkyHighlight.copy(alpha = 0.28f)),
+                                modifier = Modifier.size(22.dp)
                             ) {
                                 Image(
                                     painter = painterResource(R.drawable.img_ahc_logo),
@@ -586,7 +586,7 @@ fun DashboardScreen(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(RoundedCornerShape(7.dp))
                                 )
                             }
                             Spacer(modifier = Modifier.width(9.dp))

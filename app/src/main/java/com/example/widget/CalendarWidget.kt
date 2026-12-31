@@ -23,6 +23,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
@@ -63,8 +64,8 @@ class CalendarWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(250.dp, 210.dp), // 4x3 Compact grid + 1-line detail
-            DpSize(270.dp, 310.dp)  // 4x4 Full legend + grid + detail banner
+            DpSize(220.dp, 310.dp), // 3x5 Portrait / Tall
+            DpSize(330.dp, 220.dp)  // 5x3 Landscape / Wide
         )
     )
 
@@ -102,7 +103,7 @@ private fun CalendarWidgetContent(
     savedSelectedIso: String?
 ) {
     val size = LocalSize.current
-    val isCompactCalendar = size.height < 265.dp || snapshot.prefs.compactWidgetMode
+    val isNarrow = size.width < 275.dp
     val colors = snapshot.colors
 
     val todayDate = LocalDate.now()
@@ -135,7 +136,7 @@ private fun CalendarWidgetContent(
     )
 
     val holidayCountBn = AcademicScheduleLogic.toBengaliDigits(monthData.holidayCount.toString())
-    val subtitle = "একাডেমিক ক্যালেন্ডার · ${holidayCountBn}টি ছুটি"
+    val subtitle = "ক্যালেন্ডার · ${holidayCountBn}টি ছুটি"
     val monthTitle = AcademicCalendarLogic.formatMonthYearBn(visibleMonth)
     val openHomeAction = WidgetDataLoader.openRouteAction(context, DeepLinkContract.ROUTE_DASHBOARD)
 
@@ -151,7 +152,7 @@ private fun CalendarWidgetContent(
                 .fillMaxSize()
                 .cornerRadius(23.dp)
                 .background(colors.cp(colors.outerBg))
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 10.dp, vertical = 10.dp)
         ) {
             // 1. Unified Slim Brand Header
             WidgetUnifiedHeader(
@@ -160,7 +161,7 @@ private fun CalendarWidgetContent(
                 colors = colors,
                 isOffline = snapshot.isOffline,
                 cacheAgeLabel = snapshot.cacheAgeLabel,
-                compact = isCompactCalendar,
+                compact = isNarrow,
                 onHeaderClick = openHomeAction
             ) {
                 // < ডিসেম্বর ২০২৬ > Month Switcher Pill
@@ -168,13 +169,13 @@ private fun CalendarWidgetContent(
                     modifier = GlanceModifier
                         .background(colors.cp(colors.pillBg))
                         .cornerRadius(12.dp)
-                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                        .padding(horizontal = 3.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = GlanceModifier
-                            .size(20.dp)
-                            .cornerRadius(10.dp)
+                            .size(18.dp)
+                            .cornerRadius(9.dp)
                             .clickable(actionRunCallback<PrevCalendarMonthAction>()),
                         contentAlignment = Alignment.Center
                     ) {
@@ -182,29 +183,29 @@ private fun CalendarWidgetContent(
                             provider = ImageProvider(R.drawable.ic_widget_chevron_left),
                             contentDescription = "Previous month",
                             colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                            modifier = GlanceModifier.size(13.dp)
+                            modifier = GlanceModifier.size(12.dp)
                         )
                     }
                     Box(
                         modifier = GlanceModifier
                             .clickable(actionRunCallback<ResetCalendarTodayAction>())
-                            .padding(horizontal = 3.dp),
+                            .padding(horizontal = 2.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         WidgetCustomText(
                             context = context,
                             text = monthTitle,
-                            fontSp = 10.5f,
+                            fontSp = if (isNarrow) 9.5f else 10.5f,
                             color = colors.textPrimary,
                             bold = true,
-                            maxWidthDp = 96,
+                            maxWidthDp = if (isNarrow) 74 else 94,
                             maxLines = 1
                         )
                     }
                     Box(
                         modifier = GlanceModifier
-                            .size(20.dp)
-                            .cornerRadius(10.dp)
+                            .size(18.dp)
+                            .cornerRadius(9.dp)
                             .clickable(actionRunCallback<NextCalendarMonthAction>()),
                         contentAlignment = Alignment.Center
                     ) {
@@ -212,150 +213,154 @@ private fun CalendarWidgetContent(
                             provider = ImageProvider(R.drawable.ic_widget_chevron_right),
                             contentDescription = "Next month",
                             colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                            modifier = GlanceModifier.size(13.dp)
+                            modifier = GlanceModifier.size(12.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = GlanceModifier.height(if (isCompactCalendar) 5.dp else 7.dp))
+            Spacer(modifier = GlanceModifier.height(6.dp))
 
-            // 2. 6-Color Legend Row (visible in full 4x4 tier)
-            if (!isCompactCalendar) {
-                CalendarLegendSection(context = context, colors = colors)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-            }
-
-            // 3. 7-Column Calendar Grid Card
-            Column(
+            // 2. Scrollable 3x5 Body (Legend + 7-col Calendar Grid + Selected Day Banner)
+            LazyColumn(
                 modifier = GlanceModifier
                     .fillMaxWidth()
                     .defaultWeight()
             ) {
-                // Weekday Header Row (রবি – শনি)
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val shortHeaders = listOf("রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি")
-                    shortHeaders.forEachIndexed { idx, label ->
-                        val isWeekendHeader = idx == 5 || idx == 6
-                        Box(
-                            modifier = GlanceModifier
-                                .defaultWeight()
-                                .padding(vertical = 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            WidgetCustomText(
-                                context = context,
-                                text = label,
-                                fontSp = 9.5f,
-                                color = if (isWeekendHeader) colors.calWeekendHeader else colors.textSecondary,
-                                bold = true,
-                                maxWidthDp = 38,
-                                maxLines = 1
-                            )
+                item {
+                    Column(modifier = GlanceModifier.fillMaxWidth()) {
+                        CalendarLegendSection(context = context, colors = colors, isNarrow = isNarrow)
+                        Spacer(modifier = GlanceModifier.height(5.dp))
+                    }
+                }
+
+                item {
+                    // Weekday Header Row (রবি – শনি)
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val shortHeaders = listOf("রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি")
+                        shortHeaders.forEachIndexed { idx, label ->
+                            val isWeekendHeader = idx == 5 || idx == 6
+                            Box(
+                                modifier = GlanceModifier
+                                    .defaultWeight()
+                                    .padding(vertical = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                WidgetCustomText(
+                                    context = context,
+                                    text = label,
+                                    fontSp = if (isNarrow) 8.5f else 9.5f,
+                                    color = if (isWeekendHeader) colors.calWeekendHeader else colors.textSecondary,
+                                    bold = true,
+                                    maxWidthDp = 32,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
 
-                Spacer(modifier = GlanceModifier.height(2.dp))
-
-                // Week Rows (up to 6 rows)
-                val cellHeight = if (isCompactCalendar) 23.dp else 29.dp
-                weekRows.forEach { week ->
-                    Row(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .padding(vertical = 1.5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        week.forEach { date ->
-                            Box(
+                item {
+                    val cellHeight = if (isNarrow) 26.dp else 28.dp
+                    Column(modifier = GlanceModifier.fillMaxWidth()) {
+                        weekRows.forEach { week ->
+                            Row(
                                 modifier = GlanceModifier
-                                    .defaultWeight()
-                                    .padding(horizontal = 1.5.dp)
+                                    .fillMaxWidth()
+                                    .padding(vertical = 1.5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (date == null) {
+                                week.forEach { date ->
                                     Box(
                                         modifier = GlanceModifier
-                                            .fillMaxWidth()
-                                            .height(cellHeight)
-                                            .cornerRadius(7.dp)
-                                            .background(colors.cp(colors.subtleSurface))
-                                    ) {}
-                                } else {
-                                    val iso = date.format(isoFormatter)
-                                    val events = monthData.eventsByDate[iso].orEmpty()
-                                    val isToday = date == todayDate
-                                    val isSelected = iso == selectedIso
-                                    val isWeekend = date.dayOfWeek == DayOfWeek.FRIDAY || date.dayOfWeek == DayOfWeek.SATURDAY
-                                    val dotColors = resolveDisplayDots(events)
-
-                                    val borderColor = when {
-                                        isToday -> colors.calTodayBorder
-                                        isSelected -> colors.calSelectedBorder
-                                        else -> colors.cardBorder
-                                    }
-                                    val borderPad = if (isToday || isSelected) 1.5.dp else 0.6.dp
-                                    val fillBg = when {
-                                        isToday -> colors.calTodayBg
-                                        isSelected -> colors.calSelectedBg
-                                        isWeekend -> colors.calWeekendBg
-                                        else -> colors.cardBg
-                                    }
-                                    val numColor = when {
-                                        isToday -> colors.calTodayText
-                                        isWeekend -> colors.calWeekendHeader
-                                        else -> colors.textPrimary
-                                    }
-
-                                    Box(
-                                        modifier = GlanceModifier
-                                            .fillMaxWidth()
-                                            .height(cellHeight)
-                                            .cornerRadius(7.dp)
-                                            .background(colors.cp(borderColor))
-                                            .padding(borderPad)
-                                            .clickable(
-                                                actionRunCallback<SelectCalendarDayAction>(
-                                                    actionParametersOf(CalendarWidget.SELECTED_DAY_PARAM to iso)
-                                                )
-                                            )
+                                            .defaultWeight()
+                                            .padding(horizontal = 1.dp)
                                     ) {
-                                        Column(
-                                            modifier = GlanceModifier
-                                                .fillMaxSize()
-                                                .cornerRadius(6.dp)
-                                                .background(colors.cp(fillBg)),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            WidgetCustomText(
-                                                context = context,
-                                                text = AcademicScheduleLogic.toBengaliDigits(date.dayOfMonth.toString()),
-                                                fontSp = if (isCompactCalendar) 10f else 11f,
-                                                color = numColor,
-                                                bold = isToday || isSelected,
-                                                maxWidthDp = 24,
-                                                maxLines = 1
-                                            )
-                                            if (dotColors.isNotEmpty()) {
-                                                Spacer(modifier = GlanceModifier.height(1.dp))
-                                                Row(
+                                        if (date == null) {
+                                            Box(
+                                                modifier = GlanceModifier
+                                                    .fillMaxWidth()
+                                                    .height(cellHeight)
+                                                    .cornerRadius(6.dp)
+                                                    .background(colors.cp(colors.subtleSurface))
+                                            ) {}
+                                        } else {
+                                            val iso = date.format(isoFormatter)
+                                            val events = monthData.eventsByDate[iso].orEmpty()
+                                            val isToday = date == todayDate
+                                            val isSelected = iso == selectedIso
+                                            val isWeekend = date.dayOfWeek == DayOfWeek.FRIDAY || date.dayOfWeek == DayOfWeek.SATURDAY
+                                            val dotColors = resolveDisplayDots(events)
+
+                                            val borderColor = when {
+                                                isToday -> colors.calTodayBorder
+                                                isSelected -> colors.calSelectedBorder
+                                                else -> colors.cardBorder
+                                            }
+                                            val borderPad = if (isToday || isSelected) 1.4.dp else 0.6.dp
+                                            val fillBg = when {
+                                                isToday -> colors.calTodayBg
+                                                isSelected -> colors.calSelectedBg
+                                                isWeekend -> colors.calWeekendBg
+                                                else -> colors.cardBg
+                                            }
+                                            val numColor = when {
+                                                isToday -> colors.calTodayText
+                                                isWeekend -> colors.calWeekendHeader
+                                                else -> colors.textPrimary
+                                            }
+
+                                            Box(
+                                                modifier = GlanceModifier
+                                                    .fillMaxWidth()
+                                                    .height(cellHeight)
+                                                    .cornerRadius(6.dp)
+                                                    .background(colors.cp(borderColor))
+                                                    .padding(borderPad)
+                                                    .clickable(
+                                                        actionRunCallback<SelectCalendarDayAction>(
+                                                            actionParametersOf(CalendarWidget.SELECTED_DAY_PARAM to iso)
+                                                        )
+                                                    )
+                                            ) {
+                                                Column(
+                                                    modifier = GlanceModifier
+                                                        .fillMaxSize()
+                                                        .cornerRadius(5.dp)
+                                                        .background(colors.cp(fillBg)),
                                                     horizontalAlignment = Alignment.CenterHorizontally,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    dotColors.forEachIndexed { dotIdx, dotColor ->
-                                                        if (dotIdx > 0) {
-                                                            Spacer(modifier = GlanceModifier.width(2.dp))
+                                                    WidgetCustomText(
+                                                        context = context,
+                                                        text = AcademicScheduleLogic.toBengaliDigits(date.dayOfMonth.toString()),
+                                                        fontSp = if (isNarrow) 9.5f else 10.5f,
+                                                        color = numColor,
+                                                        bold = isToday || isSelected,
+                                                        maxWidthDp = 22,
+                                                        maxLines = 1
+                                                    )
+                                                    if (dotColors.isNotEmpty()) {
+                                                        Spacer(modifier = GlanceModifier.height(1.dp))
+                                                        Row(
+                                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            dotColors.forEachIndexed { dotIdx, dotColor ->
+                                                                if (dotIdx > 0) {
+                                                                    Spacer(modifier = GlanceModifier.width(1.5.dp))
+                                                                }
+                                                                Box(
+                                                                    modifier = GlanceModifier
+                                                                        .size(3.5.dp)
+                                                                        .cornerRadius(2.dp)
+                                                                        .background(colors.cp(dotColor))
+                                                                ) {}
+                                                            }
                                                         }
-                                                        Box(
-                                                            modifier = GlanceModifier
-                                                                .size(if (isCompactCalendar) 3.5.dp else 4.dp)
-                                                                .cornerRadius(2.dp)
-                                                                .background(colors.cp(dotColor))
-                                                        ) {}
                                                     }
                                                 }
                                             }
@@ -366,111 +371,98 @@ private fun CalendarWidgetContent(
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = GlanceModifier.height(5.dp))
-
-            // 4. Bottom Selected Day Detail Banner
-            val accentColor = bannerInfo.primaryType?.let { dotColorFor(it) } ?: colors.brandTeal
-            val badgeTextColor = if (bannerInfo.primaryType == CalendarEventType.EXECUTIVE && !colors.isDark) {
-                Color(0xFF92400E)
-            } else {
-                accentColor
-            }
-            Box(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .cornerRadius(13.dp)
-                    .background(colors.cp(colors.calBannerBorder))
-                    .padding(1.dp)
-                    .clickable(openHomeAction)
-            ) {
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .cornerRadius(12.dp)
-                        .background(colors.cp(colors.calBannerBg))
-                        .padding(end = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Left Category Accent Bar
+                item {
+                    Spacer(modifier = GlanceModifier.height(6.dp))
+                    val accentColor = bannerInfo.primaryType?.let { dotColorFor(it) } ?: colors.brandTeal
+                    val badgeTextColor = if (bannerInfo.primaryType == CalendarEventType.EXECUTIVE && !colors.isDark) {
+                        Color(0xFF92400E)
+                    } else {
+                        accentColor
+                    }
                     Box(
                         modifier = GlanceModifier
-                            .width(3.5.dp)
-                            .height(if (isCompactCalendar) 28.dp else 42.dp)
-                            .background(colors.cp(accentColor))
-                    ) {}
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Column(
-                        modifier = GlanceModifier
-                            .defaultWeight()
-                            .padding(vertical = 5.dp)
+                            .fillMaxWidth()
+                            .cornerRadius(13.dp)
+                            .background(colors.cp(colors.calBannerBorder))
+                            .padding(1.dp)
+                            .clickable(openHomeAction)
                     ) {
                         Row(
-                            modifier = GlanceModifier.fillMaxWidth(),
+                            modifier = GlanceModifier
+                                .fillMaxWidth()
+                                .cornerRadius(12.dp)
+                                .background(colors.cp(colors.calBannerBg))
+                                .padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            WidgetCustomText(
-                                context = context,
-                                text = bannerInfo.dateHeaderBn,
-                                fontSp = 10f,
-                                color = colors.textPrimary,
-                                bold = true,
-                                maxWidthDp = 136,
-                                maxLines = 1
-                            )
-                            Spacer(modifier = GlanceModifier.width(6.dp))
                             Box(
                                 modifier = GlanceModifier
-                                    .cornerRadius(6.dp)
-                                    .background(colors.cp(accentColor.copy(alpha = if (colors.isDark) 0.24f else 0.14f)))
-                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                    .width(3.5.dp)
+                                    .height(42.dp)
+                                    .background(colors.cp(accentColor))
+                            ) {}
+                            Spacer(modifier = GlanceModifier.width(8.dp))
+                            Column(
+                                modifier = GlanceModifier
+                                    .defaultWeight()
+                                    .padding(vertical = 5.dp)
                             ) {
+                                Row(
+                                    modifier = GlanceModifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    WidgetCustomText(
+                                        context = context,
+                                        text = bannerInfo.dateHeaderBn,
+                                        fontSp = 9.5f,
+                                        color = colors.textPrimary,
+                                        bold = true,
+                                        maxWidthDp = if (isNarrow) 105 else 136,
+                                        maxLines = 1
+                                    )
+                                    Spacer(modifier = GlanceModifier.width(5.dp))
+                                    Box(
+                                        modifier = GlanceModifier
+                                            .cornerRadius(6.dp)
+                                            .background(colors.cp(accentColor.copy(alpha = if (colors.isDark) 0.24f else 0.14f)))
+                                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                                    ) {
+                                        WidgetCustomText(
+                                            context = context,
+                                            text = bannerInfo.badgeLabel,
+                                            fontSp = 8f,
+                                            color = badgeTextColor,
+                                            bold = true,
+                                            maxWidthDp = 76,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = GlanceModifier.height(2.dp))
+                                val detailLine = if (bannerInfo.resumeLineText.isNotBlank()) {
+                                    "${bannerInfo.mainReasonText} — ${bannerInfo.resumeLineText}"
+                                } else {
+                                    bannerInfo.mainReasonText
+                                }
                                 WidgetCustomText(
                                     context = context,
-                                    text = bannerInfo.badgeLabel,
-                                    fontSp = 8.5f,
-                                    color = badgeTextColor,
-                                    bold = true,
-                                    maxWidthDp = 82,
-                                    maxLines = 1
+                                    text = detailLine,
+                                    fontSp = 9f,
+                                    color = colors.textSecondary,
+                                    bold = false,
+                                    maxWidthDp = if (isNarrow) 175 else 248,
+                                    maxLines = 2
                                 )
                             }
-                        }
-                        if (!isCompactCalendar) {
-                            Spacer(modifier = GlanceModifier.height(2.dp))
-                            val detailLine = if (bannerInfo.resumeLineText.isNotBlank()) {
-                                "${bannerInfo.mainReasonText} — ${bannerInfo.resumeLineText}"
-                            } else {
-                                bannerInfo.mainReasonText
-                            }
-                            WidgetCustomText(
-                                context = context,
-                                text = detailLine,
-                                fontSp = 9.5f,
-                                color = colors.textSecondary,
-                                bold = false,
-                                maxWidthDp = 246,
-                                maxLines = 1
-                            )
-                        } else {
-                            WidgetCustomText(
-                                context = context,
-                                text = bannerInfo.mainReasonText,
-                                fontSp = 9f,
-                                color = colors.textSecondary,
-                                bold = false,
-                                maxWidthDp = 240,
-                                maxLines = 1
+                            Image(
+                                provider = ImageProvider(R.drawable.ic_widget_chevron_right),
+                                contentDescription = "Open Calendar",
+                                colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
+                                modifier = GlanceModifier.size(12.dp)
                             )
                         }
                     }
-                    Image(
-                        provider = ImageProvider(R.drawable.ic_widget_chevron_right),
-                        contentDescription = "Open Calendar",
-                        colorFilter = ColorFilter.tint(colors.cp(colors.textSecondary)),
-                        modifier = GlanceModifier.size(13.dp)
-                    )
                 }
             }
         }
@@ -480,25 +472,26 @@ private fun CalendarWidgetContent(
 @Composable
 private fun CalendarLegendSection(
     context: Context,
-    colors: ResolvedWidgetColors
+    colors: ResolvedWidgetColors,
+    isNarrow: Boolean
 ) {
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendItem(context, colors, ResolvedWidgetColors.DOT_GENERAL, "সাধারণ ছুটি", GlanceModifier.defaultWeight())
-            LegendItem(context, colors, ResolvedWidgetColors.DOT_EXECUTIVE, "নির্বাহী ছুটি", GlanceModifier.defaultWeight())
-            LegendItem(context, colors, ResolvedWidgetColors.DOT_MUSLIM, "ঐচ্ছিক · মুসলিম", GlanceModifier.defaultWeight())
+            LegendItem(context, colors, ResolvedWidgetColors.DOT_GENERAL, "সাধারণ ছুটি", isNarrow, GlanceModifier.defaultWeight())
+            LegendItem(context, colors, ResolvedWidgetColors.DOT_EXECUTIVE, "নির্বাহী ছুটি", isNarrow, GlanceModifier.defaultWeight())
+            LegendItem(context, colors, ResolvedWidgetColors.DOT_MUSLIM, "ঐচ্ছিক · মুসলিম", isNarrow, GlanceModifier.defaultWeight())
         }
         Spacer(modifier = GlanceModifier.height(3.dp))
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendItem(context, colors, ResolvedWidgetColors.DOT_HINDU, "ঐচ্ছিক · হিন্দু", GlanceModifier.defaultWeight())
-            LegendItem(context, colors, ResolvedWidgetColors.DOT_COLLEGE, "কলেজ ছুটি", GlanceModifier.defaultWeight())
-            LegendItem(context, colors, ResolvedWidgetColors.DOT_EXAM, "পরীক্ষা", GlanceModifier.defaultWeight())
+            LegendItem(context, colors, ResolvedWidgetColors.DOT_HINDU, "ঐচ্ছিক · হিন্দু", isNarrow, GlanceModifier.defaultWeight())
+            LegendItem(context, colors, ResolvedWidgetColors.DOT_COLLEGE, "কলেজ ছুটি", isNarrow, GlanceModifier.defaultWeight())
+            LegendItem(context, colors, ResolvedWidgetColors.DOT_EXAM, "পরীক্ষা", isNarrow, GlanceModifier.defaultWeight())
         }
     }
 }
@@ -509,6 +502,7 @@ private fun LegendItem(
     colors: ResolvedWidgetColors,
     dotColor: Color,
     label: String,
+    isNarrow: Boolean,
     modifier: GlanceModifier
 ) {
     Row(
@@ -517,18 +511,18 @@ private fun LegendItem(
     ) {
         Box(
             modifier = GlanceModifier
-                .size(6.dp)
+                .size(5.5.dp)
                 .cornerRadius(3.dp)
                 .background(colors.cp(dotColor))
         ) {}
-        Spacer(modifier = GlanceModifier.width(4.dp))
+        Spacer(modifier = GlanceModifier.width(3.dp))
         WidgetCustomText(
             context = context,
             text = label,
-            fontSp = 9f,
+            fontSp = if (isNarrow) 8f else 9f,
             color = colors.textSecondary,
             bold = false,
-            maxWidthDp = 82,
+            maxWidthDp = if (isNarrow) 58 else 80,
             maxLines = 1
         )
     }

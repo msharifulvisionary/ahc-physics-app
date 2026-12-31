@@ -874,16 +874,16 @@ private fun BrandSplashOverlay() {
                 .padding(horizontal = 28.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(15.dp),
                 color = Color.White.copy(alpha = 0.08f),
                 border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.35f)),
-                shadowElevation = 8.dp,
-                modifier = Modifier.size(72.dp)
+                shadowElevation = 6.dp,
+                modifier = Modifier.size(52.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(10.dp),
+                        .padding(8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -892,7 +892,7 @@ private fun BrandSplashOverlay() {
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(9.dp))
                     )
                 }
             }

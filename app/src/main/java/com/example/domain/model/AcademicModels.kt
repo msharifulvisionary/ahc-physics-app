@@ -340,7 +340,7 @@ enum class WidgetThemeMode(
 
     companion object {
         fun fromCode(code: String?): WidgetThemeMode =
-            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: LIGHT_MINIMAL
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: MIDNIGHT_NAVY
     }
 }
 
@@ -351,15 +351,15 @@ data class UserPreferences(
     val showTeacherAndRoom: Boolean = true,
     val importantNoticesOnly: Boolean = false,
     val autoSyncEnabled: Boolean = true,
-    val syncIntervalHours: Int = 12,
+    val syncIntervalHours: Int = 2,
     val compactWidgetMode: Boolean = false,
-    val widgetTheme: WidgetThemeMode = WidgetThemeMode.LIGHT_MINIMAL,
+    val widgetTheme: WidgetThemeMode = WidgetThemeMode.MIDNIGHT_NAVY,
     val widgetOpacity: Float = 0.96f
 ) {
     companion object {
         const val DEFAULT_SESSION = "2024-25"
         val AVAILABLE_SESSIONS = listOf("2025-26", "2024-25", "2023-24", "2022-23", "2021-22", "2020-21", "All")
-        val SYNC_INTERVAL_OPTIONS = listOf(6, 12, 24)
+        val SYNC_INTERVAL_OPTIONS = listOf(2, 6, 12, 24)
     }
 }
 

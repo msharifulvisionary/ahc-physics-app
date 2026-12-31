@@ -268,7 +268,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.CalendarMonth,
                         iconBg = AcademicNavy,
                         title = "Routine Widget",
-                        subtitle = "রুটিন উইজেট",
+                        subtitle = "রুটিন উইজেট · ৩×৫ গ্রিড",
                         onPin = { onPinWidget(RoutineWidgetReceiver::class.java, "AHC Class Routine") },
                         testTag = "pin_routine_widget"
                     )
@@ -279,7 +279,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Campaign,
                         iconBg = AcademicTealDeep,
                         title = "Notice Widget",
-                        subtitle = "নোটিশ উইজেট",
+                        subtitle = "নোটিশ উইজেট · ৩×৫ গ্রিড",
                         onPin = { onPinWidget(NoticeWidgetReceiver::class.java, "AHC Notices") },
                         testTag = "pin_notice_widget"
                     )
@@ -290,7 +290,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.School,
                         iconBg = PracticalIndigo,
                         title = "Exam & Study Widget",
-                        subtitle = "পরীক্ষা উইজেট",
+                        subtitle = "পরীক্ষা উইজেট · ৩×৫ গ্রিড",
                         onPin = { onPinWidget(StudyWidgetReceiver::class.java, "AHC Study & Exams") },
                         testTag = "pin_study_widget"
                     )
@@ -301,7 +301,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Dashboard,
                         iconBg = AcademicCyan,
                         title = "Combined Hub Widget",
-                        subtitle = "সমন্বিত উইজেট",
+                        subtitle = "সমন্বিত উইজেট · ৩×৫ গ্রিড",
                         onPin = { onPinWidget(CombinedWidgetReceiver::class.java, "AHC Academic Hub") },
                         testTag = "pin_combined_widget"
                     )
@@ -312,7 +312,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.CalendarMonth,
                         iconBg = PracticalIndigo,
                         title = "Academic Calendar Widget",
-                        subtitle = "একাডেমিক ক্যালেন্ডার উইজেট",
+                        subtitle = "একাডেমিক ক্যালেন্ডার উইজেট · ৩×৫ গ্রিড",
                         onPin = { onPinWidget(CalendarWidgetReceiver::class.java, "AHC Academic Calendar") },
                         testTag = "pin_calendar_widget"
                     )
@@ -472,6 +472,9 @@ fun SettingsScreen(
                     )
                     if (prefs.autoSyncEnabled) {
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

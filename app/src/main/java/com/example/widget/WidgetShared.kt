@@ -148,7 +148,7 @@ object WidgetDataLoader {
         val todayList = allYearRoutines.filter { it.dayOfWeek == todayDate.dayOfWeek.value }
         val highlight = AcademicScheduleLogic.resolveTodayHighlight(todayList)
 
-        val allNotices = dao.getLatestNoticesSnapshot(12).map { it.toDomain() }
+        val allNotices = dao.getLatestNoticesSnapshot(25).map { it.toDomain() }
         val filteredNotices = if (prefs.importantNoticesOnly) {
             allNotices.filter { it.category.code == "important" }.ifEmpty { allNotices }
         } else {
@@ -198,8 +198,8 @@ object WidgetDataLoader {
             holidays = holidays,
             googleHolidays = googleHolidays,
             todayHolidayStatus = todayHolidayStatus,
-            notices = filteredNotices.take(4),
-            totalRecentNoticeCount = filteredNotices.size.coerceAtMost(9),
+            notices = filteredNotices,
+            totalRecentNoticeCount = filteredNotices.size,
             nextExam = nextExam,
             examGroups = examGroups,
             examSubjects = examSubjects,
@@ -327,18 +327,20 @@ fun WidgetUnifiedHeader(
             .clickable(onHeaderClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Brand Badge (28dp rounded square, 8dp radius)
+        // Official AHC Physics App Logo Badge
         Box(
             modifier = GlanceModifier
-                .size(if (compact) 24.dp else 28.dp)
+                .size(if (compact) 24.dp else 26.dp)
                 .cornerRadius(8.dp)
-                .background(colors.cp(colors.brandTeal)),
+                .background(colors.cp(Color(0xFF0A1428)))
+                .padding(2.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
-                provider = ImageProvider(R.drawable.ic_widget_atom_white),
+                provider = ImageProvider(R.drawable.ic_ahc_logo_square),
                 contentDescription = "AHC Physics",
-                modifier = GlanceModifier.size(if (compact) 15.dp else 18.dp)
+                contentScale = ContentScale.Fit,
+                modifier = GlanceModifier.size(if (compact) 19.dp else 21.dp)
             )
         }
 
