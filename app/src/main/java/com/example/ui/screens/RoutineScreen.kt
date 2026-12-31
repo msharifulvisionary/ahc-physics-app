@@ -72,6 +72,8 @@ import com.example.domain.model.AcademicYear
 import com.example.domain.model.ClassRoutine
 import com.example.domain.model.ClassType
 import com.example.domain.model.HolidayScheduleLogic
+import com.example.ui.components.AcademicDialogActionRow
+import com.example.ui.components.AcademicStyledDialog
 import com.example.ui.components.BilingualSectionHeader
 import com.example.ui.components.EmptyAcademicStateCard
 import com.example.ui.components.MidnightHeaderBanner
@@ -955,123 +957,109 @@ private fun RoutineSettingsDialog(
     onDismiss: () -> Unit
 ) {
     var pickedYear by remember(currentDefaultYear) { mutableStateOf(currentDefaultYear) }
+    val honoursYears = remember {
+        listOf(
+            AcademicYear.FIRST,
+            AcademicYear.SECOND,
+            AcademicYear.THIRD,
+            AcademicYear.FOURTH
+        )
+    }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = CardSurface,
-            border = BorderStroke(1.dp, SlateBorder),
-            shadowElevation = 6.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("routine_settings_dialog")
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AcademicTealTint
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = null,
-                            tint = AcademicTealDeep,
-                            modifier = Modifier.padding(8.dp).size(20.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "রুটিন ও ডিফল্ট বর্ষ সেটিংস",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = AcademicNavy
-                        )
-                        Text(
-                            text = "হোম পেজ, রুটিন এবং উইজেটের ডিফল্ট বর্ষ বেছে নিন",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+    AcademicStyledDialog(
+        onDismissRequest = onDismiss,
+        title = "ডিফল্ট বর্ষ সেট করুন",
+        subtitle = "হোম, রুটিন ও উইজেটে নির্বাচিত বর্ষ দেখাবে",
+        icon = Icons.Rounded.Settings,
+        dialogTestTag = "routine_settings_dialog",
+        footer = {
+            AcademicDialogActionRow(
+                primaryText = "সেভ করুন",
+                primaryColor = AcademicTealDeep,
+                primaryTestTag = "routine_settings_save_button",
+                onPrimaryClick = {
+                    onSaveDefaultYear(pickedYear)
+                    onDismiss()
+                },
+                secondaryText = "বাতিল",
+                onSecondaryClick = onDismiss
+            )
+        }
+    ) {
+        Text(
+            text = "আপনার বর্ষ নির্বাচন করুন",
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = AnekBanglaFont,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.5.sp
+            ),
+            color = AcademicNavy
+        )
+        Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = SlateBorder)
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "ডিফল্ট বর্ষ নির্বাচন করুন",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = AcademicNavy
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AcademicYear.entries.forEach { year ->
-                        val isSelected = pickedYear == year
-                        Surface(
-                            onClick = { pickedYear = year },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) AcademicTealTint else CardSurfaceTinted,
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) AcademicTeal else SlateBorder
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                                .testTag("routine_default_year_option_${year.code}")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = { pickedYear = year },
-                                    colors = RadioButtonDefaults.colors(selectedColor = AcademicTealDeep)
-                                )
-                                Text(
-                                    text = "${year.labelBn} (${year.labelEn})",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = AnekBanglaFont,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    color = AcademicNavy,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (year == currentDefaultYear) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "Saved",
-                                        tint = AcademicTealDeep,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = SlateBorder)
-                Spacer(modifier = Modifier.height(10.dp))
-
+        // Compact 2x2 grid for 1st–4th year
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            honoursYears.chunked(2).forEach { rowYears ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowYears.forEach { year ->
+                        CompactDefaultYearOptionCard(
+                            year = year,
+                            selected = pickedYear == year,
+                            isCurrentlySaved = year == currentDefaultYear,
+                            onClick = { pickedYear = year },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            // Full-width Masters card
+            CompactDefaultYearOptionCard(
+                year = AcademicYear.MASTERS,
+                selected = pickedYear == AcademicYear.MASTERS,
+                isCurrentlySaved = AcademicYear.MASTERS == currentDefaultYear,
+                onClick = { pickedYear = AcademicYear.MASTERS },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = CardSurfaceTinted,
+            border = BorderStroke(1.dp, SlateBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "রুটিন প্রদর্শন",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.5.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "ব্যবহারিক ক্লাস আলাদা দেখান",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
+                        text = "ব্যবহারিক ক্লাস আলাদা",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp
+                        ),
                         color = AcademicNavy,
                         modifier = Modifier.weight(1f)
                     )
@@ -1081,15 +1069,21 @@ private fun RoutineSettingsDialog(
                         colors = SwitchDefaults.colors(checkedTrackColor = AcademicTealDeep)
                     )
                 }
-
+                HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "শিক্ষক ও রুম প্রদর্শন করুন",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
+                        text = "শিক্ষক ও রুম প্রদর্শন",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp
+                        ),
                         color = AcademicNavy,
                         modifier = Modifier.weight(1f)
                     )
@@ -1099,40 +1093,66 @@ private fun RoutineSettingsDialog(
                         colors = SwitchDefaults.colors(checkedTrackColor = AcademicTealDeep)
                     )
                 }
+            }
+        }
+    }
+}
 
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = "বাতিল",
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = AnekBanglaFont)
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            onSaveDefaultYear(pickedYear)
-                            onDismiss()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("routine_settings_save_button")
-                    ) {
-                        Text(
-                            text = "সেভ করুন",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                }
+@Composable
+private fun CompactDefaultYearOptionCard(
+    year: AcademicYear,
+    selected: Boolean,
+    isCurrentlySaved: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) AcademicTealDeep else CardSurfaceTinted,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) AcademicTealDeep else SlateBorder
+        ),
+        shadowElevation = if (selected) 2.dp else 0.dp,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag("routine_default_year_option_${year.code}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = year.labelBn,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    ),
+                    color = if (selected) Color.White else AcademicNavy,
+                    maxLines = 1
+                )
+                Text(
+                    text = if (isCurrentlySaved) "${year.labelEn} • সেভ করা" else year.labelEn,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 10.5.sp
+                    ),
+                    color = if (selected) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "নির্বাচিত",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

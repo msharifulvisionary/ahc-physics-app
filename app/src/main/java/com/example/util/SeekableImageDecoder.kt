@@ -45,23 +45,24 @@ class SeekableImageDecoder(
         var isSampled = false
         val bitmap: Bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val imageSource = ImageDecoder.createSource(file)
-            ImageDecoder.decodeBitmap(imageSource) { decoder, info, _ ->
-                val srcWidth = info.size.width
-                val srcHeight = info.size.height
-                val multiplier = computeScaleMultiplier(srcWidth, srcHeight, options.size, options.scale)
-                isSampled = multiplier < 1.0
-                if (isSampled && srcWidth > 0 && srcHeight > 0) {
-                    val targetWidth = (srcWidth * multiplier).roundToInt().coerceAtLeast(1)
-                    val targetHeight = (srcHeight * multiplier).roundToInt().coerceAtLeast(1)
-                    decoder.setTargetSize(targetWidth, targetHeight)
+            runCatching {
+                ImageDecoder.decodeBitmap(imageSource) { decoder, info, _ ->
+                    val srcWidth = info.size.width
+                    val srcHeight = info.size.height
+                    val multiplier = computeScaleMultiplier(srcWidth, srcHeight, options.size, options.scale)
+                    isSampled = multiplier < 1.0
+                    if (isSampled && srcWidth > 0 && srcHeight > 0) {
+                        val targetWidth = (srcWidth * multiplier).roundToInt().coerceAtLeast(1)
+                        val targetHeight = (srcHeight * multiplier).roundToInt().coerceAtLeast(1)
+                        decoder.setTargetSize(targetWidth, targetHeight)
+                    }
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isUnpremultipliedRequired = !options.premultipliedAlpha
+                    options.colorSpace?.let { decoder.setTargetColorSpace(it) }
                 }
-                decoder.allocator = if (options.config == Bitmap.Config.HARDWARE) {
-                    ImageDecoder.ALLOCATOR_HARDWARE
-                } else {
-                    ImageDecoder.ALLOCATOR_SOFTWARE
-                }
-                decoder.isUnpremultipliedRequired = !options.premultipliedAlpha
-                options.colorSpace?.let { decoder.setTargetColorSpace(it) }
+            }.getOrElse {
+                BitmapFactory.decodeFile(file.absolutePath)
+                    ?: throw IllegalStateException("Failed to decode HEIF/AVIF image")
             }
         } else {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -148,7 +149,9 @@ class SeekableImageDecoder(
             options: Options,
             imageLoader: ImageLoader
         ): Decoder? {
-            if (result.mimeType.equals("image/svg+xml", ignoreCase = true)) {
+            val mime = result.mimeType?.lowercase().orEmpty()
+            val isHeifFamily = mime in setOf("image/heic", "image/heif", "image/avif")
+            if (!isHeifFamily) {
                 return null
             }
             return SeekableImageDecoder(result.source, options)

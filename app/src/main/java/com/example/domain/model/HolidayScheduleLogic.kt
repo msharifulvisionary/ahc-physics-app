@@ -66,6 +66,8 @@ object HolidayScheduleLogic {
         OfficialHolidayEntry("2027-12-25", "যিশু খ্রিস্টের জন্মদিন (বড়দিন)", OfficialHolidayKind.GENERAL)
     )
 
+    fun getOfficial2027Holidays(): List<OfficialHolidayEntry> = official2027Holidays
+
     fun isWeeklyOffDay(dayOfWeek: DayOfWeek): Boolean =
         dayOfWeek == DayOfWeek.FRIDAY || dayOfWeek == DayOfWeek.SATURDAY
 

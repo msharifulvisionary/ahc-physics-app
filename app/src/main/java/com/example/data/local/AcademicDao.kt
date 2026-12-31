@@ -278,4 +278,219 @@ interface AcademicDao {
         clearHolidays()
         if (items.isNotEmpty()) insertHolidays(items)
     }
+
+    // Teachers
+    @Query("SELECT * FROM teachers ORDER BY displayOrder ASC, createdAt DESC")
+    fun observeTeachers(): Flow<List<TeacherEntity>>
+
+    @Query("DELETE FROM teachers")
+    suspend fun clearTeachers()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTeachers(items: List<TeacherEntity>)
+
+    @Transaction
+    suspend fun replaceTeachers(items: List<TeacherEntity>) {
+        clearTeachers()
+        if (items.isNotEmpty()) insertTeachers(items)
+    }
+
+    // Staff
+    @Query("SELECT * FROM staff ORDER BY displayOrder ASC, createdAt DESC")
+    fun observeStaff(): Flow<List<StaffEntity>>
+
+    @Query("DELETE FROM staff")
+    suspend fun clearStaff()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStaff(items: List<StaffEntity>)
+
+    @Transaction
+    suspend fun replaceStaff(items: List<StaffEntity>) {
+        clearStaff()
+        if (items.isNotEmpty()) insertStaff(items)
+    }
+
+    // Google Calendar Public Holidays
+    @Query("SELECT * FROM google_holidays ORDER BY dateIso ASC")
+    fun observeGoogleHolidays(): Flow<List<GoogleHolidayEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGoogleHolidays(items: List<GoogleHolidayEntity>)
+
+    // Question Sessions
+    @Query("SELECT * FROM question_sessions ORDER BY displayOrder ASC, createdAt ASC")
+    fun observeQuestionSessions(): Flow<List<QuestionSessionEntity>>
+
+    @Query("DELETE FROM question_sessions")
+    suspend fun clearQuestionSessions()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuestionSessions(items: List<QuestionSessionEntity>)
+
+    @Transaction
+    suspend fun replaceQuestionSessions(items: List<QuestionSessionEntity>) {
+        clearQuestionSessions()
+        if (items.isNotEmpty()) insertQuestionSessions(items)
+    }
+
+    // Question Papers
+    @Query("SELECT * FROM question_papers ORDER BY examDate ASC, createdAt ASC")
+    fun observeQuestionPapers(): Flow<List<QuestionPaperEntity>>
+
+    @Query("DELETE FROM question_papers")
+    suspend fun clearQuestionPapers()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuestionPapers(items: List<QuestionPaperEntity>)
+
+    @Transaction
+    suspend fun replaceQuestionPapers(items: List<QuestionPaperEntity>) {
+        clearQuestionPapers()
+        if (items.isNotEmpty()) insertQuestionPapers(items)
+    }
+
+    // Question Paper Subjects
+    @Query("SELECT * FROM question_paper_subjects ORDER BY id ASC")
+    fun observeQuestionPaperSubjects(): Flow<List<QuestionPaperSubjectEntity>>
+
+    @Query("DELETE FROM question_paper_subjects")
+    suspend fun clearQuestionPaperSubjects()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuestionPaperSubjects(items: List<QuestionPaperSubjectEntity>)
+
+    @Transaction
+    suspend fun replaceQuestionPaperSubjects(items: List<QuestionPaperSubjectEntity>) {
+        clearQuestionPaperSubjects()
+        if (items.isNotEmpty()) insertQuestionPaperSubjects(items)
+    }
+
+    // Question Excluded Subjects
+    @Query("SELECT * FROM question_excluded_subjects")
+    fun observeQuestionExcludedSubjects(): Flow<List<QuestionExcludedSubjectEntity>>
+
+    @Query("DELETE FROM question_excluded_subjects")
+    suspend fun clearQuestionExcludedSubjects()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuestionExcludedSubjects(items: List<QuestionExcludedSubjectEntity>)
+
+    @Transaction
+    suspend fun replaceQuestionExcludedSubjects(items: List<QuestionExcludedSubjectEntity>) {
+        clearQuestionExcludedSubjects()
+        if (items.isNotEmpty()) insertQuestionExcludedSubjects(items)
+    }
+
+    // Campus Locations
+    @Query("SELECT * FROM campus_locations ORDER BY orderIndex ASC, name ASC")
+    fun observeCampusLocations(): Flow<List<CampusLocationEntity>>
+
+    @Query("DELETE FROM campus_locations")
+    suspend fun clearCampusLocations()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCampusLocations(items: List<CampusLocationEntity>)
+
+    @Transaction
+    suspend fun replaceCampusLocations(items: List<CampusLocationEntity>) {
+        clearCampusLocations()
+        if (items.isNotEmpty()) insertCampusLocations(items)
+    }
+
+    // Leadership Profiles
+    @Query("SELECT * FROM leadership_profiles ORDER BY sortOrder ASC, id ASC")
+    fun observeLeadershipProfiles(): Flow<List<LeadershipProfileEntity>>
+
+    @Query("DELETE FROM leadership_profiles")
+    suspend fun clearLeadershipProfiles()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLeadershipProfiles(items: List<LeadershipProfileEntity>)
+
+    @Transaction
+    suspend fun replaceLeadershipProfiles(items: List<LeadershipProfileEntity>) {
+        clearLeadershipProfiles()
+        if (items.isNotEmpty()) insertLeadershipProfiles(items)
+    }
+
+    // Physics Quotes
+    @Query("SELECT * FROM physics_quotes ORDER BY createdAt ASC, id ASC")
+    fun observePhysicsQuotes(): Flow<List<PhysicsQuoteEntity>>
+
+    @Query("DELETE FROM physics_quotes")
+    suspend fun clearPhysicsQuotes()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPhysicsQuotes(items: List<PhysicsQuoteEntity>)
+
+    @Transaction
+    suspend fun replacePhysicsQuotes(items: List<PhysicsQuoteEntity>) {
+        clearPhysicsQuotes()
+        if (items.isNotEmpty()) insertPhysicsQuotes(items)
+    }
+
+    // Blood Donors
+    @Query("SELECT * FROM blood_donors ORDER BY roll ASC")
+    fun observeBloodDonors(): Flow<List<BloodDonorEntity>>
+
+    @Query("DELETE FROM blood_donors")
+    suspend fun clearBloodDonors()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBloodDonors(items: List<BloodDonorEntity>)
+
+    @Transaction
+    suspend fun replaceBloodDonors(items: List<BloodDonorEntity>) {
+        clearBloodDonors()
+        if (items.isNotEmpty()) insertBloodDonors(items)
+    }
+
+    // Blood Banner Slides
+    @Query("SELECT * FROM blood_banner_slides ORDER BY createdAt DESC")
+    fun observeBloodBannerSlides(): Flow<List<BloodBannerSlideEntity>>
+
+    @Query("DELETE FROM blood_banner_slides")
+    suspend fun clearBloodBannerSlides()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBloodBannerSlides(items: List<BloodBannerSlideEntity>)
+
+    @Transaction
+    suspend fun replaceBloodBannerSlides(items: List<BloodBannerSlideEntity>) {
+        clearBloodBannerSlides()
+        if (items.isNotEmpty()) insertBloodBannerSlides(items)
+    }
+
+    // Blood Campaigns
+    @Query("SELECT * FROM blood_campaigns ORDER BY createdAt DESC")
+    fun observeBloodCampaigns(): Flow<List<BloodCampaignEntity>>
+
+    @Query("DELETE FROM blood_campaigns")
+    suspend fun clearBloodCampaigns()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBloodCampaigns(items: List<BloodCampaignEntity>)
+
+    @Transaction
+    suspend fun replaceBloodCampaigns(items: List<BloodCampaignEntity>) {
+        clearBloodCampaigns()
+        if (items.isNotEmpty()) insertBloodCampaigns(items)
+    }
+
+    // Blood Donations
+    @Query("SELECT * FROM blood_donations ORDER BY createdAt DESC")
+    fun observeBloodDonations(): Flow<List<BloodDonationEntity>>
+
+    @Query("DELETE FROM blood_donations")
+    suspend fun clearBloodDonations()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBloodDonations(items: List<BloodDonationEntity>)
+
+    @Transaction
+    suspend fun replaceBloodDonations(items: List<BloodDonationEntity>) {
+        clearBloodDonations()
+        if (items.isNotEmpty()) insertBloodDonations(items)
+    }
 }

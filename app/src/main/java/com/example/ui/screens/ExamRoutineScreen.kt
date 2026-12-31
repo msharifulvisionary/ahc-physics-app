@@ -152,9 +152,6 @@ fun ExamRoutineScreen(
     var showDiagramDialog by remember { mutableStateOf(false) }
     var showQrDialog by remember { mutableStateOf(false) }
 
-    val showScrollTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 1 }
-    }
 
     val visibleExams = remember(uiState.examGroups) {
         uiState.examGroups.filter { !it.status.equals("private", ignoreCase = true) }
@@ -448,50 +445,6 @@ fun ExamRoutineScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(14.dp)
-            ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showScrollTop,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Surface(
-                        onClick = { scope.launch { listState.animateScrollToItem(0) } },
-                        shape = RoundedCornerShape(50),
-                        color = RoseDeep,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("exam_scroll_to_top")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowUpward,
-                                contentDescription = "উপরে",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "উপরে",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp
-                                ),
-                                color = Color.White
-                            )
                         }
                     }
                 }

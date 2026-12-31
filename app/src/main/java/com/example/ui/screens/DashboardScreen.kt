@@ -37,11 +37,13 @@ import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NightsStay
@@ -51,6 +53,11 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
+import com.example.ui.components.AcademicDialogActionRow
+import com.example.ui.components.AcademicStyledDialog
+import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.SuccessEmerald
+import com.example.ui.theme.SuccessEmeraldTint
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -97,16 +104,22 @@ import com.example.domain.model.ScrollingUpdate
 import com.example.domain.model.StudyNote
 import com.example.domain.model.SyncStatus
 import com.example.domain.model.WeatherConditionKind
+import com.example.ui.components.AcademicCalendarCard
 import com.example.ui.components.BilingualSectionHeader
+import com.example.ui.components.CampusAndLocationCard
+import com.example.ui.components.ContactUsCard
+import com.example.ui.components.DailyScienceQuoteCard
 import com.example.ui.components.EmptyAcademicStateCard
 import com.example.ui.components.ExamCountdownCard
 import com.example.ui.components.FullScreenImageViewerDialog
+import com.example.ui.components.LeadershipSectionCard
 import com.example.ui.components.MidnightHeaderBanner
 import com.example.ui.components.NoticeListCard
 import com.example.ui.components.RoutineClassCard
 import com.example.ui.components.SetupRequiredCard
 import com.example.ui.components.SyncStatusChip
 import com.example.ui.components.TeacherClassDetailDialog
+import com.example.ui.components.UsefulLinksCard
 import com.example.ui.theme.AcademicCyan
 import com.example.ui.theme.AcademicNavy
 import com.example.ui.theme.AcademicTeal
@@ -147,7 +160,11 @@ fun DashboardScreen(
     onNavigateSettings: () -> Unit,
     onOpenInAppLink: (String, String) -> Unit,
     modifier: Modifier = Modifier,
-    onNavigateMaterials: () -> Unit = {}
+    onNavigateMaterials: () -> Unit = {},
+    onNavigateTeachers: () -> Unit = {},
+    onNavigateStaff: () -> Unit = {},
+    onCalendarMonthChanged: (Int, Int) -> Unit = { _, _ -> },
+    onOpenVideoLink: (String, String) -> Unit = onOpenInAppLink
 ) {
     val context = LocalContext.current
     val todayDate = LocalDate.now()
@@ -240,7 +257,7 @@ fun DashboardScreen(
                         onSlideClick = { slide ->
                             if (slide.videoUrl.isNotBlank()) {
                                 val resolved = resolveWebsiteOrHttpLink(slide.videoUrl)
-                                onOpenInAppLink(resolved, slide.title.ifBlank { "ভিডিও" })
+                                onOpenVideoLink(resolved, slide.title.ifBlank { "ভিডিও" })
                             } else {
                                 previewSlideImage = slide.imageUrl to slide.title.ifBlank { "গ্যালারি ছবি" }
                             }
@@ -358,6 +375,32 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    CompactDirectoryPillButton(
+                        icon = Icons.Rounded.Groups,
+                        label = "শিক্ষক তালিকা",
+                        subtitle = "Teachers",
+                        accentColor = SuccessEmerald,
+                        tintBg = SuccessEmeraldTint,
+                        onClick = onNavigateTeachers,
+                        testTag = "home_teachers_button",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactDirectoryPillButton(
+                        icon = Icons.Rounded.Badge,
+                        label = "কর্মচারী তালিকা",
+                        subtitle = "Staff",
+                        accentColor = AmberWarm,
+                        tintBg = Color(0xFFFFF7ED),
+                        onClick = onNavigateStaff,
+                        testTag = "home_staff_button",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             // 6. Upcoming Exam Countdown
@@ -386,6 +429,18 @@ fun DashboardScreen(
                         onActionClick = onNavigateExam
                     )
                 }
+            }
+
+            // 6b. Academic Calendar (below Upcoming Exam, synced with Holidays, Exams & optional Google Calendar)
+            item {
+                AcademicCalendarCard(
+                    dbHolidays = uiState.holidays,
+                    googleHolidays = uiState.googleHolidays,
+                    examGroups = uiState.examGroups,
+                    examSubjects = uiState.examSubjects,
+                    onMonthChanged = onCalendarMonthChanged,
+                    todayDate = todayDate
+                )
             }
 
             // 7. Latest Notices
@@ -454,6 +509,42 @@ fun DashboardScreen(
                         onClick = onNavigateMaterials
                     )
                 }
+            }
+
+            // 7c. Today's Science Quote (আজকের বিজ্ঞান উক্তি — calm inspiring pause after Study Notes)
+            item(key = "home_daily_quote") {
+                DailyScienceQuoteCard(
+                    quotes = uiState.physicsQuotes
+                )
+            }
+
+            // 7d. College Leadership & Welcome Messages (কলেজ নেতৃত্ব ও শুভেচ্ছা বার্তা)
+            item(key = "home_leadership") {
+                LeadershipSectionCard(
+                    profiles = uiState.leadershipProfiles,
+                    onOpenVideoLink = onOpenVideoLink
+                )
+            }
+
+            // 7e. Campus & Location (ক্যাম্পাস ও অবস্থান)
+            item(key = "home_campus_location") {
+                CampusAndLocationCard(
+                    locations = uiState.campusLocations,
+                    onOpenInAppLink = onOpenInAppLink,
+                    onPreviewImage = { url, title ->
+                        previewSlideImage = url to title
+                    }
+                )
+            }
+
+            // 7f. Useful Links (প্রয়োজনীয় লিংক — static 6 portals)
+            item(key = "home_useful_links") {
+                UsefulLinksCard()
+            }
+
+            // 7g. Contact Us (আমাদের সাথে যোগাযোগ করুন — static 3 tabs)
+            item(key = "home_contact_us") {
+                ContactUsCard()
             }
 
             // 8. Styled Compact Midnight Navy Department Footer Card
@@ -1388,104 +1479,159 @@ private fun BoguraWeatherStrip(weather: BoguraWeatherInfo) {
 }
 
 @Composable
+private fun CompactDirectoryPillButton(
+    icon: ImageVector,
+    label: String,
+    subtitle: String,
+    accentColor: Color,
+    tintBg: Color,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(13.dp),
+        color = CardSurface,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+        shadowElevation = 1.dp,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = tintBg,
+                border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.22f)),
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp
+                    ),
+                    color = AcademicNavy,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 10.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun ScrollingUpdatesDialog(
     updates: List<ScrollingUpdate>,
     onDismiss: () -> Unit,
     onOpenLink: (String, String) -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = CardSurface,
-            border = BorderStroke(1.dp, SlateBorder),
-            shadowElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = AcademicTealDeep
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Campaign,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.padding(7.dp).size(18.dp)
-                        )
-                    }
-                    Text(
-                        text = "সর্বশেষ আপডেটসমূহ",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = AcademicNavy
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    updates.forEachIndexed { idx, item ->
-                        val hasLink = item.link.isNotBlank()
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = CardSurfaceTinted,
-                            border = BorderStroke(1.dp, SlateBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .let { m ->
-                                    if (hasLink) {
-                                        m.clickable {
-                                            onOpenLink(resolveWebsiteOrHttpLink(item.link), "আপডেট")
-                                        }
-                                    } else m
+    AcademicStyledDialog(
+        onDismissRequest = onDismiss,
+        title = "সর্বশেষ আপডেটসমূহ",
+        subtitle = "বিভাগীয় ঘোষণা ও জরুরি তথ্য",
+        icon = Icons.Rounded.Campaign,
+        footer = {
+            AcademicDialogActionRow(
+                primaryText = "বন্ধ করুন",
+                primaryColor = AcademicNavy,
+                onPrimaryClick = onDismiss
+            )
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            updates.forEachIndexed { idx, item ->
+                val hasLink = item.link.isNotBlank()
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = CardSurfaceTinted,
+                    border = BorderStroke(1.dp, SlateBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .let { m ->
+                            if (hasLink) {
+                                m.clickable {
+                                    onOpenLink(resolveWebsiteOrHttpLink(item.link), "আপডেট")
                                 }
+                            } else m
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = AcademicTealTint,
+                            modifier = Modifier.size(24.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = "${AcademicScheduleLogic.toBengaliDigits((idx + 1).toString())}.",
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    text = AcademicScheduleLogic.toBengaliDigits((idx + 1).toString()),
+                                    style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
                                     ),
                                     color = AcademicTealDeep
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = bilingualText(item.text),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
-                                    color = AcademicNavy,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (hasLink) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                        contentDescription = "Open link",
-                                        tint = AcademicTealDeep,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
                             }
                         }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = bilingualText(item.text),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp
+                            ),
+                            color = AcademicNavy,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (hasLink) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = "Open link",
+                                tint = AcademicTealDeep,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = AcademicNavy),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "বন্ধ করুন",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = AnekBanglaFont)
-                    )
                 }
             }
         }

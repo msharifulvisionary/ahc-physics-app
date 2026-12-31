@@ -22,6 +22,7 @@ class AppContainer(context: Context) {
     )
     private val updateCheckApi = SupabaseClientFactory.createUpdateCheckApi()
     private val weatherApi = SupabaseClientFactory.createWeatherApi()
+    private val googleCalendarApi = SupabaseClientFactory.createGoogleCalendarApi()
 
     val academicRepository: AcademicRepository = OfflineFirstAcademicRepository(
         context = appContext,
@@ -30,6 +31,7 @@ class AppContainer(context: Context) {
         supabaseConfig = supabaseConfig,
         supabaseApi = supabaseApi,
         updateCheckApi = updateCheckApi,
-        weatherApi = weatherApi
+        weatherApi = weatherApi,
+        googleCalendarApi = googleCalendarApi
     )
 }

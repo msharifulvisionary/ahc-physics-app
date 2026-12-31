@@ -3,12 +3,20 @@ package com.example.ui.components
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -92,6 +100,7 @@ import com.example.ui.theme.SlateCanvas
 import com.example.ui.theme.academicFontFor
 import com.example.ui.theme.bilingualText
 import com.example.util.ExternalLinks
+import com.example.util.VideoTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -180,7 +189,7 @@ fun FullScreenImageViewerDialog(
                 }
 
                 ZoomableImageCanvas(
-                    imageModel = ExternalLinks.normalizeDirectDownloadUrl(imageUrl) ?: imageUrl,
+                    imageModel = ExternalLinks.resolveMediaUrl(imageUrl) ?: imageUrl,
                     contentDescription = title,
                     darkBackdrop = true,
                     modifier = Modifier.fillMaxSize()
@@ -273,13 +282,14 @@ private sealed class AttachmentLoadState {
     data object Loading : AttachmentLoadState()
     data class PdfReady(val file: File) : AttachmentLoadState()
     data class ImageReady(val file: File) : AttachmentLoadState()
+    data class VideoReady(val target: VideoTarget) : AttachmentLoadState()
     data class WebPreview(val previewUrl: String) : AttachmentLoadState()
     data class Error(val message: String) : AttachmentLoadState()
 }
 
 /**
  * Legacy entry point retained for existing callers; delegates to [InAppAttachmentScreen]
- * which supports native PdfRenderer, cached zoomable images, and in-app HTTPS web preview.
+ * which supports native PdfRenderer, cached zoomable images, video playback, and HTTPS web preview.
  */
 @Composable
 fun PdfPreviewScreen(
@@ -301,7 +311,7 @@ fun PdfPreviewScreen(
 }
 
 /**
- * Unified in-app viewer for PDFs, images, Google Drive files, and HTTPS document links.
+ * Unified in-app viewer for PDFs, images, videos (YouTube / Google Drive / MP4), and HTTPS document links.
  */
 @Composable
 fun InAppAttachmentScreen(
@@ -310,15 +320,25 @@ fun InAppAttachmentScreen(
     onBack: () -> Unit,
     onDownload: () -> Unit,
     onOpenExternal: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isVideoHint: Boolean = false
 ) {
     val context = LocalContext.current
     var reloadKey by remember { mutableIntStateOf(0) }
-    var loadState by remember { mutableStateOf<AttachmentLoadState>(AttachmentLoadState.Loading) }
+    val videoTarget = remember(url, isVideoHint) { ExternalLinks.resolveVideoTarget(url, isVideoHint) }
+    var loadState by remember {
+        mutableStateOf<AttachmentLoadState>(
+            if (videoTarget != null) AttachmentLoadState.VideoReady(videoTarget) else AttachmentLoadState.Loading
+        )
+    }
 
-    LaunchedEffect(url, reloadKey) {
-        loadState = AttachmentLoadState.Loading
-        loadState = fetchAndClassifyAttachment(context.cacheDir, url)
+    LaunchedEffect(url, reloadKey, isVideoHint) {
+        if (videoTarget != null) {
+            loadState = AttachmentLoadState.VideoReady(videoTarget)
+        } else {
+            loadState = AttachmentLoadState.Loading
+            loadState = fetchAndClassifyAttachment(context.cacheDir, url)
+        }
     }
 
     var rendererHandle by remember { mutableStateOf<PdfRendererHandle?>(null) }
@@ -398,6 +418,7 @@ fun InAppAttachmentScreen(
                     val subtitle = when (loadState) {
                         is AttachmentLoadState.PdfReady -> if (count > 0) "মোট ${AcademicScheduleLogic.toBengaliDigits(count.toString())} পৃষ্ঠা • পিডিএফ রিডার" else "পিডিএফ ডকুমেন্ট"
                         is AttachmentLoadState.ImageReady -> "ছবি প্রিভিউ • জুম করতে পিঞ্চ করুন"
+                        is AttachmentLoadState.VideoReady -> "ভিডিও প্লেয়ার"
                         is AttachmentLoadState.WebPreview -> "ইন-অ্যাপ ভিউয়ার"
                         is AttachmentLoadState.Loading -> "ডকুমেন্ট লোড হচ্ছে…"
                         is AttachmentLoadState.Error -> "প্রিভিউ লোড হয়নি"
@@ -468,9 +489,18 @@ fun InAppAttachmentScreen(
                     )
                 }
             }
+            is AttachmentLoadState.VideoReady -> {
+                InAppVideoPlayerContent(
+                    target = state.target,
+                    onOpenExternal = onOpenExternal,
+                    onRetry = { reloadKey++ },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             is AttachmentLoadState.WebPreview -> {
                 InAppHttpsWebView(
                     url = state.previewUrl,
+                    onOpenExternal = onOpenExternal,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -560,75 +590,377 @@ fun InAppAttachmentScreen(
     }
 }
 
+@Composable
+private fun InAppVideoPlayerContent(
+    target: VideoTarget,
+    onOpenExternal: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    when (target) {
+        is VideoTarget.DirectStream -> {
+            InAppDirectVideoPlayer(
+                streamUrl = target.streamUrl,
+                onOpenExternal = onOpenExternal,
+                onRetry = onRetry,
+                modifier = modifier
+            )
+        }
+        is VideoTarget.YouTube -> {
+            val html = remember(target.embedUrl) {
+                """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+                  <style>
+                    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+                    iframe { width: 100%; height: 100%; border: 0; }
+                  </style>
+                </head>
+                <body>
+                  <iframe
+                    src="${target.embedUrl}"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                    allowfullscreen>
+                  </iframe>
+                </body>
+                </html>
+                """.trimIndent()
+            }
+            InAppHttpsWebView(
+                url = target.watchUrl,
+                inlineHtml = html,
+                baseUrl = "https://www.youtube-nocookie.com",
+                allowMediaPlayback = true,
+                onOpenExternal = onOpenExternal,
+                modifier = modifier
+            )
+        }
+        is VideoTarget.GoogleDrive -> {
+            InAppHttpsWebView(
+                url = target.previewUrl,
+                allowMediaPlayback = true,
+                onOpenExternal = onOpenExternal,
+                modifier = modifier
+            )
+        }
+        is VideoTarget.WebPage -> {
+            InAppHttpsWebView(
+                url = target.pageUrl,
+                allowMediaPlayback = true,
+                onOpenExternal = onOpenExternal,
+                modifier = modifier
+            )
+        }
+    }
+}
+
+@Composable
+private fun InAppDirectVideoPlayer(
+    streamUrl: String,
+    onOpenExternal: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isBuffering by remember(streamUrl) { mutableStateOf(true) }
+    var hasError by remember(streamUrl) { mutableStateOf(false) }
+    var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { videoViewRef?.stopPlayback() }
+            videoViewRef = null
+        }
+    }
+
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        if (hasError) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "ভিডিওটি প্লে করা যায়নি",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = AnekBanglaFont),
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = {
+                        hasError = false
+                        isBuffering = true
+                        onRetry()
+                    }) {
+                        Text("আবার চেষ্টা", fontFamily = AnekBanglaFont, color = Color.White)
+                    }
+                    Button(
+                        onClick = onOpenExternal,
+                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTeal)
+                    ) {
+                        Text("ব্রাউজারে দেখুন", fontFamily = AnekBanglaFont)
+                    }
+                }
+            }
+        } else {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        val controller = MediaController(ctx).also {
+                            it.setAnchorView(this)
+                        }
+                        setMediaController(controller)
+                        setOnPreparedListener { mp ->
+                            isBuffering = false
+                            mp.isLooping = false
+                            start()
+                        }
+                        setOnErrorListener { _, _, _ ->
+                            isBuffering = false
+                            hasError = true
+                            true
+                        }
+                        setOnInfoListener { _, what, _ ->
+                            when (what) {
+                                android.media.MediaPlayer.MEDIA_INFO_BUFFERING_START -> isBuffering = true
+                                android.media.MediaPlayer.MEDIA_INFO_BUFFERING_END,
+                                android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START -> isBuffering = false
+                            }
+                            false
+                        }
+                        setVideoURI(Uri.parse(streamUrl))
+                        requestFocus()
+                        videoViewRef = this
+                    }
+                }
+            )
+            if (isBuffering) {
+                CircularProgressIndicator(color = SkyHighlight)
+            }
+        }
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun InAppHttpsWebView(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    inlineHtml: String? = null,
+    baseUrl: String = "https://ahcphysics.pro.bd",
+    allowMediaPlayback: Boolean = false,
+    onOpenExternal: (() -> Unit)? = null
 ) {
     var progress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var customFullscreenView by remember { mutableStateOf<View?>(null) }
+    var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+    var rendererCrashed by remember { mutableStateOf(false) }
+    var retryNonce by remember { mutableIntStateOf(0) }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(retryNonce) {
         onDispose {
             runCatching {
-                webViewRef?.stopLoading()
-                webViewRef?.destroy()
+                customViewCallback?.onCustomViewHidden()
+                webViewRef?.let { wv ->
+                    wv.onPause()
+                    wv.stopLoading()
+                    (wv.parent as? ViewGroup)?.removeView(wv)
+                    wv.destroy()
+                }
             }
+            customFullscreenView = null
+            customViewCallback = null
             webViewRef = null
         }
     }
 
-    Column(modifier = modifier) {
-        if (progress in 1..99) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
-                color = AcademicTeal,
-                trackColor = SlateBorder,
+    if (rendererCrashed) {
+        Box(
+            modifier = modifier
+                .background(SlateCanvas)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = CardSurface,
+                border = BorderStroke(1.dp, SlateBorder),
+                shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
-            )
-        }
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
-                    settings.loadWithOverviewMode = true
-                    settings.useWideViewPort = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                            progress = newProgress
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "প্রিভিউ সাময়িকভাবে বন্ধ হয়েছে",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = AnekBanglaFont),
+                        color = AcademicNavy,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "আবার চেষ্টা করুন অথবা ব্রাউজারে খুলুন।",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                rendererCrashed = false
+                                progress = 0
+                                retryNonce++
+                            },
+                            modifier = Modifier.testTag("webview_retry_button")
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("আবার চেষ্টা", fontFamily = AnekBanglaFont)
+                        }
+                        if (onOpenExternal != null) {
+                            Button(
+                                onClick = onOpenExternal,
+                                colors = ButtonDefaults.buttonColors(containerColor = AcademicNavy),
+                                modifier = Modifier.testTag("webview_open_external_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("ব্রাউজার", fontFamily = AnekBanglaFont)
+                            }
                         }
                     }
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(
-                            view: WebView?,
-                            request: WebResourceRequest?
-                        ): Boolean {
-                            val nextUrl = request?.url?.toString().orEmpty()
-                            return !nextUrl.startsWith("https://", ignoreCase = true)
-                        }
-                    }
-                    val safeUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(url)
-                    if (safeUrl != null) {
-                        loadUrl(safeUrl)
-                    }
-                    webViewRef = this
-                }
-            },
-            update = { view ->
-                val safeUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(url)
-                if (safeUrl != null && view.url != safeUrl) {
-                    view.loadUrl(safeUrl)
                 }
             }
-        )
+        }
+        return
+    }
+
+    Box(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (progress in 1..99) {
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    color = AcademicTeal,
+                    trackColor = SlateBorder,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            androidx.compose.runtime.key(retryNonce) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            runCatching {
+                                CookieManager.getInstance().setAcceptCookie(true)
+                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            }
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.builtInZoomControls = !allowMediaPlayback
+                            settings.displayZoomControls = false
+                            settings.loadWithOverviewMode = true
+                            settings.useWideViewPort = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.mediaPlaybackRequiresUserGesture = !allowMediaPlayback
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            settings.userAgentString =
+                                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    progress = newProgress
+                                }
+
+                                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                                    if (view != null) {
+                                        customFullscreenView = view
+                                        customViewCallback = callback
+                                    }
+                                }
+
+                                override fun onHideCustomView() {
+                                    runCatching { customViewCallback?.onCustomViewHidden() }
+                                    customFullscreenView = null
+                                    customViewCallback = null
+                                }
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean {
+                                    val nextUrl = request?.url?.toString().orEmpty()
+                                    return !nextUrl.startsWith("https://", ignoreCase = true)
+                                }
+
+                                override fun onRenderProcessGone(
+                                    view: WebView?,
+                                    detail: RenderProcessGoneDetail?
+                                ): Boolean {
+                                    runCatching {
+                                        view?.let { deadView ->
+                                            (deadView.parent as? ViewGroup)?.removeView(deadView)
+                                            deadView.destroy()
+                                        }
+                                    }
+                                    webViewRef = null
+                                    customFullscreenView = null
+                                    customViewCallback = null
+                                    rendererCrashed = true
+                                    return true
+                                }
+                            }
+                            if (inlineHtml != null) {
+                                loadDataWithBaseURL(baseUrl, inlineHtml, "text/html", "UTF-8", null)
+                            } else {
+                                val safeUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(url)
+                                if (safeUrl != null) {
+                                    loadUrl(safeUrl)
+                                }
+                            }
+                            webViewRef = this
+                        }
+                    },
+                    update = { view ->
+                        if (!rendererCrashed && inlineHtml == null) {
+                            val safeUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(url)
+                            if (safeUrl != null && view.url != safeUrl) {
+                                view.loadUrl(safeUrl)
+                            }
+                        }
+                    }
+                )
+            }
+        }
+
+        val fsView = customFullscreenView
+        if (fsView != null) {
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                factory = { ctx ->
+                    FrameLayout(ctx).apply {
+                        (fsView.parent as? ViewGroup)?.removeView(fsView)
+                        addView(
+                            fsView,
+                            FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -719,14 +1051,29 @@ private data class PdfRendererHandle(
 
 private val sharedPdfHttpClient by lazy {
     OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(35, TimeUnit.SECONDS)
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
         .followRedirects(true)
+        .followSslRedirects(true)
+        .addInterceptor { chain ->
+            val req = chain.request().newBuilder()
+                .header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                )
+                .build()
+            chain.proceed(req)
+        }
         .build()
 }
 
 private suspend fun fetchAndClassifyAttachment(cacheDir: File, rawUrl: String): AttachmentLoadState =
     withContext(Dispatchers.IO) {
+        val detectedVideo = ExternalLinks.resolveVideoTarget(rawUrl)
+        if (detectedVideo != null) {
+            return@withContext AttachmentLoadState.VideoReady(detectedVideo)
+        }
+
         val normalizedUrl = ExternalLinks.normalizeDirectDownloadUrl(rawUrl)
             ?: return@withContext AttachmentLoadState.Error("Only HTTPS links can be previewed safely.")
 
@@ -761,6 +1108,11 @@ private suspend fun fetchAndClassifyAttachment(cacheDir: File, rawUrl: String): 
                     } else {
                         AttachmentLoadState.Error("Empty response.")
                     }
+                }
+
+                // If server explicitly declares video stream, play directly without downloading
+                if (contentType.startsWith("video/")) {
+                    return@withContext AttachmentLoadState.VideoReady(VideoTarget.DirectStream(normalizedUrl))
                 }
 
                 // If server explicitly declares HTML web page, open cleanly inside HTTPS WebView
@@ -802,7 +1154,7 @@ private suspend fun fetchAndClassifyAttachment(cacheDir: File, rawUrl: String): 
             }
         }.getOrElse { err ->
             val webFallback = ExternalLinks.toInAppWebPreviewUrl(rawUrl)
-            if (webFallback != null && !ExternalLinks.isPdfUrl(rawUrl) && !ExternalLinks.isLikelyImageUrl(rawUrl)) {
+            if (webFallback != null) {
                 AttachmentLoadState.WebPreview(webFallback)
             } else {
                 AttachmentLoadState.Error(err.localizedMessage?.take(120) ?: "Network error loading attachment.")

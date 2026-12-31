@@ -8,13 +8,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +29,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -90,11 +98,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.components.InAppAttachmentScreen
 import com.example.ui.components.PdfPreviewScreen
+import com.example.ui.screens.BloodSearchScreen
 import com.example.ui.screens.BooksGalleryScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.ExamRoutineScreen
 import com.example.ui.screens.MaterialsNotesScreen
 import com.example.ui.screens.MoreMenuFloatingOverlay
+import com.example.ui.screens.PracticalInfoScreen
+import com.example.ui.screens.QuestionPapersScreen
 import com.example.ui.screens.NewsDetailScreen
 import com.example.ui.screens.NewsUpdatesScreen
 import com.example.ui.screens.NoticeDetailScreen
@@ -102,8 +113,12 @@ import com.example.ui.screens.NoticesScreen
 import com.example.ui.screens.PdfBooksScreen
 import com.example.ui.screens.RoutineScreen
 import com.example.ui.screens.SettingsScreen
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ripple
+import com.example.ui.screens.StaffScreen
 import com.example.ui.screens.SubjectIndexScreen
 import com.example.ui.screens.SyllabusScreen
+import com.example.ui.screens.TeachersScreen
 import com.example.ui.theme.AHCPhysicsTheme
 import com.example.ui.theme.AcademicNavy
 import com.example.ui.theme.AcademicTeal
@@ -187,7 +202,7 @@ class MainActivity : ComponentActivity() {
             AHCPhysicsTheme {
                 var showBrandSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(850L)
+                    delay(350L)
                     showBrandSplash = false
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -255,24 +270,52 @@ private fun AHCPhysicsAppShell(
 
     val navigateToTab: (String) -> Unit = { route ->
         moreSheetVisible = false
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+        val startId = navController.graph.findStartDestination().id
+        if (route == DeepLinkContract.ROUTE_DASHBOARD) {
+            val popped = navController.popBackStack(DeepLinkContract.ROUTE_DASHBOARD, inclusive = false)
+            if (!popped) {
+                navController.navigate(DeepLinkContract.ROUTE_DASHBOARD) {
+                    popUpTo(startId) {
+                        inclusive = false
+                        saveState = false
+                    }
+                    launchSingleTop = true
+                    restoreState = false
+                }
             }
-            launchSingleTop = true
-            restoreState = true
+        } else if (currentRoute != route) {
+            navController.navigate(route) {
+                popUpTo(startId) {
+                    inclusive = false
+                    saveState = false
+                }
+                launchSingleTop = true
+                restoreState = false
+            }
         }
     }
 
     val navigateToMoreModule: (String) -> Unit = { route ->
         moreSheetVisible = false
-        navController.navigate(route) {
-            launchSingleTop = true
+        if (currentRoute != route) {
+            val startId = navController.graph.findStartDestination().id
+            navController.navigate(route) {
+                popUpTo(startId) {
+                    inclusive = false
+                    saveState = false
+                }
+                launchSingleTop = true
+                restoreState = false
+            }
         }
     }
 
     val openAttachmentViewer: (String, String) -> Unit = { url, title ->
-        navController.navigate(DeepLinkContract.attachmentViewerRoute(url, title))
+        navController.navigate(DeepLinkContract.attachmentViewerRoute(url, title, isVideoHint = false))
+    }
+
+    val openVideoViewer: (String, String) -> Unit = { url, title ->
+        navController.navigate(DeepLinkContract.attachmentViewerRoute(url, title, isVideoHint = true))
     }
 
     val isDetailOrViewer = currentRoute?.startsWith(DeepLinkContract.ROUTE_NOTICE_DETAIL_PREFIX) == true ||
@@ -290,54 +333,17 @@ private fun AHCPhysicsAppShell(
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (showChrome && !useRail) {
-                    NavigationBar(
-                        containerColor = NavyAbyss,
-                        tonalElevation = 0.dp,
-                        modifier = Modifier.navigationBarsPadding()
-                    ) {
-                        bottomDestinations.forEach { dest ->
-                            val selected = if (dest.isMoreTrigger) {
-                                moreSheetVisible || (currentRoute in DeepLinkContract.moreChildRoutes)
+                    AhcFloatingBottomBar(
+                        currentRoute = currentRoute,
+                        moreSheetVisible = moreSheetVisible,
+                        onSelectDestination = { dest ->
+                            if (dest.isMoreTrigger) {
+                                moreSheetVisible = !moreSheetVisible
                             } else {
-                                !moreSheetVisible && currentRoute == dest.route
+                                navigateToTab(dest.route)
                             }
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    if (dest.isMoreTrigger) {
-                                        moreSheetVisible = !moreSheetVisible
-                                    } else {
-                                        navigateToTab(dest.route)
-                                    }
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.White,
-                                    selectedTextColor = SkyHighlight,
-                                    indicatorColor = AcademicTealDeep,
-                                    unselectedIconColor = Color.White.copy(alpha = 0.7f),
-                                    unselectedTextColor = Color.White.copy(alpha = 0.7f)
-                                ),
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes),
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(dest.labelRes),
-                                        fontFamily = FrauncesFont,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                modifier = Modifier.testTag(dest.testTag)
-                            )
                         }
-                    }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -408,9 +414,13 @@ private fun AHCPhysicsAppShell(
                                 },
                                 onNavigateExam = { navigateToMoreModule(DeepLinkContract.ROUTE_EXAM) },
                                 onNavigateMaterials = { navigateToMoreModule(DeepLinkContract.ROUTE_MATERIALS) },
+                                onNavigateTeachers = { navigateToMoreModule(DeepLinkContract.ROUTE_TEACHERS) },
+                                onNavigateStaff = { navigateToMoreModule(DeepLinkContract.ROUTE_STAFF) },
+                                onCalendarMonthChanged = viewModel::loadGoogleHolidaysForMonth,
                                 onNavigateMore = { moreSheetVisible = true },
                                 onNavigateSettings = { navigateToTab(DeepLinkContract.ROUTE_SETTINGS) },
-                                onOpenInAppLink = openAttachmentViewer
+                                onOpenInAppLink = openAttachmentViewer,
+                                onOpenVideoLink = openVideoViewer
                             )
                         }
                         composable(DeepLinkContract.ROUTE_ROUTINE) {
@@ -535,6 +545,44 @@ private fun AHCPhysicsAppShell(
                                 onBack = { navController.popBackStack() }
                             )
                         }
+                        composable(DeepLinkContract.ROUTE_TEACHERS) {
+                            TeachersScreen(
+                                uiState = uiState,
+                                onBack = { navController.popBackStack() },
+                                onSyncNow = viewModel::triggerManualSync,
+                                onOpenInAppLink = openAttachmentViewer
+                            )
+                        }
+                        composable(DeepLinkContract.ROUTE_STAFF) {
+                            StaffScreen(
+                                uiState = uiState,
+                                onBack = { navController.popBackStack() },
+                                onSyncNow = viewModel::triggerManualSync,
+                                onOpenInAppLink = openAttachmentViewer
+                            )
+                        }
+                        composable(DeepLinkContract.ROUTE_PRACTICAL_INFO) {
+                            PracticalInfoScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenAttachment = openAttachmentViewer
+                            )
+                        }
+                        composable(DeepLinkContract.ROUTE_QUESTION_PAPERS) {
+                            QuestionPapersScreen(
+                                uiState = uiState,
+                                onBack = { navController.popBackStack() },
+                                onSyncNow = viewModel::triggerManualSync,
+                                onOpenAttachment = openAttachmentViewer
+                            )
+                        }
+                        composable(DeepLinkContract.ROUTE_BLOOD_SEARCH) {
+                            BloodSearchScreen(
+                                uiState = uiState,
+                                onBack = { navController.popBackStack() },
+                                onSyncNow = viewModel::triggerManualSync,
+                                onOpenInAppLink = openAttachmentViewer
+                            )
+                        }
                         composable(
                             route = DeepLinkContract.ROUTE_PDF_VIEWER_PATTERN,
                             arguments = listOf(
@@ -565,14 +613,17 @@ private fun AHCPhysicsAppShell(
                             route = DeepLinkContract.ROUTE_ATTACHMENT_VIEWER_PATTERN,
                             arguments = listOf(
                                 navArgument("url") { type = NavType.StringType; defaultValue = "" },
-                                navArgument("title") { type = NavType.StringType; defaultValue = "Document" }
+                                navArgument("title") { type = NavType.StringType; defaultValue = "Document" },
+                                navArgument("video") { type = NavType.BoolType; defaultValue = false }
                             )
                         ) { entry ->
                             val targetUrl = Uri.decode(entry.arguments?.getString("url").orEmpty())
                             val title = Uri.decode(entry.arguments?.getString("title").orEmpty())
+                            val isVideoHint = entry.arguments?.getBoolean("video") ?: false
                             InAppAttachmentScreen(
                                 url = targetUrl,
                                 title = title,
+                                isVideoHint = isVideoHint,
                                 onBack = { navController.popBackStack() },
                                 onDownload = {
                                     ExternalLinks.downloadFileUserInitiated(
@@ -595,6 +646,129 @@ private fun AHCPhysicsAppShell(
                         onSelectRoute = navigateToMoreModule,
                         onDismiss = { moreSheetVisible = false }
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AhcFloatingBottomBar(
+    currentRoute: String?,
+    moreSheetVisible: Boolean,
+    onSelectDestination: (NavDestination) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SlateCanvas)
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = NavyAbyss,
+            border = BorderStroke(1.dp, SkyHighlight.copy(alpha = 0.16f)),
+            shadowElevation = 10.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF07162C), NavyAbyss, Color(0xFF0E2546))
+                        )
+                    )
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                bottomDestinations.forEach { dest ->
+                    val selected = if (dest.isMoreTrigger) {
+                        moreSheetVisible || (currentRoute in DeepLinkContract.moreChildRoutes)
+                    } else {
+                        !moreSheetVisible && currentRoute == dest.route
+                    }
+                    val pillColor by animateColorAsState(
+                        targetValue = if (selected) AcademicTeal.copy(alpha = 0.24f) else Color.Transparent,
+                        animationSpec = tween(220),
+                        label = "nav_pill_bg"
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
+                        animationSpec = tween(220),
+                        label = "nav_icon_tint"
+                    )
+                    val textTint by animateColorAsState(
+                        targetValue = if (selected) SkyHighlight else Color.White.copy(alpha = 0.62f),
+                        animationSpec = tween(220),
+                        label = "nav_text_tint"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 0.96f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f),
+                        label = "nav_icon_scale"
+                    )
+                    val interactionSource = remember { MutableInteractionSource() }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(pillColor)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(color = SkyHighlight.copy(alpha = 0.35f)),
+                                onClick = { onSelectDestination(dest) }
+                            )
+                            .padding(vertical = 5.dp, horizontal = 2.dp)
+                            .testTag(dest.testTag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.TopCenter) {
+                                Icon(
+                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                    contentDescription = stringResource(dest.labelRes),
+                                    tint = iconTint,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .scale(iconScale)
+                                )
+                                if (dest.isMoreTrigger && currentRoute in DeepLinkContract.moreChildRoutes && !moreSheetVisible) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(AcademicTeal)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = stringResource(dest.labelRes),
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = textTint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(if (selected) 16.dp else 0.dp)
+                                    .height(2.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) AcademicTeal else Color.Transparent)
+                            )
+                        }
+                    }
                 }
             }
         }

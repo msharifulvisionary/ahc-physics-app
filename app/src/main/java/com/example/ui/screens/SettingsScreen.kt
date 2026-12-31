@@ -57,6 +57,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Warning
+import com.example.ui.components.AcademicDialogActionRow
+import com.example.ui.components.AcademicStyledDialog
+import com.example.ui.theme.AcademicTeal
+import com.example.ui.theme.UrgentCrimsonTint
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -418,42 +424,26 @@ fun SettingsScreen(
                     val updateAvailable = uiState.updateCheckResult as? UpdateCheckResult.UpdateAvailable
                     var dismissedVersionCode by rememberSaveable { mutableStateOf(0) }
                     if (updateAvailable != null && (updateAvailable.forceUpdate || dismissedVersionCode != updateAvailable.latestVersionCode)) {
-                        AlertDialog(
+                        AcademicStyledDialog(
                             onDismissRequest = {
                                 if (!updateAvailable.forceUpdate) {
                                     dismissedVersionCode = updateAvailable.latestVersionCode
                                 }
                             },
-                            properties = DialogProperties(
-                                dismissOnBackPress = !updateAvailable.forceUpdate,
-                                dismissOnClickOutside = !updateAvailable.forceUpdate
-                            ),
-                            title = {
-                                Text("Update Available (${updateAvailable.latestVersionName})")
-                            },
-                            text = {
-                                Column {
-                                    Text(
-                                        text = bilingualText(
-                                            updateAvailable.releaseNotes.ifBlank {
-                                                "A new version of AHC Physics is available from ahcphysics.pro.bd."
-                                            }
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    if (updateAvailable.forceUpdate) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            text = "This update is required.",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = UrgentCrimson
-                                        )
-                                    }
-                                }
-                            },
-                            confirmButton = {
-                                Button(
-                                    onClick = {
+                            title = "নতুন আপডেট পাওয়া গেছে",
+                            subtitle = "ভার্সন ${updateAvailable.latestVersionName} • AHC Physics",
+                            icon = Icons.Rounded.SystemUpdate,
+                            showCloseButton = !updateAvailable.forceUpdate,
+                            dismissOnBackPress = !updateAvailable.forceUpdate,
+                            dismissOnClickOutside = !updateAvailable.forceUpdate,
+                            dialogTestTag = "app_update_dialog",
+                            footer = {
+                                AcademicDialogActionRow(
+                                    primaryText = "ডাউনলোড করুন",
+                                    primaryIcon = Icons.Rounded.Download,
+                                    primaryColor = AcademicNavy,
+                                    primaryTestTag = "dialog_download_update_button",
+                                    onPrimaryClick = {
                                         ExternalLinks.downloadApkUserInitiated(
                                             context = context,
                                             rawUrl = updateAvailable.apkUrl,
@@ -463,23 +453,102 @@ fun SettingsScreen(
                                             dismissedVersionCode = updateAvailable.latestVersionCode
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = AcademicNavy),
-                                    modifier = Modifier.testTag("dialog_download_update_button")
+                                    secondaryText = if (!updateAvailable.forceUpdate) "পরে" else null,
+                                    secondaryTestTag = if (!updateAvailable.forceUpdate) "dialog_later_update_button" else null,
+                                    onSecondaryClick = if (!updateAvailable.forceUpdate) {
+                                        { dismissedVersionCode = updateAvailable.latestVersionCode }
+                                    } else null
+                                )
+                            }
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = AcademicTealTint,
+                                    border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.25f))
                                 ) {
-                                    Text("Download")
-                                }
-                            },
-                            dismissButton = if (!updateAvailable.forceUpdate) {
-                                {
-                                    TextButton(
-                                        onClick = { dismissedVersionCode = updateAvailable.latestVersionCode },
-                                        modifier = Modifier.testTag("dialog_later_update_button")
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text("Later")
+                                        Text(
+                                            text = "v${BuildConfig.VERSION_NAME}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMono,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "→",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = AcademicTealDeep
+                                        )
+                                        Text(
+                                            text = updateAvailable.latestVersionName,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMono,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = AcademicTealDeep
+                                        )
                                     }
                                 }
-                            } else null
-                        )
+
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFF8FAFC),
+                                    border = BorderStroke(1.dp, SlateBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = bilingualText(
+                                            updateAvailable.releaseNotes.ifBlank {
+                                                "ahcphysics.pro.bd থেকে AHC Physics-এর নতুন সংস্করণ ডাউনলোড করুন।"
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = AnekBanglaFont,
+                                            fontWeight = FontWeight.Normal,
+                                            lineHeight = androidx.compose.ui.unit.TextUnit(19f, androidx.compose.ui.unit.TextUnitType.Sp)
+                                        ),
+                                        color = AcademicNavy,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+
+                                if (updateAvailable.forceUpdate) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = UrgentCrimsonTint,
+                                        border = BorderStroke(0.8.dp, UrgentCrimson.copy(alpha = 0.28f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Warning,
+                                                contentDescription = null,
+                                                tint = UrgentCrimson,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "এই আপডেটটি ইনস্টল করা আবশ্যক।",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = AnekBanglaFont,
+                                                    fontWeight = FontWeight.Medium
+                                                ),
+                                                color = UrgentCrimson
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     when (val result = uiState.updateCheckResult) {

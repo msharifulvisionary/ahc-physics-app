@@ -5,7 +5,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
@@ -16,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w411dp-h915dp")
 class ExampleRobolectricTest {
 
   @get:Rule
@@ -36,7 +38,32 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("home_summary_weather_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_home").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_routine").assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag("routine_settings_button").assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag("routine_settings_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("routine_default_year_option_1st").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("routine_default_year_option_masters").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("routine_settings_save_button").performClick()
+
+    // Navigate Routine -> Notices -> More -> Teachers -> Home -> Routine -> Notices
+    composeTestRule.onNodeWithTag("nav_tab_notices").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("nav_tab_more").assertIsDisplayed().performClick()
+    composeTestRule.mainClock.advanceTimeBy(400L)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("more_tile_exam").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("more_tile_teachers").performScrollTo().assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("nav_tab_home").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("home_summary_weather_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_routine").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("routine_settings_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_notices").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("nav_tab_home").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("home_summary_weather_card").assertIsDisplayed()
   }
 }
 
@@ -144,6 +171,7 @@ class PopulatedScreensRobolectricTest {
 
     composeRule.onNodeWithTag("pdf_books_search_input").assertIsDisplayed()
     composeRule.onNodeWithTag("semester_section_1").assertIsDisplayed()
+    composeRule.onNodeWithTag("pdf_books_scroll_top").assertDoesNotExist()
     selectedTab.intValue = 1
     composeRule.onNodeWithTag("syllabus_subject_index_button").assertIsDisplayed()
     composeRule.onNodeWithTag("syllabus_pdf_card_1st-year-syllabus").assertIsDisplayed()
@@ -291,4 +319,560 @@ class PopulatedScreensRobolectricTest {
     composeRule.onNodeWithTag("news_font_increase").assertIsDisplayed().performClick()
     composeRule.onNodeWithTag("news_font_decrease").assertIsDisplayed().performClick()
   }
+
+  @Test
+  fun `subject index dashboard more menu and teachers staff screens render cleanly`() {
+    val parsedObj = com.example.data.local.parseChaptersJson("""{"অধ্যায় ১":["ভেক্টর","গতি"]}""")
+    assertTrue("Expected 1 chapter from map shape", parsedObj.size == 1 && parsedObj[0].topics.size == 2)
+    val parsedArr = com.example.data.local.parseChaptersJson("""[{"name":"Chapter A","subtopics":["Topic 1","Topic 2"]}]""")
+    assertTrue("Expected 1 chapter from flexible array shape", parsedArr.size == 1 && parsedArr[0].title == "Chapter A")
+
+    val sampleIndex = com.example.domain.model.SyllabusSubjectItem(
+      id = "idx1",
+      academicYear = "1st",
+      yearGroupLabel = "1st Year",
+      subjectName = "Mechanics",
+      subjectCode = "212701",
+      indexLink = "",
+      syllabusImageUrl = "",
+      chapters = parsedObj
+    )
+    val sampleTeacher = com.example.domain.model.TeacherItem(
+      id = "t1",
+      name = "ড. এ বি সি",
+      designation = "অধ্যাপক",
+      department = "পদার্থবিজ্ঞান বিভাগ",
+      qualification = "M.Sc\nPh.D",
+      email = "",
+      phone = "01700000000",
+      facebookLink = "https://facebook.com/example",
+      photoUrl = "",
+      joiningDate = "",
+      officeRoom = "",
+      displayOrder = 1
+    )
+    val sampleStaff = com.example.domain.model.StaffItem(
+      id = "s1",
+      name = "মোঃ এক্স ওয়াই জেড",
+      designation = "ল্যাব সহকারী",
+      department = "পদার্থবিজ্ঞান বিভাগ",
+      phone = "01800000000",
+      facebookLink = "https://facebook.com/staff",
+      email = "",
+      photoUrl = "",
+      joiningDate = "",
+      officeRoom = "",
+      displayOrder = 1
+    )
+    val state = com.example.ui.viewmodel.AppUiState(
+      syllabusSubjects = listOf(sampleIndex),
+      teachers = listOf(sampleTeacher),
+      staff = listOf(sampleStaff)
+    )
+    val mode = androidx.compose.runtime.mutableIntStateOf(0)
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        when (mode.intValue) {
+          0 -> com.example.ui.screens.SubjectIndexScreen(
+            uiState = state,
+            onBack = {},
+            onSyncNow = {},
+            onOpenAttachment = { _, _ -> }
+          )
+          1 -> com.example.ui.screens.MoreMenuFloatingOverlay(
+            visible = true,
+            activeRoute = null,
+            onSelectRoute = {},
+            onDismiss = {}
+          )
+          2 -> com.example.ui.screens.TeachersScreen(
+            uiState = state,
+            onBack = {},
+            onSyncNow = {},
+            onOpenInAppLink = { _, _ -> }
+          )
+          else -> com.example.ui.screens.StaffScreen(
+            uiState = state,
+            onBack = {},
+            onSyncNow = {},
+            onOpenInAppLink = { _, _ -> }
+          )
+        }
+      }
+    }
+
+    composeRule.onNodeWithTag("subject_index_year_card_1st").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("subject_index_year_dashboard").assertIsDisplayed()
+    composeRule.onNodeWithTag("subject_index_card_idx1").assertIsDisplayed().performClick()
+
+    mode.intValue = 1
+    composeRule.onNodeWithTag("more_tile_teachers").assertIsDisplayed()
+    composeRule.onNodeWithTag("more_tile_staff").assertIsDisplayed()
+
+    mode.intValue = 2
+    composeRule.onNodeWithTag("teacher_profile_card_t1").assertIsDisplayed()
+    composeRule.onNodeWithText("M.Sc").assertIsDisplayed()
+    composeRule.onNodeWithText("Ph.D").assertIsDisplayed()
+    composeRule.onNodeWithText("Facebook").assertIsDisplayed()
+    composeRule.onNodeWithText("বিস্তারিত প্রোফাইল", substring = true).assertDoesNotExist()
+
+    mode.intValue = 3
+    composeRule.onNodeWithTag("staff_profile_card_s1").assertIsDisplayed()
+    composeRule.onNodeWithText("Facebook").assertIsDisplayed()
+    composeRule.onNodeWithText("বিস্তারিত প্রোফাইল", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun `academic calendar practical info and question papers render and verify logic`() {
+    // Verify Bengali digit date normalization and multi-day holiday expansion
+    val normalized = com.example.domain.model.AcademicCalendarLogic.normalizeToLocalDate("১৬-১২-২০২৬")
+    assertTrue("Expected 2026-12-16, got $normalized", normalized == java.time.LocalDate.of(2026, 12, 16))
+
+    val march2027 = java.time.YearMonth.of(2027, 3)
+    val dbHolidays = listOf(
+      com.example.domain.model.AcademicHoliday("h1", "কলেজ বিশেষ ছুটি", "2027-03-14", "2027-03-15", "10:00 AM", "12:00 PM")
+    )
+    // Duplicate date with official 2027 (2027-03-26) must be skipped
+    val googleHolidays = listOf(
+      com.example.domain.model.GoogleHolidayItem("g1", "2027-03-26", "Duplicate Independence Day"),
+      com.example.domain.model.GoogleHolidayItem("g2", "2027-03-29", "Extra Public Holiday")
+    )
+    val examGroups = listOf(
+      com.example.domain.model.ExamGroup("eg1", "Honours Exam 2027", "honours-2027", "active", "", "", "")
+    )
+    val examSubjects = listOf(
+      com.example.domain.model.ExamSubjectItem("es1", "eg1", "Optics", "222703", "Major", "2027-03-20", "Saturday", "1:30 PM", "5:30 PM", 240, "202", "80", "", "optics", 1)
+    )
+    val monthData = com.example.domain.model.AcademicCalendarLogic.buildMonthCalendar(
+      yearMonth = march2027,
+      dbHolidays = dbHolidays,
+      googleHolidays = googleHolidays,
+      examGroups = examGroups,
+      examSubjects = examSubjects
+    )
+    assertTrue("Expected examDateCount == 1, got ${monthData.examDateCount}", monthData.examDateCount == 1)
+    assertTrue("Expected Google holiday on 2027-03-26 skipped", monthData.eventsByDate["2027-03-26"].orEmpty().none { it.type == com.example.domain.model.CalendarEventType.GOOGLE })
+    assertTrue("Expected multi-day holiday on 2027-03-15", monthData.eventsByDate["2027-03-15"].orEmpty().any { it.type == com.example.domain.model.CalendarEventType.COLLEGE })
+    assertTrue("Expected Google holiday on 2027-03-29", monthData.eventsByDate["2027-03-29"].orEmpty().any { it.type == com.example.domain.model.CalendarEventType.GOOGLE })
+
+    val sampleSession = com.example.domain.model.QuestionSessionItem(
+      id = "sess1",
+      sessionName = "Session 2024-25",
+      slug = "24-25",
+      departmentName = "পদার্থবিজ্ঞান বিভাগ",
+      description = "All year question papers"
+    )
+    val sampleSubject = com.example.domain.model.QuestionPaperSubjectItem(
+      id = "qps1",
+      subjectName = "Mechanics",
+      subjectCode = "212701",
+      year = 1
+    )
+    val samplePaper = com.example.domain.model.QuestionPaperItem(
+      id = "qp1",
+      sessionId = "sess1",
+      year = 1,
+      examType = "incourse_1",
+      subjectId = "qps1",
+      subjectName = "Mechanics",
+      subjectCode = "212701",
+      examDate = "2026-08-12",
+      imageUrls = listOf("https://ahcphysics.pro.bd/sample.jpg"),
+      pdfUrl = "https://drive.google.com/file/d/abc123/view"
+    )
+    val state = com.example.ui.viewmodel.AppUiState(
+      holidays = dbHolidays,
+      googleHolidays = googleHolidays,
+      examGroups = examGroups,
+      examSubjects = examSubjects,
+      questionSessions = listOf(sampleSession),
+      questionPaperSubjects = listOf(sampleSubject),
+      questionPapers = listOf(samplePaper)
+    )
+    val screenMode = androidx.compose.runtime.mutableIntStateOf(0)
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        when (screenMode.intValue) {
+          0 -> com.example.ui.components.AcademicCalendarCard(
+            dbHolidays = dbHolidays,
+            googleHolidays = googleHolidays,
+            examGroups = examGroups,
+            examSubjects = examSubjects,
+            onMonthChanged = { _, _ -> },
+            todayDate = java.time.LocalDate.of(2027, 3, 10)
+          )
+          1 -> com.example.ui.screens.MoreMenuFloatingOverlay(
+            visible = true,
+            activeRoute = null,
+            onSelectRoute = {},
+            onDismiss = {}
+          )
+          2 -> com.example.ui.screens.PracticalInfoScreen(
+            onBack = {},
+            onOpenAttachment = { _, _ -> }
+          )
+          else -> com.example.ui.screens.QuestionPapersScreen(
+            uiState = state,
+            onBack = {},
+            onSyncNow = {},
+            onOpenAttachment = { _, _ -> }
+          )
+        }
+      }
+    }
+
+    // Calendar: month switcher, "আজ" reset pill, and day detail dialog
+    composeRule.onNodeWithTag("home_academic_calendar_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("calendar_next_month_button").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("calendar_today_button").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("calendar_day_2027-03-14").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("calendar_day_detail_dialog").assertIsDisplayed()
+    composeRule.onNodeWithTag("calendar_day_detail_close_button").assertIsDisplayed().performClick()
+
+    // Popup menu: Practical Info and Question Papers buttons present
+    screenMode.intValue = 1
+    composeRule.onNodeWithTag("more_tile_practical_info").assertIsDisplayed()
+    composeRule.onNodeWithTag("more_tile_question_papers").assertIsDisplayed()
+
+    // Practical Info: 1st year card renders cleanly
+    screenMode.intValue = 2
+    composeRule.onNodeWithTag("practical_year_card_1st-year").assertIsDisplayed()
+
+    // Question Papers: session list -> detail -> subject card
+    screenMode.intValue = 3
+    composeRule.onNodeWithTag("qp_session_card_24-25").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("qp_subject_card_212701").assertIsDisplayed()
+  }
+
+  @Test
+  fun `media pdf and video url resolvers handle drive youtube shorts and direct streams`() {
+    val ytWatch = com.example.util.ExternalLinks.resolveVideoTarget("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+    assertTrue("Expected YouTube target from watch URL", ytWatch is com.example.util.VideoTarget.YouTube && ytWatch.videoId == "dQw4w9WgXcQ")
+
+    val ytShort = com.example.util.ExternalLinks.resolveVideoTarget("https://youtu.be/abc123DEF45")
+    assertTrue("Expected YouTube target from youtu.be", ytShort is com.example.util.VideoTarget.YouTube && ytShort.videoId == "abc123DEF45")
+
+    val ytShorts = com.example.util.ExternalLinks.resolveVideoTarget("https://www.youtube.com/shorts/xyz987UVW12")
+    assertTrue("Expected YouTube target from shorts URL", ytShorts is com.example.util.VideoTarget.YouTube && ytShorts.videoId == "xyz987UVW12")
+
+    val directMp4 = com.example.util.ExternalLinks.resolveVideoTarget("https://cdn.example.com/physics/lecture.mp4")
+    assertTrue("Expected DirectStream target from mp4", directMp4 is com.example.util.VideoTarget.DirectStream)
+
+    val driveVideo = com.example.util.ExternalLinks.resolveVideoTarget("https://drive.google.com/file/d/FILE_ID_123/view", forceVideoHint = true)
+    assertTrue(
+      "Expected GoogleDrive preview URL",
+      driveVideo is com.example.util.VideoTarget.GoogleDrive && driveVideo.previewUrl == "https://drive.google.com/file/d/FILE_ID_123/preview"
+    )
+
+    val driveImage = com.example.util.ExternalLinks.resolveMediaUrl("https://drive.google.com/file/d/IMG_ID_456/view?usp=sharing")
+    assertTrue("Expected Drive thumbnail URL, got $driveImage", driveImage == "https://drive.google.com/thumbnail?id=IMG_ID_456&sz=w1600")
+
+    val pdfPreview = com.example.util.ExternalLinks.toInAppWebPreviewUrl("https://ahcphysics.pro.bd/docs/notice.pdf")
+    assertTrue("Expected Google Docs viewer wrapper for PDF, got $pdfPreview", pdfPreview?.startsWith("https://docs.google.com/gview?embedded=true&url=") == true)
+  }
+
+  @Test
+  fun `campus location useful links contact us sections and ascii dial digits work cleanly`() {
+    val asciiPhone = com.example.util.ExternalLinks.toAsciiDigits("০২৫৮৮৮১৩১৬১")
+    assertTrue("Expected 02588813161, got $asciiPhone", asciiPhone == "02588813161")
+
+    val sectionMode = androidx.compose.runtime.mutableIntStateOf(0)
+    val customLocations = listOf(
+      com.example.domain.model.CampusLocationItem(
+        id = "physics",
+        name = "পদার্থবিজ্ঞান বিভাগ",
+        category = com.example.domain.model.CampusLocationCategory.ACADEMIC,
+        latitude = 24.8460503,
+        longitude = 89.3572924,
+        description = "বিজ্ঞান ভবন",
+        orderIndex = 1
+      ),
+      com.example.domain.model.CampusLocationItem(
+        id = "admin",
+        name = "প্রশাসনিক ভবন",
+        category = com.example.domain.model.CampusLocationCategory.ADMIN,
+        latitude = 24.8459261,
+        longitude = 89.3571667,
+        description = "অধ্যক্ষের কার্যালয়",
+        orderIndex = 2
+      )
+    )
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        when (sectionMode.intValue) {
+          0 -> com.example.ui.components.CampusAndLocationCard(
+            locations = customLocations,
+            onOpenInAppLink = { _, _ -> },
+            onPreviewImage = { _, _ -> }
+          )
+          1 -> com.example.ui.components.UsefulLinksCard()
+          else -> com.example.ui.components.ContactUsCard()
+        }
+      }
+    }
+
+    // 1. Campus & Location: tabs switch cleanly + counter + pin selection
+    composeRule.onNodeWithTag("home_campus_location_card").assertIsDisplayed()
+    composeRule.onNodeWithText("ক্যাম্পাসের মোট ২টি গুরুত্বপূর্ণ স্থান চিহ্নিত").assertIsDisplayed()
+    composeRule.onNodeWithTag("campus_quick_chip_admin").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("campus_selected_pin_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("campus_tab_location").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("campus_address_tab_content").assertIsDisplayed()
+    composeRule.onNodeWithTag("campus_address_call_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("campus_tab_bogra").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("campus_bogra_map_tab_content").assertIsDisplayed()
+    composeRule.onNodeWithTag("campus_bogra_map_download_button").assertIsDisplayed()
+
+    // 2. Useful Links: all 6 exact portals rendered
+    sectionMode.intValue = 1
+    composeRule.onNodeWithTag("home_useful_links_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("useful_link_ahc_website").assertIsDisplayed()
+    composeRule.onNodeWithTag("useful_link_ahc_facebook").assertIsDisplayed()
+    composeRule.onNodeWithTag("useful_link_nu_portal").assertIsDisplayed()
+    composeRule.onNodeWithTag("useful_link_nu_results").assertIsDisplayed()
+    composeRule.onNodeWithTag("useful_link_physics_club").assertIsDisplayed()
+    composeRule.onNodeWithTag("useful_link_physics_messenger").assertIsDisplayed()
+
+    // 3. Contact Us: switches dept -> offices -> codes and shows exact college codes
+    sectionMode.intValue = 2
+    composeRule.onNodeWithTag("home_contact_us_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("contact_dept_office_content").assertIsDisplayed()
+    composeRule.onNodeWithTag("contact_dept_call_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("contact_dept_copy_button").assertIsDisplayed().performClick()
+    composeRule.onNodeWithText("কপি হয়েছে").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("contact_tab_offices").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("contact_office_card_principal").assertIsDisplayed()
+    composeRule.onNodeWithTag("contact_office_card_vice_principal").assertIsDisplayed()
+    composeRule.onNodeWithTag("contact_office_card_hsc").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("contact_tab_codes").assertIsDisplayed().performClick()
+    composeRule.onNodeWithText("২৭০১").assertIsDisplayed()
+    composeRule.onNodeWithText("৪৪২৫").assertIsDisplayed()
+    composeRule.onNodeWithText("১১৯২৪৬").assertIsDisplayed()
+  }
+
+  @Test
+  fun `daily science quote and leadership sections work cleanly with fallback and logic`() {
+    val sanitized = com.example.domain.model.DailyQuoteLogic.sanitizeQuoteText("বিজ্ঞান ও চিন্তাভাবны")
+    assertTrue("Expected sanitized Bengali word, got $sanitized", sanitized == "বিজ্ঞান ও চিন্তাভাবনা")
+
+    val fixedDate = java.time.LocalDate.of(2027, 1, 10)
+    val idx = com.example.domain.model.DailyQuoteLogic.indexForDate(7, fixedDate)
+    assertTrue("Expected index 3 (10 % 7), got $idx", idx == 3)
+
+    val longMessage = "সরকারি আজিজুল হক কলেজ উত্তরবঙ্গের অন্যতম প্রাচীন ও ঐতিহ্যবাহী শ্রেষ্ঠ বিদ্যাপীঠ। ".repeat(5)
+    val testProfiles = listOf(
+      com.example.domain.model.LeadershipProfileItem(
+        id = "1",
+        name = "প্রফেসর এ",
+        designation = "অধ্যক্ষ, সরকারি আজিজুল হক কলেজ",
+        phone = "01711000001",
+        facebookLink = "https://facebook.com",
+        message = longMessage,
+        videoUrl = "https://ahcphysics.pro.bd/sample.mp4",
+        sortOrder = 1
+      ),
+      com.example.domain.model.LeadershipProfileItem(
+        id = "2",
+        name = "প্রফেসর বি",
+        designation = "উপাধ্যক্ষ, সরকারি আজিজুল হক কলেজ",
+        phone = "01712000002",
+        message = "সংক্ষিপ্ত বার্তা।",
+        sortOrder = 2
+      )
+    )
+    assertTrue(testProfiles[0].shortRoleLabel == "অধ্যক্ষ")
+    assertTrue(testProfiles[0].messageTitleLabel == "অধ্যক্ষের বাণী")
+    assertTrue(testProfiles[1].shortRoleLabel == "উপাধ্যক্ষ")
+    assertTrue(testProfiles[1].messageTitleLabel == "উপাধ্যক্ষের বাণী")
+
+    val mode = androidx.compose.runtime.mutableIntStateOf(0)
+    var openedVideoUrl = ""
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        if (mode.intValue == 0) {
+          com.example.ui.components.DailyScienceQuoteCard(
+            quotes = com.example.domain.model.DefaultPhysicsQuotes.items
+          )
+        } else {
+          com.example.ui.components.LeadershipSectionCard(
+            profiles = testProfiles,
+            onOpenVideoLink = { url, _ -> openedVideoUrl = url }
+          )
+        }
+      }
+    }
+
+    // Quote card: displays BN quote, EN quote, Copy and Next buttons
+    composeRule.onNodeWithTag("home_daily_quote_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("daily_quote_text_bn").assertIsDisplayed()
+    composeRule.onNodeWithTag("daily_quote_text_en").assertIsDisplayed()
+    composeRule.onNodeWithTag("daily_quote_copy_button").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("daily_quote_next_button").assertIsDisplayed().performClick()
+
+    // Leadership card: counter badge, expand/collapse, video link, tab & next switching
+    mode.intValue = 1
+    composeRule.onNodeWithTag("home_leadership_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("leadership_counter_badge").assertIsDisplayed()
+    composeRule.onNodeWithTag("leadership_expand_button").assertIsDisplayed().performClick()
+    composeRule.onNodeWithText("সংক্ষিপ্ত করুন").assertIsDisplayed()
+    composeRule.onNodeWithTag("leadership_video_button").assertIsDisplayed().performClick()
+    assertTrue("Expected video callback invoked", openedVideoUrl == "https://ahcphysics.pro.bd/sample.mp4")
+    composeRule.onNodeWithTag("leadership_next_button").assertIsDisplayed().performClick()
+    composeRule.onNodeWithText("প্রফেসর বি").assertIsDisplayed()
+  }
+
+  @Test
+  fun `blood search logic more menu tile and screen tabs work properly`() {
+    // URL safety checks (prevents base64 data: blobs from entering SQLite)
+    assertTrue(com.example.util.ExternalLinks.resolveMediaUrl("data:image/jpeg;base64,abc123") == null)
+    assertTrue(com.example.util.ExternalLinks.resolveMediaUrl("javascript:alert(1)") == null)
+    assertTrue(com.example.util.ExternalLinks.resolveMediaUrl("blob:https://example.com/123") == null)
+
+    // Logic checks
+    assertTrue(com.example.domain.model.BloodSearchLogic.cleanBloodGroup("এ পজিটিভ") == "A+")
+    assertTrue(com.example.domain.model.BloodSearchLogic.cleanBloodGroup("O-VE") == "O-")
+
+    val today = java.time.LocalDate.of(2026, 12, 31)
+    assertTrue(
+      !com.example.domain.model.BloodSearchLogic.isEligibleToDonate(
+        lastDonationDate = today.minusDays(119).toString(),
+        willingToDonate = true,
+        today = today
+      )
+    )
+    assertTrue(
+      com.example.domain.model.BloodSearchLogic.isEligibleToDonate(
+        lastDonationDate = today.minusDays(120).toString(),
+        willingToDonate = true,
+        today = today
+      )
+    )
+    assertTrue(
+      !com.example.domain.model.BloodSearchLogic.isEligibleToDonate(
+        lastDonationDate = "",
+        willingToDonate = false,
+        today = today
+      )
+    )
+
+    val oNegCompat = com.example.domain.model.BloodSearchLogic.compatibilityFor("O-")
+    val abPosCompat = com.example.domain.model.BloodSearchLogic.compatibilityFor("AB+")
+    assertTrue(oNegCompat.canGiveTo.size == 8 && oNegCompat.canReceiveFrom == listOf("O-"))
+    assertTrue(abPosCompat.canGiveTo == listOf("AB+") && abPosCompat.canReceiveFrom.size == 8)
+
+    val donors = listOf(
+      com.example.domain.model.BloodDonorItem(
+        id = "d1",
+        roll = "101",
+        name = "রক্তদাতা ১",
+        session = "2023-24",
+        bloodGroup = "O+",
+        mobile = "01711000001",
+        addressPresent = "বগুড়া",
+        totalDonations = 3,
+        lastDonationDate = today.minusDays(150).toString(),
+        willingToDonate = true,
+        hidePhone = true
+      ),
+      com.example.domain.model.BloodDonorItem(
+        id = "d2",
+        roll = "102",
+        name = "রক্তদাতা ২",
+        session = "2023-24",
+        bloodGroup = "A+",
+        mobile = "01711000002",
+        addressPresent = "সাতমাথা",
+        totalDonations = 1,
+        willingToDonate = true,
+        hidePhone = false
+      )
+    )
+    val donations = listOf(
+      // Existing student roll 101: should NOT double-count against totalDonations=3
+      com.example.domain.model.BloodDonationItem(
+        id = "dn1",
+        studentRoll = "101",
+        studentName = "রক্তদাতা ১",
+        donationDate = today.minusDays(10).toString(),
+        status = "approved"
+      ),
+      // Non-listed student roll 999: should be added to leaderboard
+      com.example.domain.model.BloodDonationItem(
+        id = "dn2",
+        studentRoll = "999",
+        studentName = "অতিথি দাতা",
+        donationDate = today.minusDays(5).toString(),
+        status = "approved"
+      )
+    )
+    val filteredHidden = com.example.domain.model.BloodSearchLogic.filterDonors(
+      donors = donors,
+      searchTerm = "01711000001",
+      locationSearch = "",
+      bloodFilter = "",
+      availabilityFilter = "all",
+      today = today
+    )
+    assertTrue("Hidden phone number must not be searchable", filteredHidden.isEmpty())
+
+    val leaderboard = com.example.domain.model.BloodSearchLogic.buildLeaderboard(donors, donations)
+    assertTrue(leaderboard.first { it.roll == "101" }.count == 3)
+    assertTrue(leaderboard.any { it.roll == "999" && it.count == 1 })
+
+    // UI checks: More overlay tile + BloodSearchScreen tabs + strict hide_phone UI
+    val mode = androidx.compose.runtime.mutableIntStateOf(0)
+    val state = com.example.ui.viewmodel.AppUiState(
+      bloodDonors = donors,
+      bloodDonations = donations
+    )
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        if (mode.intValue == 0) {
+          com.example.ui.screens.MoreMenuFloatingOverlay(
+            visible = true,
+            activeRoute = null,
+            onSelectRoute = {},
+            onDismiss = {}
+          )
+        } else {
+          com.example.ui.screens.BloodSearchScreen(
+            uiState = state,
+            onBack = {},
+            onSyncNow = {},
+            onOpenInAppLink = { _, _ -> }
+          )
+        }
+      }
+    }
+
+    composeRule.onNodeWithTag("more_tile_blood_search").performScrollTo().assertIsDisplayed()
+
+    mode.intValue = 1
+    composeRule.onNodeWithTag("blood_search_screen").assertIsDisplayed()
+    composeRule.onNodeWithTag("blood_hidden_phone_box_d1").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("blood_call_donor_d2").performScrollTo().assertIsDisplayed()
+
+    composeRule.onNodeWithTag("blood_search_screen")
+      .performScrollToNode(androidx.compose.ui.test.hasAnyDescendant(hasTestTag("blood_tab_leaderboard")))
+    composeRule.onNodeWithTag("blood_tab_leaderboard").performClick()
+    composeRule.onNodeWithTag("blood_leaderboard_tab_content").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("blood_search_screen")
+      .performScrollToNode(androidx.compose.ui.test.hasAnyDescendant(hasTestTag("blood_tab_guidelines")))
+    composeRule.onNodeWithTag("blood_tab_guidelines").performClick()
+    composeRule.onNodeWithTag("blood_compatibility_calculator").assertIsDisplayed()
+    composeRule.onNodeWithTag("blood_search_screen")
+      .performScrollToNode(androidx.compose.ui.test.hasAnyDescendant(hasTestTag("blood_emergency_banks_card")))
+    composeRule.onNodeWithTag("blood_emergency_banks_card").performScrollTo().assertIsDisplayed()
+  }
 }
+
+
+

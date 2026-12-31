@@ -132,9 +132,6 @@ fun PdfBooksScreen(
         }
     }
 
-    val showScrollToTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 }
-    }
 
     Column(
         modifier = modifier
@@ -359,50 +356,6 @@ fun PdfBooksScreen(
 
                 item(key = "pdf_books_bottom_spacer") {
                     Spacer(modifier = Modifier.height(60.dp))
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 14.dp, bottom = 14.dp)
-            ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showScrollToTop,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Surface(
-                        onClick = { scope.launch { listState.animateScrollToItem(0) } },
-                        shape = RoundedCornerShape(50),
-                        color = AcademicTealDeep,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("pdf_books_scroll_top")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowUpward,
-                                contentDescription = "উপরে যান",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "উপরে",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp
-                                ),
-                                color = Color.White
-                            )
-                        }
-                    }
                 }
             }
         }

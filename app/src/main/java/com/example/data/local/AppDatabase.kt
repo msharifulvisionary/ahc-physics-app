@@ -22,9 +22,23 @@ import androidx.room.RoomDatabase
         SyncMetadataEntity::class,
         ScrollingUpdateEntity::class,
         HeroSlideEntity::class,
-        AcademicHolidayEntity::class
+        AcademicHolidayEntity::class,
+        TeacherEntity::class,
+        StaffEntity::class,
+        GoogleHolidayEntity::class,
+        QuestionSessionEntity::class,
+        QuestionPaperEntity::class,
+        QuestionPaperSubjectEntity::class,
+        QuestionExcludedSubjectEntity::class,
+        CampusLocationEntity::class,
+        LeadershipProfileEntity::class,
+        PhysicsQuoteEntity::class,
+        BloodDonorEntity::class,
+        BloodBannerSlideEntity::class,
+        BloodCampaignEntity::class,
+        BloodDonationEntity::class
     ],
-    version = 5,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

@@ -289,6 +289,39 @@ data class SyncMetadata(
     val lastMessage: String
 )
 
+data class TeacherItem(
+    val id: String,
+    val name: String,
+    val designation: String,
+    val department: String = "পদার্থবিজ্ঞান বিভাগ",
+    val qualification: String = "", // mapped from education (newline-separated)
+    val email: String = "",
+    val phone: String = "", // mapped from mobile
+    val photoUrl: String = "", // mapped from image_url
+    val facebookLink: String = "",
+    val slug: String = "",
+    val createdAt: String = "",
+    val joiningDate: String = "",
+    val officeRoom: String = "",
+    val displayOrder: Int = 0
+)
+
+data class StaffItem(
+    val id: String,
+    val name: String,
+    val designation: String,
+    val department: String = "পদার্থবিজ্ঞান বিভাগ",
+    val phone: String = "", // mapped from mobile
+    val email: String = "",
+    val photoUrl: String = "", // mapped from image_url
+    val facebookLink: String = "",
+    val slug: String = "",
+    val createdAt: String = "",
+    val joiningDate: String = "",
+    val officeRoom: String = "",
+    val displayOrder: Int = 0
+)
+
 data class UserPreferences(
     val academicYear: AcademicYear = AcademicYear.FIRST,
     val academicSession: String = DEFAULT_SESSION,
@@ -327,3 +360,331 @@ sealed class UpdateCheckResult {
     ) : UpdateCheckResult()
     data class Error(val message: String) : UpdateCheckResult()
 }
+
+// Question Papers domain models (synced from exact Supabase tables)
+data class QuestionSessionItem(
+    val id: String,
+    val sessionName: String,
+    val slug: String,
+    val departmentName: String = "পদার্থবিজ্ঞান বিভাগ",
+    val description: String = "",
+    val coverImageUrl: String = "",
+    val displayOrder: Int = 0,
+    val createdAt: String = ""
+)
+
+data class QuestionPaperItem(
+    val id: String,
+    val sessionId: String,
+    val year: Int,
+    val examType: String, // incourse_1 | incourse_2 | test | final
+    val subjectId: String = "",
+    val subjectName: String,
+    val subjectCode: String,
+    val examDate: String = "", // YYYY-MM-DD
+    val imageUrls: List<String> = emptyList(),
+    val pdfUrl: String = "",
+    val createdAt: String = "",
+    val updatedAt: String = ""
+) {
+    val hasContent: Boolean get() = imageUrls.isNotEmpty() || pdfUrl.isNotBlank()
+}
+
+data class QuestionPaperSubjectItem(
+    val id: String,
+    val subjectName: String,
+    val subjectCode: String,
+    val year: Int = 1,
+    val yearGroup: String = "1st Year",
+    val marks: String = "100",
+    val credits: String = "4"
+)
+
+data class QuestionExcludedSubjectItem(
+    val id: String,
+    val sessionId: String = "",
+    val sessionSlug: String = "",
+    val year: Int = 1,
+    val examType: String = "",
+    val subjectId: String = "",
+    val subjectCode: String = "",
+    val subjectName: String = ""
+)
+
+// Practical Info schema models (matches data/practicalInfoData.ts)
+data class PracticalImageItem(
+    val id: String,
+    val title: String,
+    val category: String, // marks | sample_question | experiments | topics
+    val categoryLabel: String,
+    val imageUrl: String,
+    val description: String = "",
+    val pageNumber: Int? = null
+)
+
+data class PracticalPdfResourceItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val categoryLabel: String,
+    val url: String
+)
+
+data class PracticalMarksBreakdownItem(
+    val label: String,
+    val marks: Int,
+    val description: String
+)
+
+data class PracticalSubjectItem(
+    val id: String,
+    val name: String,
+    val nameEn: String,
+    val slug: String,
+    val subjectCode: String = "",
+    val credits: String = "",
+    val totalMarks: Int = 100,
+    val duration: String = "",
+    val marksBreakdown: List<PracticalMarksBreakdownItem> = emptyList(),
+    val syllabusTopics: List<String> = emptyList(),
+    val timingHeading: String = "",
+    val timingBody: String = "",
+    val hasSessionGuide: Boolean = false,
+    val images: List<PracticalImageItem> = emptyList(),
+    val pdfResources: List<PracticalPdfResourceItem> = emptyList(),
+    val faqs: List<Pair<String, String>> = emptyList(),
+    val subjectIndexUrl: String = ""
+)
+
+data class PracticalYearItem(
+    val key: String,
+    val slug: String,
+    val labelBn: String,
+    val labelEn: String,
+    val academicLevel: String,
+    val subjects: List<PracticalSubjectItem> = emptyList()
+)
+
+// Campus Map & Location domain models
+enum class CampusLocationCategory(val code: String, val labelBn: String) {
+    ACADEMIC("academic", "একাডেমিক ভবন"),
+    ADMIN("admin", "প্রশাসনিক ভবন"),
+    FACILITY("facility", "সুযোগ-সুবিধা"),
+    LANDMARK("landmark", "দর্শনীয় স্থান");
+
+    companion object {
+        fun fromCode(raw: String?): CampusLocationCategory = when (raw?.trim()?.lowercase()) {
+            "academic" -> ACADEMIC
+            "admin", "administrative" -> ADMIN
+            "facility", "facilities" -> FACILITY
+            "landmark" -> LANDMARK
+            else -> LANDMARK
+        }
+    }
+}
+
+data class CampusLocationItem(
+    val id: String,
+    val name: String,
+    val category: CampusLocationCategory,
+    val latitude: Double,
+    val longitude: Double,
+    val description: String = "",
+    val iconName: String = "",
+    val orderIndex: Int = 0
+)
+
+object DefaultCampusLocations {
+    const val CENTER_LATITUDE = 24.8457269
+    const val CENTER_LONGITUDE = 89.3573018
+
+    val items: List<CampusLocationItem> = listOf(
+        CampusLocationItem(
+            id = "admin",
+            name = "প্রশাসনিক ভবন",
+            category = CampusLocationCategory.ADMIN,
+            latitude = 24.8459261,
+            longitude = 89.3571667,
+            description = "অধ্যক্ষ ও উপাধ্যক্ষের কার্যালয় এবং কেন্দ্রীয় প্রশাসনিক শাখা।",
+            iconName = "building",
+            orderIndex = 1
+        ),
+        CampusLocationItem(
+            id = "physics",
+            name = "পদার্থবিজ্ঞান বিভাগ",
+            category = CampusLocationCategory.ACADEMIC,
+            latitude = 24.8460503,
+            longitude = 89.3572924,
+            description = "বিজ্ঞান ভবনে অবস্থিত পদার্থবিজ্ঞান বিভাগ, সেমিনার ও ল্যাবরেটরি।",
+            iconName = "atom",
+            orderIndex = 2
+        ),
+        CampusLocationItem(
+            id = "science",
+            name = "বিজ্ঞান ভবন",
+            category = CampusLocationCategory.ACADEMIC,
+            latitude = 24.8455643,
+            longitude = 89.3563329,
+            description = "বিজ্ঞান অনুষদের প্রধান একাডেমিক ও পরীক্ষাগার ভবন।",
+            iconName = "flask",
+            orderIndex = 3
+        ),
+        CampusLocationItem(
+            id = "main-gate",
+            name = "প্রধান ফটক",
+            category = CampusLocationCategory.LANDMARK,
+            latitude = 24.8451296,
+            longitude = 89.3576924,
+            description = "সরকারি আজিজুল হক কলেজ নিউ ক্যাম্পাসের প্রধান প্রবেশদ্বার।",
+            iconName = "gate",
+            orderIndex = 4
+        )
+    )
+}
+
+// College Leadership & Welcome Messages domain models
+data class LeadershipProfileItem(
+    val id: String,
+    val name: String,
+    val designation: String,
+    val imageUrl: String = "",
+    val phone: String = "",
+    val facebookLink: String = "",
+    val message: String = "",
+    val videoUrl: String = "",
+    val sortOrder: Int = 0
+) {
+    val shortRoleLabel: String
+        get() = when {
+            designation.contains("উপাধ্যক্ষ") -> "উপাধ্যক্ষ"
+            designation.contains("বিভাগীয় প্রধান") || designation.contains("বিভাগীয় প্রধান") -> "বিভাগীয় প্রধান"
+            designation.contains("অধ্যক্ষ") -> "অধ্যক্ষ"
+            else -> "নেতৃত্ব"
+        }
+
+    val messageTitleLabel: String
+        get() = when {
+            designation.contains("উপাধ্যক্ষ") -> "উপাধ্যক্ষের বাণী"
+            designation.contains("বিভাগীয় প্রধান") || designation.contains("বিভাগীয় প্রধান") -> "বিভাগীয় প্রধানের বাণী"
+            designation.contains("অধ্যক্ষ") -> "অধ্যক্ষের বাণী"
+            else -> "শুভেচ্ছা বার্তা"
+        }
+}
+
+object DefaultLeadership {
+    val items: List<LeadershipProfileItem> = listOf(
+        LeadershipProfileItem(
+            id = "1",
+            name = "প্রফেসর মোহাঃ হাবিবুর রহমান",
+            designation = "অধ্যক্ষ, সরকারি আজিজুল হক কলেজ, বগুড়া",
+            imageUrl = "",
+            phone = "01711000001",
+            facebookLink = "https://www.facebook.com/share/1KN4XaswkH/",
+            message = "সরকারি আজিজুল হক কলেজ উত্তরবঙ্গের অন্যতম প্রাচীন ও ঐতিহ্যবাহী শ্রেষ্ঠ বিদ্যাপীঠ। পদার্থবিজ্ঞান বিভাগের শিক্ষার্থীদের আধুনিক বিজ্ঞান, তথ্যপ্রযুক্তি ও গবেষণামুখী প্রায়োগিক শিক্ষায় দক্ষ মানবসম্পদ হিসেবে গড়ে তোলাই আমাদের মূল লক্ষ্য। জ্ঞানের আলোয় উদ্ভাসিত হোক প্রতিটি শিক্ষার্থীর উজ্জ্বল ভবিষ্যৎ।",
+            sortOrder = 1
+        ),
+        LeadershipProfileItem(
+            id = "2",
+            name = "প্রফেসর শামীম আহসান",
+            designation = "উপাধ্যক্ষ, সরকারি আজিজুল হক কলেজ, বগুড়া",
+            imageUrl = "",
+            phone = "01712000002",
+            facebookLink = "https://www.facebook.com/share/1KN4XaswkH/",
+            message = "নিয়মানুবর্তিতা, নৈতিকতা এবং অনুসন্ধিৎসু বৈজ্ঞানিক দৃষ্টিভঙ্গি একজন আদর্শ শিক্ষার্থীর সবচেয়ে বড় সম্পদ। পদার্থবিজ্ঞান বিভাগ একাডেমিক ধারাবাহিকতা রক্ষা এবং গবেষণাবান্ধব পরিবেশ সমুন্নত রাখতে নিরলসভাবে কাজ করে যাচ্ছে।",
+            sortOrder = 2
+        ),
+        LeadershipProfileItem(
+            id = "3",
+            name = "ড. মোঃ রফিকুল ইসলাম",
+            designation = "বিভাগীয় প্রধান ও অধ্যাপক, পদার্থবিজ্ঞান বিভাগ",
+            imageUrl = "",
+            phone = "01713000003",
+            facebookLink = "https://www.facebook.com/share/1CVLtimcPt/",
+            message = "পদার্থবিজ্ঞান শুধু একটি প্রাতিষ্ঠানিক পাঠ্যবিষয় নয়, এটি প্রকৃতি ও মহাবিশ্বের অন্তর্নিহিত রহস্য উন্মোচনের বিজ্ঞান। আমাদের শ্রেণিকক্ষ ও অত্যাধুনিক ল্যাব শিক্ষার্থীদের উন্মুক্ত চিন্তার সুযোগ করে দেয়। বিজ্ঞানমনস্ক জাতি গঠনে আমরা বদ্ধপরিকর।",
+            sortOrder = 3
+        )
+    )
+}
+
+// Daily Science Quote domain models
+data class PhysicsQuoteItem(
+    val id: String,
+    val quoteTextEn: String,
+    val quoteTextBn: String,
+    val authorName: String,
+    val authorImageUrl: String = "",
+    val createdAt: String = ""
+)
+
+object DailyQuoteLogic {
+    private val DHAKA_ZONE = java.time.ZoneId.of("Asia/Dhaka")
+
+    /**
+     * Picks the deterministic quote index for today in Asia/Dhaka timezone:
+     * abs(dayOfYear) % listSize
+     */
+    fun indexForDate(
+        listSize: Int,
+        date: java.time.LocalDate = java.time.LocalDate.now(DHAKA_ZONE)
+    ): Int {
+        if (listSize <= 0) return 0
+        return kotlin.math.abs(date.dayOfYear) % listSize
+    }
+
+    /**
+     * Cleans known corrupted characters from legacy quote entries (e.g. Cyrillic typo).
+     */
+    fun sanitizeQuoteText(raw: String): String = raw
+        .replace("চিন্তাভাবны", "চিন্তাভাবনা")
+        .trim()
+}
+
+object DefaultPhysicsQuotes {
+    val items: List<PhysicsQuoteItem> = listOf(
+        PhysicsQuoteItem(
+            id = "fq_1",
+            quoteTextEn = "Imagination is more important than knowledge. Knowledge is limited. Imagination encircles the world.",
+            quoteTextBn = "কল্পনা জ্ঞানের চেয়েও বেশি গুরুত্বপূর্ণ। জ্ঞানের একটি সীমা আছে, কিন্তু কল্পনা পুরো মহাবিশ্বকে ধারণ করতে পারে।",
+            authorName = "আলবার্ট আইনস্টাইন (Albert Einstein)"
+        ),
+        PhysicsQuoteItem(
+            id = "fq_2",
+            quoteTextEn = "What we know is a drop, what we don't know is an ocean.",
+            quoteTextBn = "আমরা যা জানি তা এক ফোঁটা পানির মতো, আর যা জানি না তা অতল সমুদ্রের মতো বিশাল।",
+            authorName = "স্যার আইজ্যাক নিউটন (Sir Isaac Newton)"
+        ),
+        PhysicsQuoteItem(
+            id = "fq_3",
+            quoteTextEn = "Nothing in life is to be feared, it is only to be understood. Now is the time to understand more, so that we may fear less.",
+            quoteTextBn = "জীবনের কোনো কিছুকেই ভয় পাওয়ার দরকার নেই, কেবল বোঝার চেষ্টা করা প্রয়োজন। এখন আরও জানার সময়, যাতে আমাদের ভীতি কমে যায়।",
+            authorName = "মেরি কুরি (Marie Curie)"
+        ),
+        PhysicsQuoteItem(
+            id = "fq_4",
+            quoteTextEn = "Look up at the stars and not down at your feet. Try to make sense of what you see, and wonder about what makes the universe exist.",
+            quoteTextBn = "পায়ের দিকে নয়, আকাশের নক্ষত্রগুলোর দিকে তাকাও। যা দেখছ তা বোঝার চেষ্টা করো এবং ভাবো কী এই মহাবিশ্বকে অস্তিত্বশীল রেখেছে।",
+            authorName = "স্টিফেন হকিং (Stephen Hawking)"
+        ),
+        PhysicsQuoteItem(
+            id = "fq_5",
+            quoteTextEn = "Nature uses only the longest threads to weave her patterns, so each small piece of her fabric reveals the organization of the entire tapestry.",
+            quoteTextBn = "প্রকৃতি তার সৃষ্টির নিদর্শন বুনতে দীর্ঘতম সূত্রগুলো ব্যবহার করে, যাতে তার ক্ষুদ্রতম অংশটিও পুরো মহাবিশ্বের নিয়ম প্রকাশ করে।",
+            authorName = "রিচার্ড ফাইনম্যান (Richard Feynman)"
+        ),
+        PhysicsQuoteItem(
+            id = "fq_6",
+            quoteTextEn = "An expert is a person who has made all the mistakes that can be made in a very narrow field.",
+            quoteTextBn = "বিশেষজ্ঞ হলেন সেই ব্যক্তি, যিনি একটি নির্দিষ্ট ক্ষেত্রে সম্ভাব্য সব ভুল করে ফেলেছেন এবং তা থেকে শিক্ষা নিয়েছেন।",
+            authorName = "নিলস বোর (Niels Bohr)"
+        ),
+        PhysicsQuoteItem(
+            id = "fq_7",
+            quoteTextEn = "The true aim of science is to understand nature and continue the search for truth for the welfare of humanity.",
+            quoteTextBn = "বিজ্ঞানের আসল উদ্দেশ্য হলো প্রকৃতিকে বোঝা এবং মানুষের কল্যাণে সত্যের অনুসন্ধান অব্যাহত রাখা।",
+            authorName = "সত্যেন্দ্রনাথ বসু (Satyendra Nath Bose)"
+        )
+    )
+}
+
+
+

@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Url
 
@@ -58,10 +59,24 @@ interface SupabaseApiService {
 
     @GET(SupabaseSchemaConfig.TABLE_SYLLABUS_SUBJECTS)
     suspend fun fetchSyllabusSubjects(
-        @Query("select") select: String = "id,year_group,subject_name,subject_code,index_link,syllabus_image_url,chapters_data",
+        @Query("select") select: String = "id,year_group,subject_name,index_link,syllabus_image_url,chapters_data",
         @Query("order") order: String = "id.asc",
         @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_SYLLABUS_SUBJECTS
     ): List<SyllabusSubjectRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_TEACHERS)
+    suspend fun fetchTeachers(
+        @Query("select") select: String = "id,name,designation,image_url,mobile,facebook_link,education,slug,display_order,created_at",
+        @Query("order") order: String = "display_order.asc,created_at.desc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_TEACHERS
+    ): List<TeacherRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_STAFF)
+    suspend fun fetchStaff(
+        @Query("select") select: String = "id,name,designation,image_url,mobile,facebook_link,slug,display_order,created_at",
+        @Query("order") order: String = "display_order.asc,created_at.desc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_STAFF
+    ): List<StaffRowDto>
 
     @GET(SupabaseSchemaConfig.TABLE_BOOK_IMAGES)
     suspend fun fetchBookImages(
@@ -103,6 +118,87 @@ interface SupabaseApiService {
         @Query("select") select: String = "key,value",
         @Query("key") keyFilter: String
     ): List<SiteSettingRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_QUESTION_SESSIONS)
+    suspend fun fetchQuestionSessions(
+        @Query("select") select: String = "id,name,slug,department,description,cover_image,display_order,created_at",
+        @Query("order") order: String = "display_order.asc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_QUESTION_SESSIONS
+    ): List<QuestionSessionRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_QUESTION_PAPERS)
+    suspend fun fetchQuestionPapers(
+        @Query("select") select: String = "id,session_id,year,exam_type,subject_id,subject_name,subject_code,exam_date,image_urls,pdf_url,created_at,updated_at",
+        @Query("order") order: String = "exam_date.asc.nullslast,created_at.asc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_QUESTION_PAPERS
+    ): List<QuestionPaperRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_QUESTION_PAPER_SUBJECTS)
+    suspend fun fetchQuestionPaperSubjects(
+        @Query("select") select: String = "id,subject_name,subject_code,year,year_group,marks,credits,created_at",
+        @Query("order") order: String = "id.asc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_QUESTION_PAPER_SUBJECTS
+    ): List<QuestionPaperSubjectRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_QUESTION_EXCLUDED_SUBJECTS)
+    suspend fun fetchQuestionExcludedSubjects(
+        @Query("select") select: String = "id,session_id,session_slug,year,exam_type,subject_id,subject_code,subject_name,created_at",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_QUESTION_EXCLUDED
+    ): List<QuestionExcludedSubjectRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_CAMPUS_LOCATIONS)
+    suspend fun fetchCampusLocations(
+        @Query("select") select: String = "id,name,category,latitude,longitude,description,icon_name,order_index",
+        @Query("order") order: String = "order_index.asc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_CAMPUS_LOCATIONS
+    ): List<CampusLocationRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_LEADERSHIP)
+    suspend fun fetchLeadership(
+        @Query("select") select: String = "id,name,designation,image_url,phone,facebook_link,message,video_url",
+        @Query("order") order: String = "id.asc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_LEADERSHIP
+    ): List<LeadershipRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_PHYSICS_QUOTES)
+    suspend fun fetchPhysicsQuotes(
+        @Query("select") select: String = "id,quote_text,quote_text_bn,author_name,author_image_url,created_at",
+        @Query("order") order: String = "created_at.asc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_PHYSICS_QUOTES
+    ): List<PhysicsQuoteRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_STUDENTS)
+    suspend fun fetchBloodDonors(
+        @Query("select") select: String = "id,roll,name,session,current_year,mobile,blood_group,availability_status,image_url,address_present,address_perm,last_donation_date,total_donations,willing_to_donate,hide_phone",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_STUDENTS
+    ): List<StudentDonorRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_STUDENTS)
+    suspend fun fetchBloodDonorsBasic(
+        @Query("select") select: String = "id,roll,name,session,current_year,mobile,blood_group,image_url,address_present,address_perm,last_donation_date,total_donations,willing_to_donate,hide_phone",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_STUDENTS
+    ): List<StudentDonorRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_BLOOD_BANNER_SLIDES)
+    suspend fun fetchBloodBannerSlides(
+        @Query("select") select: String = "id,image_url,title,created_at",
+        @Query("order") order: String = "created_at.desc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_BLOOD_SLIDES
+    ): List<BloodBannerSlideRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_BLOOD_CAMPAIGNS)
+    suspend fun fetchBloodCampaigns(
+        @Query("select") select: String = "id,title,start_date,end_date,is_active,description,prize_images,created_at",
+        @Query("order") order: String = "created_at.desc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_BLOOD_CAMPAIGNS
+    ): List<BloodCampaignRowDto>
+
+    @GET(SupabaseSchemaConfig.TABLE_BLOOD_DONATIONS)
+    suspend fun fetchBloodDonations(
+        @Query("select") select: String = "id,student_roll,student_name,student_session,donation_date,location,status,campaign_id,created_at",
+        @Query("order") order: String = "created_at.desc",
+        @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_BLOOD_DONATIONS
+    ): List<BloodDonationRowDto>
 }
 
 interface UpdateCheckApiService {
@@ -113,4 +209,15 @@ interface UpdateCheckApiService {
 interface WeatherApiService {
     @GET
     suspend fun fetchBoguraWeather(@Url url: String = AppEndpoints.BOGURA_WEATHER_URL): OpenMeteoResponseDto
+}
+
+interface GoogleCalendarApiService {
+    @GET("calendar/v3/calendars/{calendarId}/events")
+    suspend fun fetchPublicHolidays(
+        @Path("calendarId") calendarId: String = AppEndpoints.GOOGLE_CALENDAR_BD_ID,
+        @Query("key") apiKey: String,
+        @Query("timeMin") timeMinIso: String,
+        @Query("timeMax") timeMaxIso: String,
+        @Query("singleEvents") singleEvents: Boolean = true
+    ): GoogleCalendarEventsResponseDto
 }

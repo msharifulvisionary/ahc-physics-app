@@ -1,0 +1,437 @@
+=== AHC Physics: Blood Search (ব্লাড সার্চ / AHC BLOOD FINDER) Technical Summary ===
+
+--------------------------------------------------------------------------------
+1) Routes, Files & Overall Page Structure
+--------------------------------------------------------------------------------
+Routes (App.tsx):
+- /blood-search          -> pages/BloodSearch.tsx (default tab: 'search')
+- /blood-search/:tabId   -> pages/BloodSearch.tsx
+  Valid :tabId aliases:
+  - 'search' (or anything unmatched)                       -> tab 'search' (রক্ত খুঁজুন)
+  - 'campaign' | 'campaigns' | 'campain' | 'leaderboard'   -> tab 'campaigns' (লিডারবোর্ড)
+  - 'profile' | 'my-donations' | 'donations'               -> tab 'my-donations' (রক্তদাতা হোন)
+  - 'guideline' | 'guidelines'                             -> tab 'guidelines' (গাইডলাইন)
+- URL query params parsed on Search tab:
+  - ?blood=O+ (supports %2B / +, English/Bengali names via cleanBlood())
+  - ?search=... or ?q=... (if it matches a blood group, also sets bloodFilter)
+- Related routes:
+  - /student-portal/edit/blood -> pages/StudentPortal.tsx (uses components/StudentBloodUpdate.tsx to edit blood profile & map pin)
+  - /student-portal/blood-search -> Blood directory inside StudentPortal
+  - Admin Dashboard tab: pages/Dashboard.tsx -> tab id 'blood-donation-admin', label 'রক্তদান ও ক্যাম্পেইন কন্ট্রোল' -> renders components/BloodDonationAdmin.tsx
+- Dedicated donor detail/profile page route: DOES NOT EXIST.
+- Dedicated blood request page route: DOES NOT EXIST.
+
+All Files Involved:
+- Page:       pages/BloodSearch.tsx (2,414 lines)
+- Components:
+  - components/BloodSlider.tsx (top image carousel + zoom/download modal)
+  - components/DonorMap.tsx (Leaflet OpenStreetMap donor density map)
+  - components/StudentBloodUpdate.tsx (blood profile & location editor used in StudentPortal)
+  - components/LocationPickerMap.tsx (map pin picker used inside StudentBloodUpdate)
+  - components/BloodDonationAdmin.tsx (admin CRUD for campaigns, donation claims, donors, banner slides)
+- SQL Files:
+  - blood_banner_slides_setup.sql
+  - blood_campaigns_donations.sql
+  - blood_campaigns_donations_update.sql
+  - blood_search_update.sql
+- Express/Server `/api/*` routes for blood/donors: NONE (all reads/writes go directly to Supabase client).
+- Types: types.ts (`Student` interface), inline `BloodCampaign` and `BloodDonation` interfaces in pages/BloodSearch.tsx.
+
+Page Structure (Exact Top-to-Bottom Order):
+[Always visible]
+1. Header bar — STATIC ("AHC BLOOD FINDER", logo, "ওয়েবসাইটে ফিরুন" -> /)
+2. <BloodSlider /> — DB (`blood_banner_slides`) with 2 static Unsplash fallback slides + fullscreen zoom/download modal
+3. Sticky 4-tab navigation bar — STATIC
+   - রক্ত খুঁজুন (search)
+   - রক্তদাতা হোন (my-donations; shows green check badge if loggedInStudent)
+   - লিডারবোর্ড (campaigns; shows pulsing emerald dot if activeCampaign exists)
+   - গাইডলাইন (guidelines)
+4. Hero banner — STATIC ("রক্তদান জীবনদান", "আপনার এক ফোঁটা রক্ত, বাঁচাতে পারে একটি জীবন।")
+
+[Tab 1: রক্ত খুঁজুন ('search')]
+5. Stats summary (2 cards) — DB-derived (`students`: total registered donors & eligible donors)
+6. Search & filter panel — CLIENT-SIDE over `students` (text search, location search, availability select, 8 blood group pills + "সকল গ্রুপ", "ফিল্টার রিসেট", live result counter)
+7. Donor profile cards grid — DB (`students`), initially shows first 4 cards + toggle button ("আরও X জনের প্রোফাইল কার্ড দেখুন" / "কম দেখুন")
+8. Monthly Donation Activity AreaChart (recharts) — DB-derived (`blood_donations` approved + `students.last_donation_date`)
+9. <DonorMap /> (Leaflet map + density circles + marker popups) — DB (`students` + preset static area coordinates)
+10. Motivational Quran & Hadith cards (2 cards) — STATIC
+
+[Tab 2: লিডারবোর্ড ('campaigns')]
+11. Active campaign main banner — DB (`blood_campaigns` where `is_active = true`)
+12. Campaign duration card — DB (`start_date`, `end_date`)
+13. Campaign description/rules card — DB (`description`, conditional)
+14. Campaign prizes grid — DB (`prize_images` JSONB array, conditional; opens Prize Image Modal on click)
+15. Live Leaderboard podium (Top 3 + confetti button on 1st place) & Remaining list (4th+) — DB-derived (`students` + approved `blood_donations`)
+16. Overall Leaderboard (all-time `students.total_donations > 0`) — DB (`students`)
+17. Past/ended campaigns list (`is_active = false`) — DB (`blood_campaigns`)
+18. Prize Image Popup Modal — triggered when clicking any prize card with `image_url`
+
+[Tab 3: রক্তদাতা হোন ('my-donations')]
+19. Motivational Quran & Hadith banner — STATIC
+20. If NOT logged in: Inline Student Login form (roll, session, password) — DB (`students`)
+21. If logged in:
+    - Logged-in Student Profile Overview card + "প্রোফাইল এডিট" link (/student-portal/edit/blood) + "লগআউট"
+    - Social Share Card Generator (hidden 640x360 HTML card rendered to PNG via `html-to-image`) — LOCAL/CLIENT
+    - "নতুন রক্তদান সাবমিট (ক্লেম) করুন" form — DB (`blood_donations` INSERT)
+    - "আমার রক্তদানের আবেদনসমূহ ও স্থিতি" history list — DB (`blood_donations` filtered by `student_roll`)
+
+[Tab 4: গাইডলাইন ('guidelines')]
+22. রক্ত সামঞ্জস্যতা ক্যালকুলেটর (Blood Compatibility Calculator) — STATIC logic
+23. কারা রক্ত দিতে পারবেন? (Eligibility) — STATIC
+24. কারা রক্ত দিতে পারবেন না? (Permanent & Temporary Disqualification) — STATIC
+25. রক্তদানের চমৎকার স্বাস্থ্যগত উপকারিতা (4 cards) — STATIC
+26. রক্তদানের পূর্বে করণীয় & রক্তদানের পরবর্তী যত্ন (2 cards) — STATIC
+27. কুসংস্কার ও ভ্রান্ত ধারণা বনাম সঠিক বৈজ্ঞানিক তথ্য (Myths vs Facts) — STATIC
+28. জরুরি ব্লাড ব্যাংক ও হটলাইন যোগাযোগ (2 cards) — STATIC
+
+--------------------------------------------------------------------------------
+2) Database Schema, RLS, Storage & Queries
+--------------------------------------------------------------------------------
+Note: Tables `blood_donors`, `blood_requests`, and `blood_banks` DO NOT EXIST.
+Donors are stored in the existing `students` table.
+
+A. Table: `students` (donor directory + login)
+- CREATE TABLE SQL file for `students`: NOT FOUND in repo.
+- Blood-related ALTER migration (blood_search_update.sql):
+  - last_donation_date: DATE
+  - total_donations: INTEGER DEFAULT 0
+  - willing_to_donate: BOOLEAN DEFAULT true
+  - hide_phone: BOOLEAN DEFAULT false
+- Additional fields from types.ts / StudentPortal.tsx used on BloodSearch:
+  - id: number (BIGINT/serial)
+  - roll: string
+  - name: string
+  - father_name: string
+  - mother_name?: string
+  - session: string
+  - current_year?: number
+  - mobile?: string
+  - blood_group?: string
+  - availability_status?: string ('available' | 'out_of_city' | 'sick')  -- NOTE: code gracefully retries without this column if missing in DB
+  - image_url?: string
+  - address_present?: string
+  - address_perm?: string
+  - location_lat?: number  -- NOTE: gracefully retries without if missing
+  - location_lng?: number  -- NOTE: gracefully retries without if missing
+  - password?: string (default fallback in code: `${loginRoll}24` when DB `password` is empty/null)
+- RLS policies for `students`: NOT DEFINED in repo `.sql` files (verify in Supabase Dashboard; public anon client performs SELECT & UPDATE).
+
+B. Table: `blood_banner_slides` (blood_banner_slides_setup.sql)
+- id: UUID DEFAULT gen_random_uuid() PRIMARY KEY
+- image_url: TEXT NOT NULL
+- title: TEXT
+- created_at: TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+- RLS:
+  - "Public Read Blood Slides": FOR SELECT USING (true)
+  - "Admin All Blood Slides":  FOR ALL USING (true)
+
+C. Table: `blood_campaigns` (blood_campaigns_donations.sql + blood_campaigns_donations_update.sql)
+- id: UUID DEFAULT gen_random_uuid() PRIMARY KEY
+- title: TEXT NOT NULL
+- start_date: DATE NOT NULL
+- end_date: DATE NOT NULL
+- is_active: BOOLEAN DEFAULT true
+- description: TEXT
+- prize_images: JSONB DEFAULT '[]'::jsonb   (array of `{ title: string, image_url: string }`)
+- created_at: TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+- Note: legacy `prizes` column was dropped in blood_campaigns_donations_update.sql.
+- RLS:
+  - "Public Read Campaigns": FOR SELECT USING (true)
+  - "Admin All Campaigns":   FOR ALL USING (true)
+
+D. Table: `blood_donations` (blood_campaigns_donations.sql)
+- id: UUID DEFAULT gen_random_uuid() PRIMARY KEY
+- student_id: BIGINT (comment: Links to students.id; note: BloodSearch submit payload omits student_id!)
+- student_roll: TEXT NOT NULL
+- student_name: TEXT NOT NULL
+- student_session: TEXT NOT NULL
+- donation_date: DATE NOT NULL
+- location: TEXT NOT NULL
+- proof_details: TEXT
+- certificate_url: TEXT  (stores base64 Data URL string from FileReader.readAsDataURL, NOT a storage URL)
+- status: TEXT DEFAULT 'pending'  ('pending' | 'approved' | 'rejected')
+- rejection_reason: TEXT
+- verified_at: TIMESTAMP WITH TIME ZONE
+- campaign_id: UUID REFERENCES blood_campaigns(id) ON DELETE SET NULL
+- created_at: TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+- RLS:
+  - "Public Read Donations":     FOR SELECT USING (true)
+  - "Student Insert Donations":  FOR INSERT WITH CHECK (true)
+  - "Admin All Donations":       FOR ALL USING (true)
+
+Storage Bucket / Cloudinary / `site_settings`:
+- Supabase Storage bucket: NONE used in BloodSearch, BloodSlider, or BloodDonationAdmin.
+- Cloudinary upload: NONE used in BloodSearch / BloodSlider / StudentBloodUpdate / BloodDonationAdmin.
+- `certificate_url` proof images are stored as raw base64 data URLs inside the `blood_donations.certificate_url` column.
+- `site_settings` keys used by Blood Search: NONE.
+
+Exact Supabase Queries (Direct Client Calls — No `/api/...` routes):
+1. Donors fetch (BloodSearch.tsx:380):
+   supabase.from('students').select('*')
+   (No filter, no limit; client filters `if (!s.blood_group) return false` and sorts by `parseInt(roll) || 0` ascending.)
+2. Blood banner slides (BloodSlider.tsx:26):
+   supabase.from('blood_banner_slides').select('*').order('created_at', { ascending: false })
+3. Campaigns (BloodSearch.tsx:434):
+   supabase.from('blood_campaigns').select('*').order('created_at', { ascending: false })
+4. Donations / claims (BloodSearch.tsx:454):
+   supabase.from('blood_donations').select('*').order('created_at', { ascending: false })
+5. Inline student login (BloodSearch.tsx:340):
+   supabase.from('students').select('*').eq('roll', loginRoll).eq('session', loginSession).maybeSingle()
+6. Availability status update (BloodSearch.tsx:577):
+   supabase.from('students').update({ availability_status: status }).eq('id', loggedInStudent.id)
+7. Donation claim submit (BloodSearch.tsx:536):
+   supabase.from('blood_donations').insert([newClaim]).select()
+8. Blood profile update (StudentPortal.tsx:321, from StudentBloodUpdate):
+   supabase.from('students').update(updatePayload).eq('roll', student.roll).eq('session', student.session)
+   (Retries without `availability_status`, `location_lat`, `location_lng` if DB reports missing columns.)
+
+User-Facing WRITE/SUBMIT Forms:
+1. Inline Student Login (`handleInlineLogin`):
+   - Fields: `roll` (text, required), `session` (select, required, default `'24-25'`), `password` (password, required).
+   - Check: `(data.password && data.password === loginPassword) || (!data.password && loginPassword === loginRoll + '24')`.
+   - Stores entire student object in localStorage key `studentAuth`.
+2. New Donation Claim Form (`handleClaimSubmit`):
+   - Required: `donation_date` (date), `location` (text, hospital/place).
+   - Optional: `proof_details` (text: receipt/bag ID/reference), `campaign_id` (select from `campaigns`, empty -> undefined), `certificate_url` (file `accept="image/*"`, converted to base64).
+   - Auto-populated payload sent to `blood_donations`:
+     {
+       student_roll: loggedInStudent.roll,
+       student_name: loggedInStudent.name,
+       student_session: loggedInStudent.session,
+       donation_date: claimDate,
+       location: claimLocation,
+       proof_details: claimProof,
+       certificate_url: claimImage || undefined,
+       status: 'pending',
+       campaign_id: claimCampaignId || undefined
+     }
+   - Duplicate / rate-limit check: NONE in code.
+   - Offline fallback: if Supabase insert fails, saves claim locally with `id: 'temp-' + Date.now()` in `ahc_blood_donations`.
+3. Quick Availability Status Selector (on donor's own card only when `loggedInStudent.id === s.id`):
+   - Options: `'available'`, `'out_of_city'`, `'sick'`.
+   - Updates `students.availability_status` and syncs `localStorage.studentAuth`.
+4. Full Blood Profile Edit (StudentPortal -> `/student-portal/edit/blood`, `StudentBloodUpdate.tsx`):
+   - Fields: `blood_group` (select), `mobile` (text), `address_present` (text), `location_lat` & `location_lng` (from `LocationPickerMap`), `last_donation_date` (date), `total_donations` (number min 0), `willing_to_donate` (select yes/no -> boolean), `availability_status` (select: `available` / `out_of_city` / `sick`), `hide_phone` (select yes/no -> boolean).
+   - Note: There is NO public "রক্তের আবেদন / Blood Request" form and NO donor self-registration form separate from `students` accounts. No report/verify button for regular users (admin verifies in `BloodDonationAdmin`).
+
+Offline Caching / `localStorage` Keys:
+- `studentAuth`                — logged-in student JSON object
+- `ahc_blood_campaigns`        — cached `BloodCampaign[]`
+- `ahc_blood_donations`        — cached `BloodDonation[]` (also fallback queue for failed inserts)
+- `ahc_student_live_locations` — cached map `{ "${roll}_${session}": { lat, lng, address } }` merged onto `students` if DB coords are null/missing
+
+--------------------------------------------------------------------------------
+3) Search, Filter, Sort, Eligibility & Privacy Logic
+--------------------------------------------------------------------------------
+Blood Group Options (exact strings):
+['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
+- Normalization (`cleanBg` / `cleanBlood`): trims, uppercases, and maps English/Bengali variants:
+  - 'A POSITIVE' | 'A+VE' | 'এ+' | 'এ পজিটিভ'   -> 'A+'
+  - 'B POSITIVE' | 'B+VE' | 'বি+' | 'বি পজিটিভ' -> 'B+'
+  - 'O POSITIVE' | 'O+VE' | 'ও+' | 'ও পজিটিভ'   -> 'O+'
+  - 'AB POSITIVE' | 'AB+VE' | 'এবি+' | 'এবি পজিটিভ' -> 'AB+'
+  - 'A NEGATIVE' | 'A-VE' | 'এ-' | 'এ নেগেটিভ'   -> 'A-'
+  - 'B NEGATIVE' | 'B-VE' | 'বি-' | 'বি নেগেটিভ' -> 'B-'
+  - 'O NEGATIVE' | 'O-VE' | 'ও-' | 'ও নেগেটিভ'   -> 'O-'
+  - 'AB NEGATIVE' | 'AB-VE' | 'এবি-' | 'এবি নেগেটিভ' -> 'AB-'
+
+Search Inputs & Filters (all client-side AND logic):
+1. Main search input (`searchTerm`): matches `donorBg === queryBg` (if query is a blood group), OR substring (case-insensitive) of `name`, `roll`, `address_present`, `address_perm`, `session`, `donorBg`, `blood_group`, or `mobile`.
+2. Location search input (`locationSearch`): matches substring of `address_present` OR `address_perm`.
+3. Blood group pill filter (`bloodFilter`): `''` (সকল গ্রুপ) or one of the 8 blood groups.
+4. Availability dropdown (`availabilityFilter`):
+   - `'all'`       -> "সকল ডোনার স্ট্যাটাস" (all donors with `blood_group`)
+   - `'available'` -> "প্রস্তুত (Available)" (`eligible && (availability_status === 'available' || !availability_status)`)
+   - `'eligible'`  -> "রক্তদানে সক্ষম (৩ মাস অতিক্রান্ত)" (`eligible === true`)
+- NOT present: no department filter, no role/type filter (student/teacher/staff/external), no district/upazila dropdown, no dedicated session filter dropdown (session only matches via main text search).
+- Sorting:
+  - Donors list: `parseInt(roll) || 0` ascending (done once after fetch).
+  - Leaderboard (`getLeaderboardData`): highest `count` first; tie-breaker is most recent `lastDate` first.
+  - Note on leaderboard merging: seeds from `allStudents` (`total_donations` / `last_donation_date`), then merges `donations` where `status === 'approved'` (adds missing rolls with `count: 1`, and updates `lastDate` if claim date is newer — does NOT double-increment existing students' `count`).
+
+Donation Eligibility / Cooldown Calculation:
+- EXACT threshold in code: **120 days** (`date.setDate(date.getDate() + 120)`).
+  (Discrepancy note: UI copy says "৩ মাস অতিক্রান্ত" in 2 filter/stat labels, while eligibility rules say "৩ থেকে ৪ মাসের মধ্যে (১২০ দিন)" and the actual formula is strictly 120 days.)
+- Formula:
+  getNextDonationDate(lastDate):
+    if (!lastDate) return null
+    date = new Date(lastDate)
+    date.setDate(date.getDate() + 120)
+    return date
+
+  isEligibleToDonate(lastDate, willing):
+    if (willing === false) return false
+    if (!lastDate) return true
+    nextDate = getNextDonationDate(lastDate)
+    if (!nextDate) return true
+    return new Date() >= nextDate
+- Display strings on donor card:
+  - Last donation null/empty: "কখনো দেননি"
+  - Next eligible null/empty: "যেকোনো সময়"
+  - Medical status eligible: "রক্তদানে সক্ষম" (green dot & text)
+  - Medical status not eligible: "এখন দিতে পারবেন না" (red dot & text)
+  - Note: Does NOT display "কত দিন বাকি" countdown days.
+
+Phone / Contact Privacy & Donor Card Actions:
+- Donor card checks `s.hide_phone`:
+  - If `false`/falsy: shows single button "কল করুন" -> `tel:${s.mobile}` (NO SMS, NO WhatsApp, NO Facebook, NO copy button on public donor cards).
+  - If `true`: replaces phone button with `<AdminContact />` box:
+    - Text: "মোবাইল নাম্বার হাইড করা আছে। যোগাযোগ করতে এডমিনকে কল করুন:"
+    - Call admin: "কল করুন" -> `tel:01735757133`
+    - WhatsApp admin: "হোয়াটসঅ্যাপ" -> `https://wa.me/+8801735757133`
+- Privacy caveat in web code: `components/DonorMap.tsx` popup renders `loc.mobile` directly WITHOUT checking `hide_phone` — recommend enforcing `hide_phone` in Android map popups too!
+
+Top Summary Counters (Search tab):
+1. "মোট নিবন্ধিত রক্তদাতা" — `allStudents.filter(s => s.blood_group).length` ("জন")
+2. "রক্ত দিতে প্রস্তুত (সুস্থ ও ৩ মাস অতিক্রান্ত)" — `allStudents.filter(s => s.blood_group && isEligibleToDonate(s.last_donation_date, s.willing_to_donate)).length` ("জন")
+(Per-blood-group count cards are NOT displayed.)
+
+--------------------------------------------------------------------------------
+4) Non-Database / Static Data & Features
+--------------------------------------------------------------------------------
+Blood Compatibility Calculator (BloodSearch.tsx, Guidelines tab):
+- Can Give (donor -> recipient):
+  - O+  -> O+, A+, B+, AB+
+  - O-  -> O+, O-, A+, A-, B+, B-, AB+, AB-   [Banner: "সার্বজনীন রক্তদাতা (Universal Donor)"]
+  - A+  -> A+, AB+
+  - A-  -> A+, A-, AB+, AB-
+  - B+  -> B+, AB+
+  - B-  -> B+, B-, AB+, AB-
+  - AB+ -> AB+                                [Banner: "সার্বজনীন রক্তগ্রহীতা (Universal Recipient)"]
+  - AB- -> AB+, AB-
+- Can Receive (recipient <- donor):
+  - O+  <- O+, O-
+  - O-  <- O-
+  - A+  <- A+, A-, O+, O-
+  - A-  <- A-, O-
+  - B+  <- B+, B-, O+, O-
+  - B-  <- B-, O-
+  - AB+ <- O+, O-, A+, A-, B+, B-, AB+, AB-
+  - AB- <- AB-, A-, B-, O-
+- Helper notes:
+  - O+ give: "O+ ব্যক্তি শুধুমাত্র পজিটিভ রক্তের গ্রুপের ব্যক্তিদের রক্ত দিতে পারেন।"
+  - A+ give: "A+ ব্যক্তি শুধুমাত্র A+ এবং AB+ রোগীদের রক্ত দিতে পারেন।"
+  - B+ give: "B+ ব্যক্তি শুধুমাত্র B+ এবং AB+ রোগীদের রক্ত দিতে পারেন।"
+  - AB+ give: "AB+ ব্যক্তি শুধুমাত্র অন্য AB+ গ্রুপের রোগীকে রক্ত দিতে পারেন।"
+  - A-/B-/AB- give: "নেগেটিভ রক্তের গ্রুপ সাধারণত পজিটিভ ও নেগেটিভ উভয় গ্রুপকেই দিতে পারে।"
+  - O+/O- receive: "O গ্রুপের রোগীরা শুধুমাত্র O গ্রুপের রক্তই গ্রহণ করতে পারেন।"
+  - A+/A- receive: "A গ্রুপের রোগীরা শুধুমাত্র A এবং O গ্রুপের রক্ত নিতে পারেন।"
+  - B+/B- receive: "B গ্রুপের রোগীরা শুধুমাত্র B এবং O গ্রুপের রক্ত নিতে পারেন।"
+  - AB- receive: "AB- রোগীরা নেগেটিভ সব গ্রুপ (AB-, A-, B-, O-) থেকে রক্ত নিতে পারেন।"
+
+Emergency Blood Banks & Helplines (Hardcoded in Guidelines tab):
+1. "রেড ক্রিসেন্ট ব্লাড ব্যাংক (বগুড়া)" — "ফোন: ০১৭১২-৩৪৫৬৭৮ / ০৫১-৬৪৪৪৫"
+2. "শহীদ জিয়াউর রহমান মেডিকেল ব্লাড ব্যাংক" — "জরুরি হটলাইন: ১৬২৬৩ (স্বাস্থ্য বাতায়ন)"
+(Note: No ambulance list, no websites/links for these banks, only plain text.)
+
+Dropdown Lists:
+- Inline Login `session` options:
+  - '24-25' -> "২৪-২৫ সেশন" (default)
+  - '23-24' -> "২৩-২৪ সেশন"
+  - '22-23' -> "২২-২৩ সেশন"
+  - '21-22' -> "২১-২২ সেশন"
+  - '20-21' -> "২০-২১ সেশন"
+- Availability options:
+  - 'available'   -> "Available (রক্তদানের জন্য প্রস্তুত)" / "প্রস্তুত"
+  - 'out_of_city' -> "Out of City (শহরের বাইরে আছেন)" / "শহরের বাইরে"
+  - 'sick'        -> "Sick (অসুস্থ বা অনুপযুক্ত)" / "অসুস্থ"
+- Departments / districts / genders dropdowns: NONE (DonorMap uses a static lookup dictionary `AREA_COORDINATES` for 26 Bogura/nearby district keywords centered at `[24.8510, 89.3700]`, plus 6 fallback points around AHC campus).
+
+Guidelines / Health Tips / Myths Copy (Bengali):
+- Eligibility ("কারা রক্ত দিতে পারবেন? (যোগ্যতার শর্তাবলি)"):
+  1. বয়স ১৮ থেকে ৬০ বছরের মধ্যে হতে হবে।
+  2. ওজন কমপক্ষে ৫০ কেজি (পুরুষ) এবং ৪৫ কেজি (মহিলা) হতে হবে।
+  3. শারীরিক ও মানসিকভাবে সম্পূর্ণ সুস্থ ও রোগমুক্ত হতে হবে।
+  4. হিমোগ্লোবিন লেভেল স্বাভাবিক (পুরুষদের ১২.৫ এবং মহিলাদের ১১.৫ g/dL) থাকা আবশ্যক।
+  5. বিগত ৩ থেকে ৪ মাসের মধ্যে (১২০ দিন) রক্তদান করেননি এমন ব্যক্তি।
+- Disqualification ("কারা রক্ত দিতে পারবেন না? (অযোগ্যতার কারণ)"):
+  - স্থায়ীভাবে অক্ষম (Permanent):
+    - হেপাটাইটিস বি বা সি, এইচআইভি (AIDS), সিফিলিস আক্রান্ত রোগী।
+    - অনিয়ন্ত্রিত ডায়াবেটিস, গুরুতর হৃদরোগ বা কিডনি জটিলতা।
+    - ক্যান্সার বা দীর্ঘমেয়াদি রক্তসংক্রান্ত ব্যাধি।
+  - সাময়িকভাবে স্থগিত (Temporary):
+    - সাম্প্রতিক ৬ মাসের মধ্যে ট্যাটু/পিয়ার্সিং করানো ব্যক্তি।
+    - অ্যান্টিবায়োটিক সেবন করছেন (কোর্স শেষ হওয়ার ১৪ দিন পর্যন্ত)।
+    - গর্ভবতী বা দুগ্ধদানকারী মা এবং পিরিয়ড চলাকালীন সময়।
+- Health Benefits ("রক্তদানের চমৎকার স্বাস্থ্যগত উপকারিতা"):
+  - হৃদরোগের ঝুঁকি হ্রাস: নিয়মিত রক্তদানে রক্তে অতিরিক্ত আয়রনের মাত্রা নিয়ন্ত্রণে থাকে, যা হার্ট অ্যাটাক ও স্ট্রোকের ঝুঁকি অনেক কমায়।
+  - নতুন লোহিত রক্তকণিকা তৈরি: রক্তদানের পর অস্থিমজ্জা সচল হয়ে ওঠে এবং দ্রুত নতুন, তাজা লোহিত রক্তকণিকা গঠন শুরু করে।
+  - বিনামূল্যে হেলথ চেকআপ: রক্তদানের সময় বিনামূল্যে রক্তচাপ, হিমোগ্লোবিন এবং ৫টি মারাত্মক সংক্রামক রোগের স্ক্রিনিং টেস্ট হয়ে যায়।
+  - মানসিক তৃপ্তি ও আনন্দ: একটি জীবনের প্রাণ রক্ষা করার মাধ্যমে যে মানসিক তৃপ্তি ও আত্মিক সুখ পাওয়া যায়, তা অমূল্য।
+- Before Donation ("রক্তদানের পূর্বে করণীয়"):
+  - পূর্বের রাতে অন্তত ৬-৮ ঘণ্টা ভালো ঘুম নিশ্চিত করুন।
+  - রক্তদানের ২-৩ ঘণ্টা আগে পর্যাপ্ত পুষ্টিকর খাবার গ্রহণ করুন (খালি পেটে দেবেন না)।
+  - প্রচুর পানি ও তরল জাতীয় খাবার পান করুন।
+- After Donation ("রক্তদানের পরবর্তী যত্ন"):
+  - রক্তদানের পর ১০-১৫ মিনিট বিশ্রাম নিন। হঠাৎ দ্রুত উঠে দাঁড়াবেন না।
+  - পরবর্তী ২৪ ঘণ্টার মধ্যে প্রচুর তরল (পানি, জুস, ডাবের পানি) পান করুন।
+  - ভারী ব্যায়াম বা ভারী পরিশ্রম থেকে অন্তত ২৪ ঘণ্টা বিরত থাকুন।
+- Myths vs Facts ("কুসংস্কার ও ভ্রান্ত ধারণা বনাম সঠিক বৈজ্ঞানিক তথ্য"):
+  1. ভ্রান্ত ধারণা: রক্ত দিলে শরীর স্থায়ীভাবে দুর্বল হয়ে যায় বা রোগ প্রতিরোধ ক্ষমতা কমে।
+     সঠিক তথ্য: মানবদেহে সাধারণ প্রয়োজনের অতিরিক্ত রক্ত থাকে। রক্তদানের ২৪-৪৮ ঘণ্টার মধ্যে তরল অংশ এবং ৩ সপ্তাহের মধ্যে লোহিত কণিকা পুরোপুরি পুরণ হয়ে যায়।
+  2. ভ্রান্ত ধারণা: রক্তদানের সময় বিভিন্ন সংক্রামক রোগে আক্রান্ত হওয়ার ভয় থাকে।
+     সঠিক তথ্য: প্রতিটি রক্তদানে একেবারেই নতুন, জীবাণুমুক্ত (Sterilized) ডিসপোজেবল সূচ ও ব্যাগ ব্যবহার করা হয়। ফলে কোনো সংক্রমণের সুযোগ নেই।
+
+Fallback Records:
+- Fallback donor/request records: NONE (shows empty state if DB has no donors).
+- Fallback banner slides (components/BloodSlider.tsx, 2 slides):
+  - Slide 1: Unsplash `photo-1615461066841-6116ecdccd04`, title `"রক্তদান করুন, জীবন বাঁচান - ডিপার্টমেন্ট অফ এরাবিক, রাবি"` [NOTE: leftover template string from another university — replace with AHC Physics text in Android app!]
+  - Slide 2: Unsplash `photo-1536856130955-f28db1d950c1`, title `"মুষ্টিমেয় রক্তদানে একজন মুমূর্ষু রোগী ফিরে পেতে পারে তার নতুন জীবন"`
+  - Auto-slide interval: 5000ms (pauses on hover or when zoom modal is open).
+- Branding quirk note: `pages/BloodSearch.tsx` lines 215/237/240 set `document.title` and meta tags to "রাজশাহী বিশ্ববিদ্যালয়" — leftover template text; use "সরকারি আজিজুল হক কলেজ, বগুড়া (AHC Physics)" in Android app.
+
+--------------------------------------------------------------------------------
+5) Static Bengali/English UI Copy & Visual Conventions
+--------------------------------------------------------------------------------
+Header & Hero:
+- Header title: "AHC BLOOD FINDER"
+- Header subtitle: "শিক্ষার্থী ও কলেজের রক্তদান অনুসন্ধান প্ল্যাটফর্ম"
+- Back link: "ওয়েবসাইটে ফিরুন" / mobile: "ফিরুন"
+- Hero pill: "রক্তদান জীবনদান"
+- Hero heading: "আপনার এক ফোঁটা রক্ত, বাঁচাতে পারে একটি জীবন।"
+- Hero subtitle: "রক্তদানের মাধ্যমে আপনি শুধু একটি জীবন বাঁচাচ্ছেন না, বরং মানবতার এক অনন্য দৃষ্টান্ত স্থাপন করছেন। আজই রক্তদাতা হিসেবে রেজিস্ট্রেশন করুন অথবা প্রয়োজনে রক্ত খুঁজুন।"
+
+Search / Filter / Empty / Loading Labels:
+- Search placeholder: "নাম, রোল বা মোবাইল দিয়ে খুঁজুন..."
+- Location placeholder: "ঠিকানা/এলাকা (যেমন: হল/শহর)..."
+- Blood group filter label: "ব্লাড গ্রুপ:" | "সকল গ্রুপ"
+- Reset button: "ফিল্টার রিসেট"
+- Result counter: "রিয়েল-টাইমে ফিল্টারকৃত রক্তদাতা: {N} জন" | badge: "নির্বাচিত গ্রুপ: {bloodFilter}"
+- Section heading: "নিবন্ধিত রক্তদাতাগণ" | badge: "প্রদর্শন: প্রথম ৪ জন" / "সকল ({N})"
+- Loading: "তথ্য লোড করা হচ্ছে..." (BloodSlider: "স্লাইডার ব্যানার লোড হচ্ছে...")
+- Empty donors: "কোন রক্তদাতা পাওয়া যায়নি" / "অন্য কোন গ্রুপ, স্থান বা নাম দিয়ে সন্ধান করার চেষ্টা করুন।"
+- Empty leaderboard: "এখনো কোনো রক্তদান অনুমোদিত হয়নি" / "চলতি ক্যাম্পেইনে কোনো রক্তদান এখনো সাবমিট বা এপ্রুভ করা হয়নি। দান করে প্রথম রক্তদাতা হিসেবে লিডারবোর্ডে উঠে আসুন!" / CTA: "রক্তদান আবেদন করুন"
+- No active campaign: "কোনো ক্যাম্পেইন চলমান নেই"
+- Empty claim history: "আপনি এখনো কোনো রক্তদানের আবেদন সাবমিট করেননি।"
+
+Messages / Alerts / Validation:
+- Login wrong password: "পাসওয়ার্ডটি সঠিক নয়।"
+- Login student not found: "কোনো শিক্ষার্থী খুঁজে পাওয়া যায়নি। রোল বা সেশন যাচাই করুন।"
+- Login error: "লগইন করতে সমস্যা হয়েছে: {msg}"
+- Availability update success/error (alert): "আপনার এভেইলেবিলিটি স্ট্যাটাস আপডেট করা হয়েছে!" / "স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে।"
+- Claim missing required fields: "দয়া করে রক্তদানের তারিখ এবং হাসপাতাল/স্থানের নাম প্রদান করুন।"
+- Claim submit success (Supabase): "আপনার রক্তদানের আবেদনটি সফলভাবে জমা হয়েছে। এডমিনের অনুমোদনের পর এটি আপডেট হবে।"
+- Claim submit fallback (local): "আপনার রক্তদানের আবেদনটি জমা হয়েছে (স্থানীয় স্টোরেজে সংরক্ষিত)। এডমিন অনুমোদন চেক করবেন।"
+- Claim status badges:
+  - approved: "অনুমোদিত" (green)
+  - pending:  "যাচাইাধীন (Pending)" (yellow)
+  - rejected: "বাতিলকৃত" (red; shows "প্রত্যাখ্যানের কারণ: {rejection_reason}")
+- Share card button: "শেয়ার কার্ড ডাউনলোড করুন" / generating: "শেয়ার কার্ড তৈরি হচ্ছে..."
+- Share card header: "রক্তদাতা সম্মাননা" / "সরকারি আজিজুল হক কলেজ, বগুড়া"
+
+Color & Badge Conventions:
+- Blood group badge (donor card avatar overlay): uniform red gradient (`from-red-600 to-red-700`, white text). No distinct color per blood group or rare-group special badge (`AB-`, `O-`, etc. do NOT have a separate "rare" badge).
+- Top border bar on donor card:
+  - Eligible: green (`bg-green-500`)
+  - Not eligible: red (`bg-red-500`)
+- Availability status colors:
+  - available (প্রস্তুত): green (`text-green-500` / `bg-green-500`)
+  - out_of_city (শহরের বাইরে): amber (`text-amber-500` / `bg-amber-500`)
+  - sick (অসুস্থ): red (`text-red-500` / `bg-red-500`)
+- Verified donor badge (shown unconditionally on EVERY donor card in `BloodSearch.tsx`):
+  - Label: "যাচাইকৃত" (title: "যাচাইকৃত রক্তদাতা (Verified Department Donor)"), blue pill (`bg-blue-50 text-blue-600 border-blue-200/60`) with `ShieldCheck`.
+- Total donations tier badges (`renderBadge(totalDonations)`):
+  - >= 10: "গোল্ড" (yellow: `bg-yellow-400 text-yellow-900`, title: "গোল্ড ডোনার")
+  - >= 5:  "সিলভার" (slate: `bg-slate-300 text-slate-800`, title: "সিলভার ডোনার")
+  - >= 3:  "ব্রোঞ্জ" (amber: `bg-amber-600 text-white`, title: "ব্রোঞ্জ ডোনার")
+  - < 3:   none

@@ -291,7 +291,7 @@ private fun normalizeHtmlPreservingMath(raw: String): String {
     // Protect math segments with unique placeholders before HTML cleanup
     val mathPlaceholders = mutableListOf<String>()
     val mathPattern = Regex(
-        """(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\]|\\begin\{(equation\*?|align\*?|gather\*?|displaymath|cases)\}[\s\S]*?\\end\{\2\}|\\\([\s\S]*?\\\)|(?<![\\$])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\$))"""
+        """(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\begin\{(equation\*?|align\*?|gather\*?|displaymath|cases)\}[\s\S]*?\\end\{\2\}|\\\([\s\S]*?\\\)|(?<![\\$])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\$))"""
     )
     var work = mathPattern.replace(unified) { m ->
         val idx = mathPlaceholders.size
@@ -372,14 +372,14 @@ fun stripMarkdownMarks(raw: String): String {
     var text = normalizeHtmlPreservingMath(raw)
     // Convert block/inline math to crisp Unicode text for previews
     text = text.replace(Regex("""\$\$([\s\S]*?)\$\$""")) { m -> " ${latexToPlainText(m.groupValues[1])} " }
-    text = text.replace(Regex("""\\\[([\s\S]*?)\\]""")) { m -> " ${latexToPlainText(m.groupValues[1])} " }
+    text = text.replace(Regex("""\\\[([\s\S]*?)\\\]""")) { m -> " ${latexToPlainText(m.groupValues[1])} " }
     text = text.replace(Regex("""\\\(([\s\S]*?)\\\)""")) { m -> latexToPlainText(m.groupValues[1]) }
     text = text.replace(Regex("""(?<![\\$])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\$)""")) { m ->
         latexToPlainText(m.groupValues[1])
     }
     text = text.replace(Regex("""```[a-zA-Z0-9_-]*\n?([\s\S]*?)```""")) { m -> m.groupValues[1].trim() }
-    text = text.replace(Regex("""!\[([^]]*)]\([^)]+\)"""), "$1")
-    text = text.replace(Regex("""\[([^]]+)]\([^)]+\)"""), "$1")
+    text = text.replace(Regex("""!\[([^\]]*)\]\([^)]+\)"""), "$1")
+    text = text.replace(Regex("""\[([^\]]+)\]\([^)]+\)"""), "$1")
     text = text.replace(Regex("""\u0001(?:SUP|SUB)([^\u0001]*)\u0001/(?:SUP|SUB)"""), "$1")
     text = text.lines().joinToString("\n") { line ->
         line.trimStart()
@@ -502,9 +502,10 @@ private fun parseNewsMarkdownBlocks(raw: String): List<NewsBlock> {
     val bulletRegex = Regex("""^\s*[-*+•]\s+(.+)$""")
     val numberedRegex = Regex("""^\s*([\d০-৯]+)[.)]\s+(.+)$""")
     val quoteRegex = Regex("""^\s*>\s?(.*)$""")
-    val imageRegex = Regex("""^!\[([^]]*)]\((https?://[^)\s]+|/[^)\s]+)\)\s*$""")
+    val imageRegex = Regex("""^!\[([^\]]*)\]\((https?://[^)\s]+|/[^)\s]+)\)\s*$""")
     val dividerRegex = Regex("""^\s*([-*_])\1{2,}\s*$""")
     val tableSepRegex = Regex("""^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$""")
+    val envOpenRegex = Regex("""^\\begin\{(equation\*?|align\*?|gather\*?|displaymath|cases)\}""")
 
     var idx = 0
     while (idx < lines.size) {
@@ -601,7 +602,7 @@ private fun parseNewsMarkdownBlocks(raw: String): List<NewsBlock> {
         }
 
         // Block math: \begin{equation|align|gather|displaymath|cases} ... \end{...}
-        val envOpen = Regex("""^\\begin\{(equation\*?|align\*?|gather\*?|displaymath|cases)}""").find(trimmed)
+        val envOpen = envOpenRegex.find(trimmed)
         if (envOpen != null) {
             flushParagraph()
             val envName = envOpen.groupValues[1]
@@ -1141,7 +1142,7 @@ private fun unwrapMathDelimiters(raw: String): String {
     if (s.startsWith("""\[""") && s.endsWith("""\]""") && s.length >= 4) s = s.substring(2, s.length - 2).trim()
     if (s.startsWith("""\(""") && s.endsWith("""\)""") && s.length >= 4) s = s.substring(2, s.length - 2).trim()
     if (s.startsWith("$") && s.endsWith("$") && s.length >= 2) s = s.substring(1, s.length - 1).trim()
-    val eqEnv = Regex("""^\\begin\{(equation\*?|align\*?|gather\*?|displaymath)}([\s\S]*?)\\end\{\1}$""")
+    val eqEnv = Regex("""^\\begin\{(equation\*?|align\*?|gather\*?|displaymath)\}([\s\S]*?)\\end\{\1\}$""")
     eqEnv.matchEntire(s)?.let { s = it.groupValues[2].trim() }
     // Drop alignment markers that are only layout hints inside align environments
     return s
@@ -1213,7 +1214,7 @@ private fun parseMathNodes(input: String): List<MathNode> {
     }
 
     fun parseEnvironmentRows(body: String): List<List<List<MathNode>>> {
-        val rawRows = body.split(Regex("""\\\\(?:\[[^\]]*])?"""))
+        val rawRows = body.split(Regex("""\\\\(?:\[[^\]]*\])?"""))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
         return rawRows.map { row ->

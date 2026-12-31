@@ -14,8 +14,13 @@ import com.example.data.repository.AcademicRepository
 import com.example.domain.model.AcademicHoliday
 import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.AcademicYear
+import com.example.domain.model.BloodBannerSlideItem
+import com.example.domain.model.BloodCampaignItem
+import com.example.domain.model.BloodDonationItem
+import com.example.domain.model.BloodDonorItem
 import com.example.domain.model.BoguraWeatherInfo
 import com.example.domain.model.BookImageItem
+import com.example.domain.model.CampusLocationItem
 import com.example.domain.model.ClassRoutine
 import com.example.domain.model.ClassScheduleHighlight
 import com.example.domain.model.DayHolidayStatus
@@ -24,17 +29,26 @@ import com.example.domain.model.ExamGalleryItem
 import com.example.domain.model.ExamGroup
 import com.example.domain.model.ExamInfo
 import com.example.domain.model.ExamSubjectItem
+import com.example.domain.model.GoogleHolidayItem
 import com.example.domain.model.HeroSlide
 import com.example.domain.model.HolidayScheduleLogic
+import com.example.domain.model.LeadershipProfileItem
 import com.example.domain.model.NewsArticle
 import com.example.domain.model.Notice
+import com.example.domain.model.PhysicsQuoteItem
+import com.example.domain.model.QuestionExcludedSubjectItem
+import com.example.domain.model.QuestionPaperItem
+import com.example.domain.model.QuestionPaperSubjectItem
+import com.example.domain.model.QuestionSessionItem
 import com.example.domain.model.ScrollingUpdate
+import com.example.domain.model.StaffItem
 import com.example.domain.model.StudyNote
 import com.example.domain.model.SubjectSyllabusItem
 import com.example.domain.model.SyllabusSubjectItem
 import com.example.domain.model.SyncMetadata
 import com.example.domain.model.SyncOutcome
 import com.example.domain.model.SyncStatus
+import com.example.domain.model.TeacherItem
 import com.example.domain.model.UpdateCheckResult
 import com.example.domain.model.UserPreferences
 import com.example.widget.WidgetUpdater
@@ -84,6 +98,20 @@ data class AppUiState(
     val syllabusSubjects: List<SyllabusSubjectItem> = emptyList(),
     val bookImages: List<BookImageItem> = emptyList(),
     val bookListSubjects: List<SubjectSyllabusItem> = emptyList(),
+    val teachers: List<TeacherItem> = emptyList(),
+    val staff: List<StaffItem> = emptyList(),
+    val googleHolidays: List<GoogleHolidayItem> = emptyList(),
+    val questionSessions: List<QuestionSessionItem> = emptyList(),
+    val questionPapers: List<QuestionPaperItem> = emptyList(),
+    val questionPaperSubjects: List<QuestionPaperSubjectItem> = emptyList(),
+    val questionExcludedSubjects: List<QuestionExcludedSubjectItem> = emptyList(),
+    val campusLocations: List<CampusLocationItem> = emptyList(),
+    val leadershipProfiles: List<LeadershipProfileItem> = emptyList(),
+    val physicsQuotes: List<PhysicsQuoteItem> = emptyList(),
+    val bloodDonors: List<BloodDonorItem> = emptyList(),
+    val bloodBannerSlides: List<BloodBannerSlideItem> = emptyList(),
+    val bloodCampaigns: List<BloodCampaignItem> = emptyList(),
+    val bloodDonations: List<BloodDonationItem> = emptyList(),
     val lastSyncToastMessage: String? = null,
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle
 )
@@ -109,7 +137,27 @@ private data class HomeLiveBundle(
     val marqueeDurationSeconds: Int,
     val heroSlides: List<HeroSlide>,
     val holidays: List<AcademicHoliday>,
-    val boguraWeather: BoguraWeatherInfo
+    val boguraWeather: BoguraWeatherInfo,
+    val campusLocations: List<CampusLocationItem>,
+    val leadershipProfiles: List<LeadershipProfileItem>,
+    val physicsQuotes: List<PhysicsQuoteItem>,
+    val bloodDonors: List<BloodDonorItem>,
+    val bloodBannerSlides: List<BloodBannerSlideItem>,
+    val bloodCampaigns: List<BloodCampaignItem>,
+    val bloodDonations: List<BloodDonationItem>
+)
+
+private data class ReferenceCatalogBundle(
+    val syllabusSubjects: List<SyllabusSubjectItem>,
+    val bookImages: List<BookImageItem>,
+    val bookListSubjects: List<SubjectSyllabusItem>,
+    val teachers: List<TeacherItem>,
+    val staff: List<StaffItem>,
+    val googleHolidays: List<GoogleHolidayItem>,
+    val questionSessions: List<QuestionSessionItem>,
+    val questionPapers: List<QuestionPaperItem>,
+    val questionPaperSubjects: List<QuestionPaperSubjectItem>,
+    val questionExcludedSubjects: List<QuestionExcludedSubjectItem>
 )
 
 private data class UiControlBundle(
@@ -154,21 +202,95 @@ class AppViewModel(
     }
 
     private val referenceBundleFlow = combine(
-        repository.observeSyllabusSubjects(),
-        repository.observeBookImages(),
-        repository.observeSubjects()
-    ) { syllabus, books, bookSubjects ->
-        Triple(syllabus, books, bookSubjects)
+        combine(
+            repository.observeSyllabusSubjects(),
+            repository.observeBookImages(),
+            repository.observeSubjects(),
+            repository.observeTeachers(),
+            repository.observeStaff()
+        ) { syllabus, books, bookSubjects, teachers, staff ->
+            ReferenceCatalogBundle(
+                syllabusSubjects = syllabus,
+                bookImages = books,
+                bookListSubjects = bookSubjects,
+                teachers = teachers,
+                staff = staff,
+                googleHolidays = emptyList(),
+                questionSessions = emptyList(),
+                questionPapers = emptyList(),
+                questionPaperSubjects = emptyList(),
+                questionExcludedSubjects = emptyList()
+            )
+        },
+        combine(
+            repository.observeGoogleHolidays(),
+            repository.observeQuestionSessions(),
+            repository.observeQuestionPapers(),
+            repository.observeQuestionPaperSubjects(),
+            repository.observeQuestionExcludedSubjects()
+        ) { gHolidays, qSessions, qPapers, qSubjects, qExcluded ->
+            listOf(gHolidays, qSessions, qPapers, qSubjects, qExcluded)
+        }
+    ) { base, extras ->
+        @Suppress("UNCHECKED_CAST")
+        base.copy(
+            googleHolidays = extras[0] as List<GoogleHolidayItem>,
+            questionSessions = extras[1] as List<QuestionSessionItem>,
+            questionPapers = extras[2] as List<QuestionPaperItem>,
+            questionPaperSubjects = extras[3] as List<QuestionPaperSubjectItem>,
+            questionExcludedSubjects = extras[4] as List<QuestionExcludedSubjectItem>
+        )
     }
 
     private val homeLiveBundleFlow = combine(
-        repository.observeScrollingUpdates(),
-        preferencesRepository.marqueeDurationFlow,
-        repository.observeHeroSlides(),
-        repository.observeHolidays(),
-        preferencesRepository.weatherFlow
-    ) { updates, duration, slides, holidays, weather ->
-        HomeLiveBundle(updates, duration, slides, holidays, weather)
+        combine(
+            repository.observeScrollingUpdates(),
+            preferencesRepository.marqueeDurationFlow,
+            repository.observeHeroSlides(),
+            repository.observeHolidays(),
+            preferencesRepository.weatherFlow
+        ) { updates, duration, slides, holidays, weather ->
+            HomeLiveBundle(
+                scrollingUpdates = updates,
+                marqueeDurationSeconds = duration,
+                heroSlides = slides,
+                holidays = holidays,
+                boguraWeather = weather,
+                campusLocations = emptyList(),
+                leadershipProfiles = emptyList(),
+                physicsQuotes = emptyList(),
+                bloodDonors = emptyList(),
+                bloodBannerSlides = emptyList(),
+                bloodCampaigns = emptyList(),
+                bloodDonations = emptyList()
+            )
+        },
+        combine(
+            repository.observeCampusLocations(),
+            repository.observeLeadershipProfiles(),
+            repository.observePhysicsQuotes()
+        ) { locations, leadership, quotes ->
+            Triple(locations, leadership, quotes)
+        },
+        combine(
+            repository.observeBloodDonors(),
+            repository.observeBloodBannerSlides(),
+            repository.observeBloodCampaigns(),
+            repository.observeBloodDonations()
+        ) { donors, slides, campaigns, donations ->
+            listOf(donors, slides, campaigns, donations)
+        }
+    ) { bundle, extras, blood ->
+        @Suppress("UNCHECKED_CAST")
+        bundle.copy(
+            campusLocations = extras.first,
+            leadershipProfiles = extras.second,
+            physicsQuotes = extras.third,
+            bloodDonors = blood[0] as List<BloodDonorItem>,
+            bloodBannerSlides = blood[1] as List<BloodBannerSlideItem>,
+            bloodCampaigns = blood[2] as List<BloodCampaignItem>,
+            bloodDonations = blood[3] as List<BloodDonationItem>
+        )
     }
 
     private val controlsBundleFlow = combine(
@@ -246,9 +368,23 @@ class AppViewModel(
             examGallery = catalog.examGallery,
             newsArticles = catalog.newsArticles,
             studyNotes = catalog.studyNotes,
-            syllabusSubjects = reference.first,
-            bookImages = reference.second,
-            bookListSubjects = reference.third,
+            syllabusSubjects = reference.syllabusSubjects,
+            bookImages = reference.bookImages,
+            bookListSubjects = reference.bookListSubjects,
+            teachers = reference.teachers,
+            staff = reference.staff,
+            googleHolidays = reference.googleHolidays,
+            questionSessions = reference.questionSessions,
+            questionPapers = reference.questionPapers,
+            questionPaperSubjects = reference.questionPaperSubjects,
+            questionExcludedSubjects = reference.questionExcludedSubjects,
+            campusLocations = homeLive.campusLocations,
+            leadershipProfiles = homeLive.leadershipProfiles,
+            physicsQuotes = homeLive.physicsQuotes,
+            bloodDonors = homeLive.bloodDonors,
+            bloodBannerSlides = homeLive.bloodBannerSlides,
+            bloodCampaigns = homeLive.bloodCampaigns,
+            bloodDonations = homeLive.bloodDonations,
             lastSyncToastMessage = controls.toastMessage,
             updateCheckResult = controls.updateResult
         )
@@ -263,17 +399,19 @@ class AppViewModel(
 
     init {
         viewModelScope.launch {
-            repository.refreshBoguraWeather()
+            runCatching { repository.refreshBoguraWeather() }
         }
         if (repository.isBackendConfigured) {
             viewModelScope.launch {
-                val meta = repository.getGlobalSyncMetadataSnapshot()
-                val isStale = System.currentTimeMillis() - meta.lastSuccessEpochMs > 15 * 60 * 1000L
-                if (meta.lastSuccessEpochMs == 0L || isStale) {
-                    val outcome = repository.syncAll()
-                    WidgetUpdater.updateAllWidgets(getApplication())
-                    if (outcome is SyncOutcome.Error) {
-                        _lastToastMessage.value = outcome.message
+                runCatching {
+                    val meta = repository.getGlobalSyncMetadataSnapshot()
+                    val isStale = System.currentTimeMillis() - meta.lastSuccessEpochMs > 15 * 60 * 1000L
+                    if (meta.lastSuccessEpochMs == 0L || isStale) {
+                        val outcome = repository.syncAll()
+                        runCatching { WidgetUpdater.updateAllWidgets(getApplication()) }
+                        if (outcome is SyncOutcome.Error) {
+                            _lastToastMessage.value = outcome.message
+                        }
                     }
                 }
             }
@@ -299,6 +437,12 @@ class AppViewModel(
 
     fun selectDate(date: LocalDate) {
         _selectedDate.value = date
+    }
+
+    fun loadGoogleHolidaysForMonth(year: Int, month: Int) {
+        viewModelScope.launch {
+            repository.refreshGoogleHolidaysForMonth(year, month)
+        }
     }
 
     fun selectDay(day: DayOfWeek) {

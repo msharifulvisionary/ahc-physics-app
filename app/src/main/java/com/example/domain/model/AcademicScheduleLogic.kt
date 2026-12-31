@@ -108,7 +108,7 @@ object AcademicScheduleLogic {
         return today.plusDays(diff.toLong())
     }
 
-    private fun bengaliMonthName(monthValue: Int): String = when (monthValue) {
+    fun bengaliMonthName(monthValue: Int): String = when (monthValue) {
         1 -> "জানুয়ারি"
         2 -> "ফেব্রুয়ারি"
         3 -> "মার্চ"

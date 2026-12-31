@@ -74,4 +74,18 @@ object SupabaseClientFactory {
             .build()
             .create(WeatherApiService::class.java)
     }
+
+    fun createGoogleCalendarApi(): GoogleCalendarApiService {
+        val okHttp = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl(AppEndpoints.GOOGLE_CALENDAR_BASE_URL)
+            .client(okHttp)
+            .addConverterFactory(MoshiConverterFactory.create(buildMoshi()))
+            .build()
+            .create(GoogleCalendarApiService::class.java)
+    }
 }

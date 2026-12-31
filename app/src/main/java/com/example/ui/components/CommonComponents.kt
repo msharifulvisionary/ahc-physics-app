@@ -945,78 +945,93 @@ fun TeacherClassDetailDialog(
     periodNumber: Int?,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = CardSurface,
-            border = BorderStroke(1.dp, SlateBorder),
-            shadowElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth()
+    AcademicStyledDialog(
+        onDismissRequest = onDismiss,
+        title = routine.teacherName.ifBlank { "Course Teacher" },
+        subtitle = "কোর্স শিক্ষক • পদার্থবিজ্ঞান বিভাগ",
+        icon = Icons.Rounded.Person,
+        footer = {
+            AcademicDialogActionRow(
+                primaryText = "বন্ধ করুন",
+                primaryColor = AcademicNavy,
+                onPrimaryClick = onDismiss
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            TeacherAvatar(
+                teacherName = routine.teacherName,
+                teacherImageUrl = routine.teacherImageUrl,
+                size = 76.dp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = bilingualText(routine.teacherName.ifBlank { "Course Teacher" }),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp
+                ),
+                color = AcademicNavy,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "পদার্থবিজ্ঞান বিভাগ • সরকারি আজিজুল হক কলেজ",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 11.5.sp
+                ),
+                color = AcademicTealDeep,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = CardSurfaceTinted,
+                border = BorderStroke(1.dp, SlateBorder),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                TeacherAvatar(
-                    teacherName = routine.teacherName,
-                    teacherImageUrl = routine.teacherImageUrl,
-                    size = 76.dp
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = bilingualText(routine.teacherName.ifBlank { "Course Teacher" }),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = AcademicNavy,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "কোর্স শিক্ষক • পদার্থবিজ্ঞান বিভাগ",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                    color = AcademicTealDeep,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = SlateBorder)
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = CardSurfaceTinted,
-                    border = BorderStroke(1.dp, SlateBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = bilingualText(routine.subjectName),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = AcademicNavy
-                        )
-                        val metaLine = buildList {
-                            if (periodNumber != null) {
-                                add("পিরিয়ড ${AcademicScheduleLogic.toBengaliDigits(periodNumber.toString())}")
-                            }
-                            add(AcademicScheduleLogic.formatTimeRange(routine.startTime, routine.endTime))
-                            add(routine.classType.labelBn)
-                        }.joinToString(" • ")
-                        Text(
-                            text = metaLine,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = AcademicNavy),
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "বন্ধ করুন",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = AnekBanglaFont)
+                        text = bilingualText(routine.subjectName),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = AcademicNavy
                     )
+                    val metaLine = buildList {
+                        if (periodNumber != null) {
+                            add("পিরিয়ড ${AcademicScheduleLogic.toBengaliDigits(periodNumber.toString())}")
+                        }
+                        add(AcademicScheduleLogic.formatTimeRange(routine.startTime, routine.endTime))
+                        add(routine.classType.labelBn)
+                    }.joinToString(" • ")
+                    Text(
+                        text = metaLine,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.Normal
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (routine.roomNumber.isNotBlank()) {
+                        Text(
+                            text = "কক্ষ নং: ${AcademicScheduleLogic.toBengaliDigits(routine.roomNumber)}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = AcademicTealDeep
+                        )
+                    }
                 }
             }
         }

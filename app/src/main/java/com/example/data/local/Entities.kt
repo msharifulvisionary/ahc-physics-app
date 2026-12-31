@@ -10,11 +10,17 @@ import com.example.domain.model.ExamGalleryItem
 import com.example.domain.model.ExamGroup
 import com.example.domain.model.ExamInfo
 import com.example.domain.model.ExamSubjectItem
+import com.example.domain.model.GoogleHolidayItem
 import com.example.domain.model.HeroSlide
 import com.example.domain.model.NewsArticle
 import com.example.domain.model.Notice
 import com.example.domain.model.NoticeCategory
+import com.example.domain.model.QuestionExcludedSubjectItem
+import com.example.domain.model.QuestionPaperItem
+import com.example.domain.model.QuestionPaperSubjectItem
+import com.example.domain.model.QuestionSessionItem
 import com.example.domain.model.ScrollingUpdate
+import com.example.domain.model.StaffItem
 import com.example.domain.model.StudyCategory
 import com.example.domain.model.StudyNote
 import com.example.domain.model.StudyResource
@@ -23,6 +29,7 @@ import com.example.domain.model.SyllabusChapter
 import com.example.domain.model.SyllabusSubjectItem
 import com.example.domain.model.SyncMetadata
 import com.example.domain.model.SyncStatus
+import com.example.domain.model.TeacherItem
 import com.squareup.moshi.Moshi
 
 @Entity(tableName = "class_routines")
@@ -221,6 +228,186 @@ data class SyncMetadataEntity(
     val lastSuccessEpochMs: Long,
     val lastStatus: String,
     val lastMessage: String
+)
+
+@Entity(tableName = "teachers")
+data class TeacherEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val designation: String,
+    val department: String,
+    val qualification: String,
+    val email: String,
+    val phone: String,
+    val photoUrl: String,
+    val facebookLink: String = "",
+    val slug: String = "",
+    val createdAt: String = "",
+    val joiningDate: String,
+    val officeRoom: String,
+    val displayOrder: Int
+)
+
+@Entity(tableName = "staff")
+data class StaffEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val designation: String,
+    val department: String,
+    val phone: String,
+    val email: String,
+    val photoUrl: String,
+    val facebookLink: String = "",
+    val slug: String = "",
+    val createdAt: String = "",
+    val joiningDate: String,
+    val officeRoom: String,
+    val displayOrder: Int
+)
+
+@Entity(tableName = "google_holidays")
+data class GoogleHolidayEntity(
+    @PrimaryKey val id: String,
+    val dateIso: String,
+    val title: String
+)
+
+@Entity(tableName = "question_sessions")
+data class QuestionSessionEntity(
+    @PrimaryKey val id: String,
+    val sessionName: String,
+    val slug: String,
+    val departmentName: String,
+    val description: String,
+    val coverImageUrl: String,
+    val displayOrder: Int,
+    val createdAt: String
+)
+
+@Entity(tableName = "question_papers")
+data class QuestionPaperEntity(
+    @PrimaryKey val id: String,
+    val sessionId: String,
+    val year: Int,
+    val examType: String,
+    val subjectId: String,
+    val subjectName: String,
+    val subjectCode: String,
+    val examDate: String,
+    val imageUrlsJson: String,
+    val pdfUrl: String,
+    val createdAt: String,
+    val updatedAt: String
+)
+
+@Entity(tableName = "question_paper_subjects")
+data class QuestionPaperSubjectEntity(
+    @PrimaryKey val id: String,
+    val subjectName: String,
+    val subjectCode: String,
+    val year: Int,
+    val yearGroup: String,
+    val marks: String,
+    val credits: String
+)
+
+@Entity(tableName = "question_excluded_subjects")
+data class QuestionExcludedSubjectEntity(
+    @PrimaryKey val id: String,
+    val sessionId: String,
+    val sessionSlug: String,
+    val year: Int,
+    val examType: String,
+    val subjectId: String,
+    val subjectCode: String,
+    val subjectName: String
+)
+
+@Entity(tableName = "campus_locations")
+data class CampusLocationEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val category: String,
+    val latitude: Double,
+    val longitude: Double,
+    val description: String,
+    val iconName: String,
+    val orderIndex: Int
+)
+
+@Entity(tableName = "leadership_profiles")
+data class LeadershipProfileEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val designation: String,
+    val imageUrl: String,
+    val phone: String,
+    val facebookLink: String,
+    val message: String,
+    val videoUrl: String,
+    val sortOrder: Int
+)
+
+@Entity(tableName = "physics_quotes")
+data class PhysicsQuoteEntity(
+    @PrimaryKey val id: String,
+    val quoteTextEn: String,
+    val quoteTextBn: String,
+    val authorName: String,
+    val authorImageUrl: String,
+    val createdAt: String
+)
+
+@Entity(tableName = "blood_donors")
+data class BloodDonorEntity(
+    @PrimaryKey val id: String,
+    val roll: String,
+    val name: String,
+    val session: String,
+    val currentYear: Int,
+    val mobile: String,
+    val bloodGroup: String,
+    val availabilityStatus: String,
+    val imageUrl: String,
+    val addressPresent: String,
+    val addressPerm: String,
+    val lastDonationDate: String,
+    val totalDonations: Int,
+    val willingToDonate: Boolean,
+    val hidePhone: Boolean
+)
+
+@Entity(tableName = "blood_banner_slides")
+data class BloodBannerSlideEntity(
+    @PrimaryKey val id: String,
+    val imageUrl: String,
+    val title: String,
+    val createdAt: String
+)
+
+@Entity(tableName = "blood_campaigns")
+data class BloodCampaignEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val startDate: String,
+    val endDate: String,
+    val isActive: Boolean,
+    val description: String,
+    val prizeImagesJson: String,
+    val createdAt: String
+)
+
+@Entity(tableName = "blood_donations")
+data class BloodDonationEntity(
+    @PrimaryKey val id: String,
+    val studentRoll: String,
+    val studentName: String,
+    val studentSession: String,
+    val donationDate: String,
+    val location: String,
+    val status: String,
+    val campaignId: String,
+    val createdAt: String
 )
 
 // Mappers
@@ -588,38 +775,408 @@ fun SyncMetadata.toEntity(): SyncMetadataEntity = SyncMetadataEntity(
     lastMessage = lastMessage
 )
 
+fun TeacherEntity.toDomain(): TeacherItem = TeacherItem(
+    id = id,
+    name = name,
+    designation = designation,
+    department = department,
+    qualification = qualification,
+    email = email,
+    phone = phone,
+    photoUrl = photoUrl,
+    facebookLink = facebookLink,
+    slug = slug,
+    createdAt = createdAt,
+    joiningDate = joiningDate,
+    officeRoom = officeRoom,
+    displayOrder = displayOrder
+)
+
+fun TeacherItem.toEntity(): TeacherEntity = TeacherEntity(
+    id = id,
+    name = name,
+    designation = designation,
+    department = department,
+    qualification = qualification,
+    email = email,
+    phone = phone,
+    photoUrl = photoUrl,
+    facebookLink = facebookLink,
+    slug = slug,
+    createdAt = createdAt,
+    joiningDate = joiningDate,
+    officeRoom = officeRoom,
+    displayOrder = displayOrder
+)
+
+fun StaffEntity.toDomain(): StaffItem = StaffItem(
+    id = id,
+    name = name,
+    designation = designation,
+    department = department,
+    phone = phone,
+    email = email,
+    photoUrl = photoUrl,
+    facebookLink = facebookLink,
+    slug = slug,
+    createdAt = createdAt,
+    joiningDate = joiningDate,
+    officeRoom = officeRoom,
+    displayOrder = displayOrder
+)
+
+fun StaffItem.toEntity(): StaffEntity = StaffEntity(
+    id = id,
+    name = name,
+    designation = designation,
+    department = department,
+    phone = phone,
+    email = email,
+    photoUrl = photoUrl,
+    facebookLink = facebookLink,
+    slug = slug,
+    createdAt = createdAt,
+    joiningDate = joiningDate,
+    officeRoom = officeRoom,
+    displayOrder = displayOrder
+)
+
+fun GoogleHolidayEntity.toDomain(): GoogleHolidayItem = GoogleHolidayItem(
+    id = id,
+    dateIso = dateIso,
+    title = title
+)
+
+fun GoogleHolidayItem.toEntity(): GoogleHolidayEntity = GoogleHolidayEntity(
+    id = id,
+    dateIso = dateIso,
+    title = title
+)
+
+fun QuestionSessionEntity.toDomain(): QuestionSessionItem = QuestionSessionItem(
+    id = id,
+    sessionName = sessionName,
+    slug = slug,
+    departmentName = departmentName,
+    description = description,
+    coverImageUrl = coverImageUrl,
+    displayOrder = displayOrder,
+    createdAt = createdAt
+)
+
+fun QuestionSessionItem.toEntity(): QuestionSessionEntity = QuestionSessionEntity(
+    id = id,
+    sessionName = sessionName,
+    slug = slug,
+    departmentName = departmentName,
+    description = description,
+    coverImageUrl = coverImageUrl,
+    displayOrder = displayOrder,
+    createdAt = createdAt
+)
+
+fun QuestionPaperEntity.toDomain(): QuestionPaperItem = QuestionPaperItem(
+    id = id,
+    sessionId = sessionId,
+    year = year,
+    examType = examType,
+    subjectId = subjectId,
+    subjectName = subjectName,
+    subjectCode = subjectCode,
+    examDate = examDate,
+    imageUrls = parseStringArrayJson(imageUrlsJson),
+    pdfUrl = pdfUrl,
+    createdAt = createdAt,
+    updatedAt = updatedAt
+)
+
+fun QuestionPaperSubjectEntity.toDomain(): QuestionPaperSubjectItem = QuestionPaperSubjectItem(
+    id = id,
+    subjectName = subjectName,
+    subjectCode = subjectCode,
+    year = year,
+    yearGroup = yearGroup,
+    marks = marks,
+    credits = credits
+)
+
+fun QuestionPaperSubjectItem.toEntity(): QuestionPaperSubjectEntity = QuestionPaperSubjectEntity(
+    id = id,
+    subjectName = subjectName,
+    subjectCode = subjectCode,
+    year = year,
+    yearGroup = yearGroup,
+    marks = marks,
+    credits = credits
+)
+
+fun QuestionExcludedSubjectEntity.toDomain(): QuestionExcludedSubjectItem = QuestionExcludedSubjectItem(
+    id = id,
+    sessionId = sessionId,
+    sessionSlug = sessionSlug,
+    year = year,
+    examType = examType,
+    subjectId = subjectId,
+    subjectCode = subjectCode,
+    subjectName = subjectName
+)
+
+fun QuestionExcludedSubjectItem.toEntity(): QuestionExcludedSubjectEntity = QuestionExcludedSubjectEntity(
+    id = id,
+    sessionId = sessionId,
+    sessionSlug = sessionSlug,
+    year = year,
+    examType = examType,
+    subjectId = subjectId,
+    subjectCode = subjectCode,
+    subjectName = subjectName
+)
+
+fun CampusLocationEntity.toDomain(): com.example.domain.model.CampusLocationItem =
+    com.example.domain.model.CampusLocationItem(
+        id = id,
+        name = name,
+        category = com.example.domain.model.CampusLocationCategory.fromCode(category),
+        latitude = latitude,
+        longitude = longitude,
+        description = description,
+        iconName = iconName,
+        orderIndex = orderIndex
+    )
+
+fun com.example.domain.model.CampusLocationItem.toEntity(): CampusLocationEntity =
+    CampusLocationEntity(
+        id = id,
+        name = name,
+        category = category.code,
+        latitude = latitude,
+        longitude = longitude,
+        description = description,
+        iconName = iconName,
+        orderIndex = orderIndex
+    )
+
+fun LeadershipProfileEntity.toDomain(): com.example.domain.model.LeadershipProfileItem =
+    com.example.domain.model.LeadershipProfileItem(
+        id = id,
+        name = name,
+        designation = designation,
+        imageUrl = imageUrl,
+        phone = phone,
+        facebookLink = facebookLink,
+        message = message,
+        videoUrl = videoUrl,
+        sortOrder = sortOrder
+    )
+
+fun com.example.domain.model.LeadershipProfileItem.toEntity(): LeadershipProfileEntity =
+    LeadershipProfileEntity(
+        id = id,
+        name = name,
+        designation = designation,
+        imageUrl = imageUrl,
+        phone = phone,
+        facebookLink = facebookLink,
+        message = message,
+        videoUrl = videoUrl,
+        sortOrder = sortOrder
+    )
+
+fun PhysicsQuoteEntity.toDomain(): com.example.domain.model.PhysicsQuoteItem =
+    com.example.domain.model.PhysicsQuoteItem(
+        id = id,
+        quoteTextEn = quoteTextEn,
+        quoteTextBn = quoteTextBn,
+        authorName = authorName,
+        authorImageUrl = authorImageUrl,
+        createdAt = createdAt
+    )
+
+fun com.example.domain.model.PhysicsQuoteItem.toEntity(): PhysicsQuoteEntity =
+    PhysicsQuoteEntity(
+        id = id,
+        quoteTextEn = quoteTextEn,
+        quoteTextBn = quoteTextBn,
+        authorName = authorName,
+        authorImageUrl = authorImageUrl,
+        createdAt = createdAt
+    )
+
+fun BloodDonorEntity.toDomain(): com.example.domain.model.BloodDonorItem =
+    com.example.domain.model.BloodDonorItem(
+        id = id,
+        roll = roll,
+        name = name,
+        session = session,
+        currentYear = currentYear,
+        mobile = mobile,
+        bloodGroup = bloodGroup,
+        availabilityStatus = availabilityStatus,
+        imageUrl = imageUrl,
+        addressPresent = addressPresent,
+        addressPerm = addressPerm,
+        lastDonationDate = lastDonationDate,
+        totalDonations = totalDonations,
+        willingToDonate = willingToDonate,
+        hidePhone = hidePhone
+    )
+
+fun com.example.domain.model.BloodDonorItem.toEntity(): BloodDonorEntity =
+    BloodDonorEntity(
+        id = id,
+        roll = roll,
+        name = name,
+        session = session,
+        currentYear = currentYear,
+        mobile = mobile,
+        bloodGroup = bloodGroup,
+        availabilityStatus = availabilityStatus,
+        imageUrl = imageUrl,
+        addressPresent = addressPresent,
+        addressPerm = addressPerm,
+        lastDonationDate = lastDonationDate,
+        totalDonations = totalDonations,
+        willingToDonate = willingToDonate,
+        hidePhone = hidePhone
+    )
+
+fun BloodBannerSlideEntity.toDomain(): com.example.domain.model.BloodBannerSlideItem =
+    com.example.domain.model.BloodBannerSlideItem(
+        id = id,
+        imageUrl = imageUrl,
+        title = title,
+        createdAt = createdAt
+    )
+
+fun com.example.domain.model.BloodBannerSlideItem.toEntity(): BloodBannerSlideEntity =
+    BloodBannerSlideEntity(
+        id = id,
+        imageUrl = imageUrl,
+        title = title,
+        createdAt = createdAt
+    )
+
+fun BloodCampaignEntity.toDomain(): com.example.domain.model.BloodCampaignItem =
+    com.example.domain.model.BloodCampaignItem(
+        id = id,
+        title = title,
+        startDate = startDate,
+        endDate = endDate,
+        isActive = isActive,
+        description = description,
+        prizes = parseBloodPrizesJson(prizeImagesJson),
+        createdAt = createdAt
+    )
+
+fun com.example.domain.model.BloodCampaignItem.toEntity(rawPrizesJson: String): BloodCampaignEntity =
+    BloodCampaignEntity(
+        id = id,
+        title = title,
+        startDate = startDate,
+        endDate = endDate,
+        isActive = isActive,
+        description = description,
+        prizeImagesJson = rawPrizesJson,
+        createdAt = createdAt
+    )
+
+fun BloodDonationEntity.toDomain(): com.example.domain.model.BloodDonationItem =
+    com.example.domain.model.BloodDonationItem(
+        id = id,
+        studentRoll = studentRoll,
+        studentName = studentName,
+        studentSession = studentSession,
+        donationDate = donationDate,
+        location = location,
+        status = status,
+        campaignId = campaignId,
+        createdAt = createdAt
+    )
+
+fun com.example.domain.model.BloodDonationItem.toEntity(): BloodDonationEntity =
+    BloodDonationEntity(
+        id = id,
+        studentRoll = studentRoll,
+        studentName = studentName,
+        studentSession = studentSession,
+        donationDate = donationDate,
+        location = location,
+        status = status,
+        campaignId = campaignId,
+        createdAt = createdAt
+    )
+
+fun parseBloodPrizesJson(raw: String): List<com.example.domain.model.BloodCampaignPrizeItem> {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed == "[]" || trimmed == "null") return emptyList()
+    return runCatching {
+        val parsed = chapterJsonAdapter.fromJson(trimmed)
+        if (parsed is List<*>) {
+            parsed.mapNotNull { item ->
+                val map = item as? Map<*, *> ?: return@mapNotNull null
+                val title = map["title"]?.toString()?.trim().orEmpty()
+                val imageUrl = map["image_url"]?.toString()?.trim().orEmpty()
+                if (title.isEmpty() && imageUrl.isEmpty()) null
+                else com.example.domain.model.BloodCampaignPrizeItem(
+                    title = title.ifBlank { "পুরস্কার" },
+                    imageUrl = imageUrl
+                )
+            }
+        } else emptyList()
+    }.getOrDefault(emptyList())
+}
+
+fun parseStringArrayJson(raw: String): List<String> {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed == "[]" || trimmed == "null") return emptyList()
+    return runCatching {
+        val parsed = chapterJsonAdapter.fromJson(trimmed)
+        if (parsed is List<*>) {
+            parsed.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+        } else emptyList()
+    }.getOrDefault(emptyList())
+}
+
 private val chapterJsonAdapter by lazy {
     Moshi.Builder().build().adapter(Any::class.java)
 }
 
 /**
- * Supports both website shapes for `syllabus_subjects.chapters_data`:
+ * Supports multiple website shapes for `syllabus_subjects.chapters_data`:
  * 1. JSON Object: { "Chapter 1": ["Topic A", "Topic B"] }
- * 2. JSON Array:  [ { "chapter": "Chapter 1", "topics": ["Topic A"] } ]
+ * 2. JSON Array of objects: [ { "chapter"/"title"/"name": "Chapter 1", "topics"/"subtopics"/"items": [...] } ]
+ * 3. JSON Array of strings: [ "Chapter 1", "Chapter 2" ]
+ * 4. Double-stringified JSON payload
  */
 fun parseChaptersJson(raw: String): List<SyllabusChapter> {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return emptyList()
+    var trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed == "null" || trimmed == "[]") return emptyList()
     val result = mutableListOf<SyllabusChapter>()
     runCatching {
-        val parsed = chapterJsonAdapter.fromJson(trimmed)
+        var parsed: Any? = chapterJsonAdapter.fromJson(trimmed)
+        if (parsed is String) {
+            val inner = parsed.trim()
+            if (inner.startsWith("[") || inner.startsWith("{")) {
+                parsed = runCatching { chapterJsonAdapter.fromJson(inner) }.getOrNull()
+            }
+        }
         when (parsed) {
             is Map<*, *> -> {
-                for ((key, value) in parsed) {
-                    val chapterName = key?.toString()?.trim().orEmpty()
-                    if (chapterName.isEmpty()) continue
-                    val topics = extractTopics(value)
-                    result += SyllabusChapter(title = chapterName, topics = topics)
+                val nested = parsed["chapters"] ?: parsed["data"] ?: parsed["items"]
+                if (nested is List<*> || nested is Map<*, *>) {
+                    parseChaptersValueInto(nested, result)
+                } else {
+                    for ((key, value) in parsed) {
+                        val chapterName = key?.toString()?.trim().orEmpty()
+                        if (chapterName.isEmpty()) continue
+                        result += SyllabusChapter(title = chapterName, topics = extractTopics(value))
+                    }
                 }
             }
-            is List<*> -> {
-                parsed.forEachIndexed { idx, item ->
-                    val obj = item as? Map<*, *> ?: return@forEachIndexed
-                    val title = obj["chapter"]?.toString()?.trim().orEmpty()
-                        .ifBlank { obj["title"]?.toString()?.trim().orEmpty() }
-                        .ifBlank { "Chapter ${idx + 1}" }
-                    val topics = extractTopics(obj["topics"])
-                    result += SyllabusChapter(title = title, topics = topics)
+            is List<*> -> parseChaptersValueInto(parsed, result)
+            is String -> {
+                parsed.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+                    result += SyllabusChapter(title = line, topics = emptyList())
                 }
             }
         }
@@ -627,8 +1184,49 @@ fun parseChaptersJson(raw: String): List<SyllabusChapter> {
     return result
 }
 
+private fun parseChaptersValueInto(node: Any?, result: MutableList<SyllabusChapter>) {
+    when (node) {
+        is Map<*, *> -> {
+            for ((key, value) in node) {
+                val chapterName = key?.toString()?.trim().orEmpty()
+                if (chapterName.isEmpty()) continue
+                result += SyllabusChapter(title = chapterName, topics = extractTopics(value))
+            }
+        }
+        is List<*> -> {
+            node.forEachIndexed { idx, item ->
+                when (item) {
+                    is Map<*, *> -> {
+                        val title = listOf("chapter", "title", "name", "chapter_title", "chapter_name", "heading")
+                            .firstNotNullOfOrNull { k -> item[k]?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+                            ?: "অধ্যায় ${idx + 1}"
+                        val rawTopics = listOf("topics", "subtopics", "items", "content", "details", "description")
+                            .firstNotNullOfOrNull { k -> item[k] }
+                        result += SyllabusChapter(title = title, topics = extractTopics(rawTopics))
+                    }
+                    is String -> {
+                        val t = item.trim()
+                        if (t.isNotEmpty()) result += SyllabusChapter(title = t, topics = emptyList())
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun extractTopics(rawValue: Any?): List<String> = when (rawValue) {
-    is List<*> -> rawValue.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotEmpty) }
-    is String -> listOfNotNull(rawValue.trim().takeIf(String::isNotEmpty))
+    is List<*> -> rawValue.mapNotNull { item ->
+        when (item) {
+            is String -> item.trim().takeIf(String::isNotEmpty)
+            is Map<*, *> -> listOf("title", "name", "topic", "text")
+                .firstNotNullOfOrNull { k -> item[k]?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+            else -> item?.toString()?.trim()?.takeIf(String::isNotEmpty)
+        }
+    }
+    is String -> rawValue
+        .split(Regex("""\r?\n"""))
+        .flatMap { line -> if (line.contains("•")) line.split("•") else listOf(line) }
+        .map { it.trim().removePrefix("-").removePrefix("*").trim() }
+        .filter { it.isNotEmpty() }
     else -> emptyList()
 }
