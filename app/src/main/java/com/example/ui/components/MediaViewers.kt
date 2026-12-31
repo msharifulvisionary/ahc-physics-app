@@ -353,7 +353,7 @@ fun InAppAttachmentScreen(
             .fillMaxSize()
             .background(SlateCanvas)
     ) {
-        // Midnight Navy Gradient Header Bar
+        // Sleek compact header bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -366,7 +366,7 @@ fun InAppAttachmentScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -376,32 +376,38 @@ fun InAppAttachmentScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 6.dp)
+                        .padding(horizontal = 4.dp)
                 ) {
                     Text(
                         text = bilingualText(title.ifBlank { "Document Preview" }),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        ),
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     val count = rendererHandle?.renderer?.pageCount ?: 0
                     val subtitle = when (loadState) {
-                        is AttachmentLoadState.PdfReady -> if (count > 0) "$count pages • পিডিএফ প্রিভিউ" else "PDF Document • পিডিএফ"
-                        is AttachmentLoadState.ImageReady -> "Image Preview • জুম করতে পিঞ্চ করুন"
-                        is AttachmentLoadState.WebPreview -> "In-App Viewer • অ্যাপ প্রিভিউ"
-                        is AttachmentLoadState.Loading -> "Loading document… • লোড হচ্ছে"
-                        is AttachmentLoadState.Error -> "Unavailable • প্রিভিউ ব্যর্থ"
+                        is AttachmentLoadState.PdfReady -> if (count > 0) "মোট ${AcademicScheduleLogic.toBengaliDigits(count.toString())} পৃষ্ঠা • পিডিএফ রিডার" else "পিডিএফ ডকুমেন্ট"
+                        is AttachmentLoadState.ImageReady -> "ছবি প্রিভিউ • জুম করতে পিঞ্চ করুন"
+                        is AttachmentLoadState.WebPreview -> "ইন-অ্যাপ ভিউয়ার"
+                        is AttachmentLoadState.Loading -> "ডকুমেন্ট লোড হচ্ছে…"
+                        is AttachmentLoadState.Error -> "প্রিভিউ লোড হয়নি"
                     }
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                        ),
                         color = SkyHighlight,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -414,7 +420,8 @@ fun InAppAttachmentScreen(
                     Icon(
                         imageVector = Icons.Rounded.Download,
                         contentDescription = stringResource(R.string.cd_download),
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(
@@ -424,7 +431,8 @@ fun InAppAttachmentScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = "Browser",
-                        tint = SkyHighlight
+                        tint = SkyHighlight,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -534,8 +542,8 @@ fun InAppAttachmentScreen(
                     val pageCount = handle.renderer.pageCount
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(pageCount) { index ->
                             PdfPageCard(
@@ -650,10 +658,10 @@ private fun PdfPageCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = CardSurface,
-        border = BorderStroke(1.dp, SlateBorder),
-        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, SlateBorder.copy(alpha = 0.85f)),
+        shadowElevation = 1.5.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -672,24 +680,34 @@ private fun PdfPageCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(240.dp),
+                        .height(220.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(28.dp),
-                        color = AcademicTeal
+                        modifier = Modifier.size(26.dp),
+                        color = AcademicTeal,
+                        strokeWidth = 2.5.dp
                     )
                 }
             }
-            Text(
-                text = "Page ${pageIndex + 1} / $totalPages",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                textAlign = TextAlign.End
-            )
+                    .background(SlateCanvas.copy(alpha = 0.65f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "পৃষ্ঠা ${AcademicScheduleLogic.toBengaliDigits((pageIndex + 1).toString())} / ${AcademicScheduleLogic.toBengaliDigits(totalPages.toString())}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End
+                )
+            }
         }
     }
 }

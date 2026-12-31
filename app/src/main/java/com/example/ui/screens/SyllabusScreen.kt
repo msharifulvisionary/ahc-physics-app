@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,15 +34,13 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.StaticAcademicCatalog
 import com.example.data.remote.AppEndpoints
 import com.example.domain.model.AcademicScheduleLogic
@@ -125,7 +124,7 @@ fun SyllabusScreen(
     val yearFilterOptions = remember(allStaticPdfs) {
         listOf(
             SyllabusYearFilterOption("all", "সকল বর্ষ", allStaticPdfs.size),
-            SyllabusYearFilterOption("1st", "১ম বর্ষ (২০২৪-২৫)", allStaticPdfs.count { it.academicYear == "1st" }),
+            SyllabusYearFilterOption("1st", "১ম বর্ষ", allStaticPdfs.count { it.academicYear == "1st" }),
             SyllabusYearFilterOption("2nd", "২য় বর্ষ", allStaticPdfs.count { it.academicYear == "2nd" }),
             SyllabusYearFilterOption("3rd", "৩য় বর্ষ", allStaticPdfs.count { it.academicYear == "3rd" }),
             SyllabusYearFilterOption("4th", "৪র্থ বর্ষ", allStaticPdfs.count { it.academicYear == "4th" })
@@ -189,7 +188,8 @@ fun SyllabusScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = "Website",
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -200,33 +200,130 @@ fun SyllabusScreen(
                 .fillMaxSize()
                 .widthIn(max = 840.dp)
                 .align(Alignment.CenterHorizontally),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item(key = "syllabus_stats_cards") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SyllabusStatCard(
+            // Compact 3-column summary row
+            item(key = "syllabus_stats_row") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompactSyllabusStatTile(
                         icon = Icons.Rounded.Description,
                         iconTint = AcademicTealDeep,
                         iconBg = AcademicTealTint,
-                        title = "${AcademicScheduleLogic.toBengaliDigits(allStaticPdfs.size.toString())}টি নথি",
-                        subtitle = "সিলেবাস ${AcademicScheduleLogic.toBengaliDigits(syllabusDocCount.toString())}টি • প্রশ্ন ${AcademicScheduleLogic.toBengaliDigits(questionCount.toString())}টি",
-                        highlightedBorder = AcademicTeal.copy(alpha = 0.55f)
+                        value = "${AcademicScheduleLogic.toBengaliDigits(allStaticPdfs.size.toString())}টি",
+                        label = "মোট নথি",
+                        borderColor = AcademicTeal.copy(alpha = 0.28f),
+                        modifier = Modifier.weight(1f)
                     )
-                    SyllabusStatCard(
+                    CompactSyllabusStatTile(
                         icon = Icons.Rounded.Layers,
                         iconTint = PracticalIndigo,
                         iconBg = PracticalIndigoTint,
-                        title = "৪টি বর্ষ",
-                        subtitle = "অনার্স ১ম থেকে ৪র্থ বর্ষ"
+                        value = "${AcademicScheduleLogic.toBengaliDigits(syllabusDocCount.toString())} • ${AcademicScheduleLogic.toBengaliDigits(questionCount.toString())}",
+                        label = "সিলেবাস • প্রশ্ন",
+                        borderColor = SlateBorder,
+                        modifier = Modifier.weight(1.2f)
                     )
-                    SyllabusStatCard(
+                    CompactSyllabusStatTile(
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
                         iconTint = SuccessEmerald,
                         iconBg = SuccessEmeraldTint,
-                        title = "অনলাইন ও পিডিএফ",
-                        subtitle = "সিলেবাস পোর্টাল শেয়ার করুন",
-                        trailingAction = {
+                        value = "৪ বর্ষ",
+                        label = "অনার্স কোর্স",
+                        borderColor = SlateBorder,
+                        modifier = Modifier.weight(0.95f)
+                    )
+                }
+            }
+
+            // Compact search + subject index + year chips card
+            item(key = "syllabus_filter_search_card") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = CardSurface,
+                    shadowElevation = 1.dp,
+                    border = BorderStroke(1.dp, SlateBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = CardSurfaceTinted,
+                                border = BorderStroke(1.dp, SlateBorder),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, end = 2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = AcademicTealDeep,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 10.dp)
+                                    ) {
+                                        if (query.isEmpty()) {
+                                            Text(
+                                                text = "সিলেবাস বা বর্ষ খুঁজুন...",
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontFamily = AnekBanglaFont,
+                                                    fontSize = 13.sp
+                                                ),
+                                                color = InkMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = query,
+                                            onValueChange = { query = it },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = AnekBanglaFont,
+                                                fontSize = 13.sp,
+                                                color = InkPrimary
+                                            ),
+                                            cursorBrush = SolidColor(AcademicTealDeep),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("syllabus_search_input")
+                                        )
+                                    }
+                                    if (query.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { query = "" },
+                                            modifier = Modifier.testTag("syllabus_clear_search")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Clear,
+                                                contentDescription = "Clear",
+                                                tint = InkMuted,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             IconButton(
                                 onClick = {
                                     ExternalLinks.shareContent(
@@ -241,122 +338,51 @@ fun SyllabusScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Share,
                                     contentDescription = "Share Syllabus Portal",
-                                    tint = InkMuted,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    )
-                }
-            }
-
-            item(key = "syllabus_filter_search_card") {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = CardSurface,
-                    shadowElevation = 2.dp,
-                    border = BorderStroke(1.dp, SlateBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = CardSurfaceTinted,
-                            border = BorderStroke(1.dp, SlateBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = InkMuted,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(vertical = 8.dp)
-                                ) {
-                                    if (query.isEmpty()) {
-                                        Text(
-                                            text = "সিলেবাস, কোর্স বা বর্ষের নাম দিয়ে খুঁজুন",
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
-                                            color = InkMuted,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = query,
-                                        onValueChange = { query = it },
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = AnekBanglaFont,
-                                            color = InkPrimary
-                                        ),
-                                        cursorBrush = SolidColor(AcademicTealDeep),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("syllabus_search_input")
-                                    )
-                                }
-                                if (query.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { query = "" },
-                                        modifier = Modifier.testTag("syllabus_clear_search")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Clear,
-                                            contentDescription = "Clear",
-                                            tint = InkMuted,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Surface(
-                            onClick = onNavigateSubjectIndex,
-                            shape = RoundedCornerShape(14.dp),
-                            color = CardSurface,
-                            border = BorderStroke(1.dp, SlateBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("syllabus_subject_index_button")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                    contentDescription = null,
                                     tint = AcademicTealDeep,
                                     modifier = Modifier.size(19.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "বিষয়ের সূচিপত্র",
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = InkPrimary
-                                )
+                            }
+                        }
+
+                        // Compact Subject Index button
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onNavigateSubjectIndex)
+                                .testTag("syllabus_subject_index_button")
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = AcademicTealTint.copy(alpha = 0.55f),
+                                border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                        contentDescription = null,
+                                        tint = AcademicTealDeep,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "বিষয়ের সূচিপত্র দেখুন",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = AnekBanglaFont,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 12.5.sp
+                                        ),
+                                        color = AcademicTealInk
+                                    )
+                                }
                             }
                         }
 
@@ -364,44 +390,46 @@ fun SyllabusScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             yearFilterOptions.forEach { option ->
                                 val selected = selectedYear == option.code
-                                Surface(
-                                    onClick = { selectedYear = option.code },
-                                    shape = RoundedCornerShape(50),
-                                    color = if (selected) AcademicTealDeep else CardSurface,
-                                    border = if (selected) null else BorderStroke(1.dp, SlateBorder),
+                                Box(
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("syllabus_year_filter_${option.code}")
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { selectedYear = option.code }
+                                        .testTag("syllabus_year_filter_${option.code}"),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (selected) AcademicTealDeep else CardSurfaceTinted,
+                                        border = if (selected) null else BorderStroke(1.dp, SlateBorder)
                                     ) {
-                                        Text(
-                                            text = option.label,
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontFamily = AnekBanglaFont,
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = if (selected) Color.White else InkPrimary
-                                        )
-                                        Spacer(modifier = Modifier.width(7.dp))
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = if (selected) Color.White.copy(alpha = 0.22f) else CardSurfaceTinted
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         ) {
+                                            Text(
+                                                text = option.label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = AnekBanglaFont,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = if (selected) Color.White else InkPrimary
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
                                             Text(
                                                 text = AcademicScheduleLogic.toBengaliDigits(option.count.toString()),
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFamily = AnekBanglaFont,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 10.5.sp
                                                 ),
-                                                color = if (selected) Color.White else InkSecondary,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                color = if (selected) Color.White.copy(alpha = 0.85f) else InkMuted
                                             )
                                         }
                                     }
@@ -409,23 +437,24 @@ fun SyllabusScreen(
                             }
                         }
 
-                        HorizontalDivider(color = SlateBorder)
-
                         val displayedCount = staticPdfs.size + syncedSheets.size
                         Text(
                             text = buildAnnotatedString {
-                                append("প্রদর্শিত হচ্ছে: ")
+                                append("প্রদর্শিত: ")
                                 withStyle(
                                     SpanStyle(
                                         color = AcademicTealDeep,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 ) {
                                     append("${AcademicScheduleLogic.toBengaliDigits(displayedCount.toString())}টি")
                                 }
                                 append(" সিলেবাস ও নথি")
                             },
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 11.5.sp
+                            ),
                             color = InkSecondary
                         )
                     }
@@ -473,27 +502,28 @@ fun SyllabusScreen(
                     key = { index, item -> "syl_sheet_${index}_${item.id}" }
                 ) { _, subj ->
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = CardSurface,
-                        shadowElevation = 2.dp,
+                        shadowElevation = 1.dp,
                         border = BorderStroke(1.dp, SlateBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(50),
                                     color = AcademicTealTint
                                 ) {
                                     Text(
                                         text = subj.yearGroupLabel.ifBlank { yearPillLabel(subj.academicYear) },
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 10.5.sp
                                         ),
                                         color = AcademicTealInk,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -502,36 +532,37 @@ fun SyllabusScreen(
                                 if (subj.subjectCode.isNotBlank()) {
                                     Text(
                                         text = subj.subjectCode,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMono,
+                                            fontSize = 11.sp
+                                        ),
                                         color = AcademicNavy
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = bilingualText(subj.subjectName),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp
+                                ),
                                 color = InkPrimary
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(9.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (subj.syllabusImageUrl.isNotBlank()) {
-                                    Button(
+                                    SyllabusActionPill(
+                                        icon = Icons.Rounded.Image,
+                                        label = "সিলেবাস দেখুন",
+                                        containerColor = AcademicTealDeep,
                                         onClick = { previewImage = subj.syllabusImageUrl to subj.subjectName },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "সিলেবাস দেখুন",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont)
-                                        )
-                                    }
-                                    Button(
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SyllabusActionPill(
+                                        icon = Icons.Rounded.Download,
+                                        label = "ডাউনলোড",
+                                        containerColor = SuccessEmerald,
                                         onClick = {
                                             ExternalLinks.downloadFileUserInitiated(
                                                 context = context,
@@ -540,35 +571,16 @@ fun SyllabusScreen(
                                                 mimeType = "image/jpeg"
                                             )
                                         },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = SuccessEmerald),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "ডাউনলোড",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont)
-                                        )
-                                    }
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 } else if (subj.indexLink.isNotBlank()) {
-                                    Button(
+                                    SyllabusActionPill(
+                                        icon = Icons.Rounded.Visibility,
+                                        label = "সিলেবাস দেখুন",
+                                        containerColor = AcademicTealDeep,
                                         onClick = { onOpenAttachment(subj.indexLink, subj.subjectName) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "সিলেবাস দেখুন",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont)
-                                        )
-                                    }
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
                             }
                         }
@@ -591,39 +603,36 @@ fun SyllabusScreen(
                 }
             }
 
-            item(key = "syllabus_bottom_spacer") { Spacer(modifier = Modifier.height(8.dp)) }
+            item(key = "syllabus_bottom_spacer") { Spacer(modifier = Modifier.height(10.dp)) }
         }
     }
 }
 
 @Composable
-private fun SyllabusStatCard(
+private fun CompactSyllabusStatTile(
     icon: ImageVector,
     iconTint: Color,
     iconBg: Color,
-    title: String,
-    subtitle: String,
-    highlightedBorder: Color? = null,
-    trailingAction: (@Composable () -> Unit)? = null
+    value: String,
+    label: String,
+    borderColor: Color,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
-        border = BorderStroke(
-            width = if (highlightedBorder != null) 1.5.dp else 1.dp,
-            color = highlightedBorder ?: SlateBorder
-        ),
-        modifier = Modifier.fillMaxWidth()
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
@@ -631,27 +640,32 @@ private fun SyllabusStatCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = bilingualText(title),
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    text = bilingualText(value),
+                    style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
                     ),
-                    color = InkPrimary
+                    color = InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = bilingualText(subtitle),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                    color = InkSecondary
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 10.sp
+                    ),
+                    color = InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-            if (trailingAction != null) {
-                trailingAction()
             }
         }
     }
@@ -669,36 +683,37 @@ private fun SyllabusPdfCard(
     val sessionHint = if (item.academicYear == "1st") {
         "২০২৪-২৫ শিক্ষাবর্ষ"
     } else {
-        "জাতীয় বিশ্ববিদ্যালয় অনুমোদিত পাঠ্যসূচি"
+        "জাতীয় বিশ্ববিদ্যালয় পাঠ্যসূচি"
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(15.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("syllabus_pdf_card_${item.id}")
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = AcademicTealTint,
-                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.25f)),
-                    modifier = Modifier.size(32.dp)
+                    border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.25f)),
+                    modifier = Modifier.size(26.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = bnIndex,
-                            style = MaterialTheme.typography.labelLarge.copy(
+                            style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.5.sp
                             ),
                             color = AcademicTealInk
                         )
@@ -707,48 +722,43 @@ private fun SyllabusPdfCard(
                 if (item.categoryLabel.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = AcademicTealTint.copy(alpha = 0.75f),
-                        border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.28f))
+                        color = AcademicTealTint.copy(alpha = 0.7f),
+                        border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = item.categoryLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.5.sp
                             ),
                             color = AcademicTealInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                         )
                     }
                 }
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = CardSurfaceTinted,
-                    border = BorderStroke(1.dp, SlateBorder)
+                    border = BorderStroke(0.8.dp, SlateBorder)
                 ) {
                     Text(
                         text = yearPillLabel(item.academicYear),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 10.5.sp
                         ),
                         color = InkPrimary,
                         maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = sessionHint,
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont),
-                color = InkSecondary
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(7.dp))
             Row(verticalAlignment = Alignment.Top) {
                 Icon(
                     imageVector = Icons.Rounded.Description,
@@ -756,111 +766,132 @@ private fun SyllabusPdfCard(
                     tint = AcademicTealDeep,
                     modifier = Modifier
                         .padding(top = 2.dp)
-                        .size(20.dp)
+                        .size(17.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = bilingualText(item.title),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = InkPrimary
-                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = bilingualText(item.title),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp
+                        ),
+                        color = InkPrimary
+                    )
+                    Text(
+                        text = sessionHint,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontSize = 10.5.sp
+                        ),
+                        color = InkMuted
+                    )
+                }
             }
 
             if (item.description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Text(
                     text = bilingualText(item.description),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
-                    color = InkSecondary
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    ),
+                    color = InkSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = SlateBorder)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(9.dp))
+            HorizontalDivider(color = SlateBorder.copy(alpha = 0.65f))
+            Spacer(modifier = Modifier.height(6.dp))
 
+            // Single crisp action row: Preview + Download + Share icon
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                SyllabusActionPill(
+                    icon = Icons.Rounded.Visibility,
+                    label = "পিডিএফ দেখুন",
+                    containerColor = AcademicTealDeep,
                     onClick = onPreview,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AcademicTealDeep,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("syllabus_preview_${item.id}")
-                ) {
-                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "পিডিএফ দেখুন",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Button(
+                )
+                SyllabusActionPill(
+                    icon = Icons.Rounded.Download,
+                    label = "ডাউনলোড",
+                    containerColor = SuccessEmerald,
                     onClick = onDownload,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SuccessEmerald,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("syllabus_download_${item.id}")
+                )
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier.testTag("syllabus_share_${item.id}")
                 ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "ডাউনলোড",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "শেয়ার",
+                        tint = AcademicTealDeep,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            OutlinedButton(
-                onClick = onShare,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, SlateBorder),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = CardSurfaceTinted,
-                    contentColor = InkPrimary
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("syllabus_share_${item.id}")
+@Composable
+private fun SyllabusActionPill(
+    icon: ImageVector,
+    label: String,
+    containerColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = containerColor,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = "শেয়ার",
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

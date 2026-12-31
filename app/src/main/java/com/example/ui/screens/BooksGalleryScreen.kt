@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +25,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -34,7 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -46,14 +49,10 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -69,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +92,6 @@ import com.example.ui.components.MoreModuleTopBar
 import com.example.ui.theme.AcademicCyan
 import com.example.ui.theme.AcademicNavy
 import com.example.ui.theme.AcademicNavyTint
-import com.example.ui.theme.AcademicTeal
 import com.example.ui.theme.AcademicTealDeep
 import com.example.ui.theme.AcademicTealTint
 import com.example.ui.theme.AmberWarm
@@ -100,6 +99,7 @@ import com.example.ui.theme.AnekBanglaFont
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.CardSurfaceTinted
 import com.example.ui.theme.InkMuted
+import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NewsViolet
 import com.example.ui.theme.NewsVioletTint
@@ -139,7 +139,7 @@ private enum class CreditFilterOption(val key: String, val labelBn: String) {
     ALL("all", "সব বিষয়"),
     FOUR("4", "৪ ক্রেডিট"),
     THREE("3", "৩ ক্রেডিট"),
-    OTHER("other", "অন্যান্য ক্রেডিট")
+    OTHER("other", "অন্যান্য")
 }
 
 private val BookYearConfigs = listOf(
@@ -301,8 +301,8 @@ fun BooksGalleryScreen(
             .background(SlateCanvas)
     ) {
         MoreModuleTopBar(
-            titleEn = activeConfig?.let { "${it.titleEn} বুক লিস্ট ও মান বণ্টন" } ?: "বইয়ের তালিকা ও মান বণ্টন",
-            titleBn = activeConfig?.let { "${it.titleBn} • পদার্থবিজ্ঞান বিভাগ" } ?: "অনার্স ও মাস্টার্স বুক লিস্ট",
+            titleEn = activeConfig?.let { "${it.titleEn} • Book List" } ?: "Book List",
+            titleBn = activeConfig?.let { "${it.titleBn} বুক লিস্ট ও মান বণ্টন" } ?: "বইয়ের তালিকা ও মান বণ্টন",
             onBack = {
                 if (selectedYearCode != null) {
                     selectedYearCode = null
@@ -321,7 +321,8 @@ fun BooksGalleryScreen(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = stringResource(R.string.cd_sync_now),
-                        tint = SkyHighlight
+                        tint = SkyHighlight,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(
@@ -336,27 +337,27 @@ fun BooksGalleryScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = "Website",
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
         )
 
         if (activeConfig == null) {
-            // Landing Screen: "আপনার বর্ষ বা ডিগ্রী নির্বাচন করুন"
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 840.dp)
                     .align(Alignment.CenterHorizontally)
                     .testTag("books_year_selector_list"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 item(key = "books_landing_header") {
                     BooksPageIntroHeader(
                         title = "আপনার বর্ষ বা ডিগ্রী নির্বাচন করুন",
-                        subtitle = "সরকারি আজিজুল হক কলেজ, বগুড়া-এর পদার্থবিজ্ঞান বিভাগের অনার্স ও মাস্টার্স কোর্সের সিলেবাস, বুক লিস্ট এবং নম্বর মূল্যায়ন পদ্ধতি।",
+                        subtitle = "অনার্স ও মাস্টার্স কোর্সের সিলেবাস, বুক লিস্ট এবং নম্বর মূল্যায়ন পদ্ধতি।",
                         accentColor = NewsViolet,
                         iconTint = NewsViolet,
                         iconBg = NewsVioletTint
@@ -387,11 +388,10 @@ fun BooksGalleryScreen(
                 }
 
                 item(key = "books_landing_footer_space") {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         } else {
-            // Year Dashboard View
             val bookRows = remember(yearImages) { yearImages.chunked(2) }
             LazyColumn(
                 modifier = Modifier
@@ -399,229 +399,259 @@ fun BooksGalleryScreen(
                     .widthIn(max = 840.dp)
                     .align(Alignment.CenterHorizontally)
                     .testTag("books_year_dashboard"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                item(key = "year_dashboard_header") {
-                    BooksPageIntroHeader(
-                        title = "${activeConfig.titleEn} বুক লিস্ট ও মান বণ্টন",
-                        subtitle = "সরকারি আজিজুল হক কলেজ, বগুড়া-এর পদার্থবিজ্ঞান বিভাগের অনার্স ও মাস্টার্স কোর্সের সিলেবাস, বুক লিস্ট এবং নম্বর মূল্যায়ন পদ্ধতি।",
-                        accentColor = NewsViolet,
-                        iconTint = NewsViolet,
-                        iconBg = NewsVioletTint
-                    )
-                }
-
-                item(key = "back_to_years_chip") {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Surface(
-                            onClick = {
-                                selectedYearCode = null
-                                searchQuery = ""
-                                creditFilterKey = CreditFilterOption.ALL.key
-                                activeSubTab = 0
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = CardSurface,
-                            border = BorderStroke(1.dp, SlateBorder),
-                            shadowElevation = 1.dp,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("books_back_to_years_button")
+                // Compact top bar: Back to years + quick year switcher row
+                item(key = "year_switcher_row") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        selectedYearCode = null
+                                        searchQuery = ""
+                                        creditFilterKey = CreditFilterOption.ALL.key
+                                        activeSubTab = 0
+                                    }
+                                    .testTag("books_back_to_years_button")
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CardSurface,
+                                    border = BorderStroke(1.dp, SlateBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = null,
+                                            tint = AcademicNavy,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "বর্ষ তালিকা",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = AnekBanglaFont,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp
+                                            ),
+                                            color = AcademicNavy
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    val shareText = "${activeConfig.titleEn} (${activeConfig.titleBn}) বুক লিস্ট, সিলেবাস ও মান বণ্টন দেখুন — সরকারি আজিজুল হক কলেজ, বগুড়া (পদার্থবিজ্ঞান বিভাগ)"
+                                    ExternalLinks.shareContent(
+                                        context = context,
+                                        title = "${activeConfig.titleEn} বুক লিস্ট ও মান বণ্টন",
+                                        body = shareText,
+                                        url = AppEndpoints.booksUrlForYear(activeConfig.year.code)
+                                    )
+                                },
+                                modifier = Modifier.testTag("books_share_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = null,
-                                    tint = AcademicNavy,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "বর্ষ তালিকায় ফিরে যান",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = AcademicNavy
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = "শেয়ার করুন",
+                                    tint = NewsViolet,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
-                    }
-                }
 
-                // Top Year Tabs Pill Card
-                item(key = "year_tabs_card") {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = CardSurface,
-                        border = BorderStroke(1.dp, SlateBorder),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        FlowRow(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             BookYearConfigs.forEach { cfg ->
                                 val isSelected = cfg.year.code == activeConfig.year.code
-                                Surface(
-                                    onClick = {
-                                        selectedYearCode = cfg.year.code
-                                        searchQuery = ""
-                                        creditFilterKey = CreditFilterOption.ALL.key
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) NewsViolet else Color.Transparent,
+                                Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .testTag("books_year_tab_${cfg.year.code}")
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable {
+                                            selectedYearCode = cfg.year.code
+                                            searchQuery = ""
+                                            creditFilterKey = CreditFilterOption.ALL.key
+                                        }
+                                        .testTag("books_year_tab_${cfg.year.code}"),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = cfg.titleEn,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (isSelected) Color.White else AcademicNavy,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (isSelected) cfg.accentColor else CardSurface,
+                                        border = if (isSelected) null else BorderStroke(1.dp, SlateBorder)
+                                    ) {
+                                        Text(
+                                            text = cfg.titleBn,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = AnekBanglaFont,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontSize = 12.sp
+                                            ),
+                                            color = if (isSelected) Color.White else AcademicNavy,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // 3 Stacked Stat Cards matching Screenshot
-                item(key = "stat_cards_group") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BooksStatCard(
+                // Compact 3-column summary row
+                item(key = "stat_cards_row") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompactBooksStatTile(
                             icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
                             iconTint = NewsViolet,
                             iconBg = NewsVioletTint,
-                            borderColor = NewsViolet.copy(alpha = 0.55f),
-                            valueText = "${AcademicScheduleLogic.toBengaliDigits(yearSubjects.size.toString())}টি বিষয়",
-                            subtitleText = "${activeConfig.titleEn} পাঠ্যসূচি",
-                            modifier = Modifier.testTag("books_stat_subjects")
+                            borderColor = NewsViolet.copy(alpha = 0.28f),
+                            value = "${AcademicScheduleLogic.toBengaliDigits(yearSubjects.size.toString())}টি",
+                            label = "মোট বিষয়",
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("books_stat_subjects")
                         )
-                        BooksStatCard(
+                        CompactBooksStatTile(
                             icon = Icons.Rounded.WorkspacePremium,
                             iconTint = PracticalIndigo,
                             iconBg = PracticalIndigoTint,
                             borderColor = SlateBorder,
-                            valueText = "$totalCreditsFormatted ক্রেডিট",
-                            subtitleText = "মোট পূর্ণমান $totalMarksFormatted নম্বর",
-                            modifier = Modifier.testTag("books_stat_credits")
+                            value = totalCreditsFormatted,
+                            label = "ক্রেডিট ($totalMarksFormatted)",
+                            modifier = Modifier
+                                .weight(1.15f)
+                                .testTag("books_stat_credits")
                         )
-                        BooksStatCard(
+                        CompactBooksStatTile(
                             icon = Icons.Rounded.Image,
                             iconTint = AcademicTealDeep,
                             iconBg = AcademicTealTint,
                             borderColor = SlateBorder,
-                            valueText = "${AcademicScheduleLogic.toBengaliDigits(yearImages.size.toString())}টি ছবি",
-                            subtitleText = "অফিশিয়াল বুক লিস্ট",
-                            modifier = Modifier.testTag("books_stat_images")
+                            value = "${AcademicScheduleLogic.toBengaliDigits(yearImages.size.toString())}টি",
+                            label = "বুক লিস্ট ছবি",
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("books_stat_images")
                         )
                     }
                 }
 
-                // Dashboard Controls Container
+                // Compact dashboard controls card
                 item(key = "dashboard_controls_card") {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = CardSurface,
                         border = BorderStroke(1.dp, SlateBorder),
-                        shadowElevation = 2.dp,
+                        shadowElevation = 1.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "${activeConfig.titleEn}-এর সিলেবাস ও মূল্যায়ন ড্যাশবোর্ড",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = AcademicNavy
-                            )
-
-                            // Toggle Tabs + Share Button
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            // Sleek Segmented Toggle: Subject List | Book List
+                            Surface(
+                                shape = RoundedCornerShape(11.dp),
+                                color = CardSurfaceTinted,
+                                border = BorderStroke(0.8.dp, SlateBorder),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = CardSurfaceTinted,
-                                    border = BorderStroke(1.dp, SlateBorder)
-                                ) {
-                                    Row(modifier = Modifier.padding(4.dp)) {
-                                        val isSubjectTab = activeSubTab == 0
+                                Row(modifier = Modifier.padding(3.dp)) {
+                                    val isSubjectTab = activeSubTab == 0
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .clickable { activeSubTab = 0 }
+                                            .testTag("books_subtab_subjects"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Surface(
-                                            onClick = { activeSubTab = 0 },
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(9.dp),
                                             color = if (isSubjectTab) CardSurface else Color.Transparent,
                                             shadowElevation = if (isSubjectTab) 1.dp else 0.dp,
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .testTag("books_subtab_subjects")
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                modifier = Modifier.padding(vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.Center,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
                                                     contentDescription = null,
                                                     tint = if (isSubjectTab) NewsViolet else InkMuted,
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(15.dp)
                                                 )
-                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
                                                 Text(
                                                     text = "সাবজেক্ট লিস্ট",
-                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                    style = MaterialTheme.typography.labelMedium.copy(
                                                         fontFamily = AnekBanglaFont,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = if (isSubjectTab) FontWeight.SemiBold else FontWeight.Medium,
+                                                        fontSize = 12.sp
                                                     ),
                                                     color = if (isSubjectTab) NewsViolet else InkMuted
                                                 )
                                             }
                                         }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .clickable { activeSubTab = 1 }
+                                            .testTag("books_subtab_gallery"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Surface(
-                                            onClick = { activeSubTab = 1 },
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(9.dp),
                                             color = if (!isSubjectTab) CardSurface else Color.Transparent,
                                             shadowElevation = if (!isSubjectTab) 1.dp else 0.dp,
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .testTag("books_subtab_gallery")
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                modifier = Modifier.padding(vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.Center,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.Image,
                                                     contentDescription = null,
                                                     tint = if (!isSubjectTab) NewsViolet else InkMuted,
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(15.dp)
                                                 )
-                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
                                                 Text(
                                                     text = "বুক লিস্ট (${AcademicScheduleLogic.toBengaliDigits(yearImages.size.toString())})",
-                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                    style = MaterialTheme.typography.labelMedium.copy(
                                                         fontFamily = AnekBanglaFont,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = if (!isSubjectTab) FontWeight.SemiBold else FontWeight.Medium,
+                                                        fontSize = 12.sp
                                                     ),
                                                     color = if (!isSubjectTab) NewsViolet else InkMuted
                                                 )
@@ -629,133 +659,115 @@ fun BooksGalleryScreen(
                                         }
                                     }
                                 }
-
-                                Surface(
-                                    onClick = {
-                                        val shareText = "${activeConfig.titleEn} (${activeConfig.titleBn}) বুক লিস্ট, সিলেবাস ও মান বণ্টন দেখুন — সরকারি আজিজুল হক কলেজ, বগুড়া (পদার্থবিজ্ঞান বিভাগ)"
-                                        ExternalLinks.shareContent(
-                                            context = context,
-                                            title = "${activeConfig.titleEn} বুক লিস্ট ও মান বণ্টন",
-                                            body = shareText,
-                                            url = AppEndpoints.booksUrlForYear(activeConfig.year.code)
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = NewsVioletTint,
-                                    border = BorderStroke(1.dp, NewsViolet.copy(alpha = 0.35f)),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("books_share_button")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Share,
-                                            contentDescription = "শেয়ার করুন",
-                                            tint = NewsViolet,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "শেয়ার করুন",
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontFamily = AnekBanglaFont,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = NewsViolet
-                                        )
-                                    }
-                                }
                             }
 
                             if (activeSubTab == 0) {
-                                // Search Input
-                                OutlinedTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    singleLine = true,
-                                    placeholder = {
-                                        Text(
-                                            text = "বিষয় খুঁজুন (বিষয়ের নাম, বিষয় কোড, ক্রেডিট)...",
-                                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    leadingIcon = {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CardSurfaceTinted,
+                                    border = BorderStroke(1.dp, SlateBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 10.dp, end = 2.dp)
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Search,
                                             contentDescription = null,
-                                            tint = NewsViolet
+                                            tint = NewsViolet,
+                                            modifier = Modifier.size(18.dp)
                                         )
-                                    },
-                                    trailingIcon = {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(vertical = 10.dp)
+                                        ) {
+                                            if (searchQuery.isEmpty()) {
+                                                Text(
+                                                    text = "বিষয়ের নাম বা কোড খুঁজুন...",
+                                                    style = MaterialTheme.typography.bodySmall.copy(
+                                                        fontFamily = AnekBanglaFont,
+                                                        fontSize = 13.sp
+                                                    ),
+                                                    color = InkMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            BasicTextField(
+                                                value = searchQuery,
+                                                onValueChange = { searchQuery = it },
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodySmall.copy(
+                                                    fontFamily = AnekBanglaFont,
+                                                    fontSize = 13.sp,
+                                                    color = InkPrimary
+                                                ),
+                                                cursorBrush = SolidColor(NewsViolet),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("books_subject_search_input")
+                                            )
+                                        }
                                         if (searchQuery.isNotEmpty()) {
                                             IconButton(onClick = { searchQuery = "" }) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.Close,
-                                                    contentDescription = "Clear"
+                                                    imageVector = Icons.Rounded.Clear,
+                                                    contentDescription = "Clear",
+                                                    tint = InkMuted,
+                                                    modifier = Modifier.size(17.dp)
                                                 )
                                             }
                                         }
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = NewsViolet,
-                                        unfocusedBorderColor = SlateBorder,
-                                        focusedContainerColor = CardSurfaceTinted,
-                                        unfocusedContainerColor = CardSurfaceTinted
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("books_subject_search_input")
-                                )
+                                    }
+                                }
 
-                                // Credit filter chips (hide zero-count chips dynamically matching BookList.tsx)
                                 val visibleCredits = buildList {
                                     add(CreditFilterOption.ALL)
                                     if (countFour > 0) add(CreditFilterOption.FOUR)
                                     if (countThree > 0) add(CreditFilterOption.THREE)
                                     if (countOther > 0) add(CreditFilterOption.OTHER)
                                 }
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     visibleCredits.forEach { opt ->
                                         val isSelected = creditFilterKey == opt.key
-                                        FilterChip(
-                                            selected = isSelected,
-                                            onClick = { creditFilterKey = opt.key },
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = NewsViolet,
-                                                selectedLabelColor = Color.White,
-                                                containerColor = CardSurfaceTinted
-                                            ),
-                                            border = FilterChipDefaults.filterChipBorder(
-                                                enabled = true,
-                                                selected = isSelected,
-                                                borderColor = SlateBorder
-                                            ),
-                                            label = {
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(50))
+                                                .clickable { creditFilterKey = opt.key }
+                                                .testTag("books_credit_filter_${opt.key}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = if (isSelected) NewsViolet else CardSurfaceTinted,
+                                                border = if (isSelected) null else BorderStroke(1.dp, SlateBorder)
+                                            ) {
                                                 Text(
                                                     text = opt.labelBn,
-                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                    style = MaterialTheme.typography.labelSmall.copy(
                                                         fontFamily = AnekBanglaFont,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                        fontSize = 11.5.sp
+                                                    ),
+                                                    color = if (isSelected) Color.White else InkPrimary,
+                                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                                 )
-                                            },
-                                            modifier = Modifier.testTag("books_credit_filter_${opt.key}")
-                                        )
+                                            }
+                                        }
                                     }
                                 }
-
-                                HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -763,33 +775,30 @@ fun BooksGalleryScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "প্রদর্শিত হচ্ছে: ${AcademicScheduleLogic.toBengaliDigits(filteredSubjects.size.toString())}টি বিষয়",
-                                        style = MaterialTheme.typography.labelLarge.copy(
+                                        text = "প্রদর্শিত: ${AcademicScheduleLogic.toBengaliDigits(filteredSubjects.size.toString())}টি বিষয়",
+                                        style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.5.sp
                                         ),
                                         color = NewsViolet
                                     )
                                     if (searchQuery.isNotBlank() || creditFilterKey != CreditFilterOption.ALL.key) {
-                                        Surface(
-                                            onClick = {
-                                                searchQuery = ""
-                                                creditFilterKey = CreditFilterOption.ALL.key
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = NewsVioletTint,
-                                            modifier = Modifier.minimumInteractiveComponentSize()
-                                        ) {
-                                            Text(
-                                                text = "ফিল্টার মুছুন",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = AnekBanglaFont,
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = NewsViolet,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                            )
-                                        }
+                                        Text(
+                                            text = "ফিল্টার মুছুন",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = AnekBanglaFont,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = InkMuted,
+                                            modifier = Modifier
+                                                .clickable {
+                                                    searchQuery = ""
+                                                    creditFilterKey = CreditFilterOption.ALL.key
+                                                }
+                                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                        )
                                     }
                                 }
                             }
@@ -847,7 +856,7 @@ fun BooksGalleryScreen(
                         ) { _, pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                                 pair.forEach { book ->
                                     BookImageGridCard(
@@ -888,59 +897,65 @@ private fun BooksPageIntroHeader(
     iconTint: Color,
     iconBg: Color
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = CardSurface,
+        border = BorderStroke(1.dp, SlateBorder),
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = iconBg,
-            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
-            modifier = Modifier.size(62.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.LibraryBooks,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(30.dp)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = iconBg,
+                border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.22f)),
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.LibraryBooks,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = bilingualText(title),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.5.sp
+                    ),
+                    color = AcademicNavy
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    ),
+                    color = InkMuted
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Brush.horizontalGradient(listOf(accentColor, AcademicCyan)))
                 )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = bilingualText(title),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.ExtraBold
-            ),
-            color = AcademicNavy,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = AnekBanglaFont,
-                lineHeight = 20.sp
-            ),
-            color = InkMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 10.dp)
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Box(
-            modifier = Modifier
-                .width(72.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(accentColor, AcademicCyan)
-                    )
-                )
-        )
     }
 }
 
@@ -953,10 +968,10 @@ private fun YearSelectionCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(14.dp),
         color = CardSurface,
-        border = BorderStroke(1.5.dp, config.borderColor),
-        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, config.borderColor),
+        shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("books_year_card_${config.year.code}")
@@ -964,78 +979,77 @@ private fun YearSelectionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = config.tintColor,
-                border = BorderStroke(1.dp, config.borderColor),
-                modifier = Modifier.size(56.dp)
+                border = BorderStroke(0.8.dp, config.borderColor),
+                modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = config.icon,
                         contentDescription = null,
                         tint = config.accentColor,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text(
                         text = config.titleEn,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp
                         ),
                         color = AcademicNavy
                     )
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = config.tintColor
                     ) {
                         Text(
                             text = config.titleBn,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.5.sp
                             ),
                             color = config.accentColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }
-                Text(
-                    text = config.subtitleEn,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 0.8.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = InkMuted
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "বুক লিস্ট & বিষয়সমূহ →",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.Bold
+                        text = config.subtitleEn,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            letterSpacing = 0.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 10.sp
                         ),
-                        color = config.accentColor
+                        color = InkMuted
                     )
                     if (subjectCount > 0 || imageCount > 0) {
                         Text(
-                            text = "(${AcademicScheduleLogic.toBengaliDigits(subjectCount.toString())} বিষয় • ${AcademicScheduleLogic.toBengaliDigits(imageCount.toString())} ছবি)",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
-                            color = InkMuted
+                            text = "• ${AcademicScheduleLogic.toBengaliDigits(subjectCount.toString())} বিষয় • ${AcademicScheduleLogic.toBengaliDigits(imageCount.toString())} ছবি",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.5.sp
+                            ),
+                            color = config.accentColor
                         )
                     }
                 }
@@ -1043,14 +1057,14 @@ private fun YearSelectionCard(
             Surface(
                 shape = CircleShape,
                 color = config.tintColor,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(30.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = null,
                         tint = config.accentColor,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -1059,57 +1073,62 @@ private fun YearSelectionCard(
 }
 
 @Composable
-private fun BooksStatCard(
+private fun CompactBooksStatTile(
     icon: ImageVector,
     iconTint: Color,
     iconBg: Color,
     borderColor: Color,
-    valueText: String,
-    subtitleText: String,
+    value: String,
+    label: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CardSurface,
-        border = BorderStroke(1.2.dp, borderColor),
-        shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth()
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 1.dp,
+        modifier = modifier
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = iconBg,
-                modifier = Modifier.size(48.dp)
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(16.dp)
+                )
             }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column {
+            Spacer(modifier = Modifier.width(6.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = bilingualText(valueText),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold
+                    text = bilingualText(value),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp
                     ),
-                    color = AcademicNavy
+                    color = AcademicNavy,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = bilingualText(subtitleText),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = AnekBanglaFont
+                    text = bilingualText(label),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 9.8.sp
                     ),
-                    color = InkMuted
+                    color = InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1128,10 +1147,10 @@ private fun SubjectEvaluationCard(
     val marksDisplay = subject.marks.ifBlank { "100" }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = CardSurface,
-        border = BorderStroke(1.dp, if (expanded) NewsViolet.copy(alpha = 0.45f) else SlateBorder),
-        shadowElevation = if (expanded) 3.dp else 1.dp,
+        border = BorderStroke(1.dp, if (expanded) NewsViolet.copy(alpha = 0.4f) else SlateBorder),
+        shadowElevation = if (expanded) 2.dp else 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clickable { expanded = !expanded }
@@ -1140,88 +1159,93 @@ private fun SubjectEvaluationCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(9.dp),
                     color = NewsVioletTint,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = AcademicScheduleLogic.toBengaliDigits(index.toString()),
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
                             ),
                             color = NewsViolet
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    if (subject.subjectCode.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = AcademicNavyTint
-                        ) {
-                            Text(
-                                text = "কোড: ${subject.subjectCode}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = JetBrainsMono,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = AcademicNavy,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-                    Text(
-                        text = bilingualText(subject.subjectName),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = AcademicNavy
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        if (subject.subjectCode.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = AcademicNavyTint
+                            ) {
+                                Text(
+                                    text = subject.subjectCode,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMono,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = AcademicNavy,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = PracticalIndigoTint
                         ) {
                             Text(
                                 text = "$creditDisplay ক্রেডিট",
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 10.5.sp
                                 ),
                                 color = PracticalIndigo,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = AcademicTealTint
                         ) {
                             Text(
-                                text = "পূর্ণমান $marksDisplay",
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                text = "$marksDisplay নম্বর",
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = AnekBanglaFont,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 10.5.sp
                                 ),
                                 color = AcademicTealDeep,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = bilingualText(subject.subjectName),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp
+                        ),
+                        color = AcademicNavy
+                    )
                 }
                 IconButton(
                     onClick = { expanded = !expanded },
@@ -1230,7 +1254,8 @@ private fun SubjectEvaluationCard(
                     Icon(
                         imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         contentDescription = if (expanded) "সংক্ষিপ্ত করুন" else "বিস্তারিত দেখুন",
-                        tint = NewsViolet
+                        tint = NewsViolet,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -1239,21 +1264,21 @@ private fun SubjectEvaluationCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    HorizontalDivider(color = SlateBorder)
+                    HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
 
                     // Final Exam Section (80%)
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(11.dp),
                         color = Color(0xFFEEF2FF),
-                        border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
+                        border = BorderStroke(0.8.dp, Color(0xFFC7D2FE)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1265,35 +1290,43 @@ private fun SubjectEvaluationCard(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
                                         tint = PracticalIndigo,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = "ফাইনাল পরীক্ষা (৮০%)",
-                                        style = MaterialTheme.typography.labelLarge.copy(
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp
                                         ),
                                         color = PracticalIndigo
                                     )
                                 }
                                 Text(
                                     text = "${AcademicScheduleLogic.toBengaliDigits(eval.finalExamMarks)} নম্বর",
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
                                     ),
                                     color = AcademicNavy
                                 )
                             }
                             Text(
-                                text = "পরীক্ষার সময়কাল: ${eval.finalExamDuration}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                                text = "সময়কাল: ${eval.finalExamDuration}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontSize = 11.5.sp
+                                ),
                                 color = AcademicNavy
                             )
                             Text(
                                 text = eval.finalExamQuestions,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontSize = 11.5.sp
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1301,14 +1334,14 @@ private fun SubjectEvaluationCard(
 
                     // Continuous Assessment Section (20%)
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(11.dp),
                         color = SuccessEmeraldTint.copy(alpha = 0.65f),
-                        border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                        border = BorderStroke(0.8.dp, Color(0xFFA7F3D0)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1320,23 +1353,25 @@ private fun SubjectEvaluationCard(
                                         imageVector = Icons.Rounded.WorkspacePremium,
                                         contentDescription = null,
                                         tint = SuccessEmerald,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = "ধারাবাহিক মূল্যায়ন (২০%)",
-                                        style = MaterialTheme.typography.labelLarge.copy(
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp
                                         ),
                                         color = AcademicTealDeep
                                     )
                                 }
                                 Text(
                                     text = "${AcademicScheduleLogic.toBengaliDigits(eval.continuousMarks)} নম্বর",
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
                                     ),
                                     color = AcademicNavy
                                 )
@@ -1344,7 +1379,7 @@ private fun SubjectEvaluationCard(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 ContinuousSubBox(
                                     label = "অ্যাসাইনমেন্ট",
@@ -1367,7 +1402,10 @@ private fun SubjectEvaluationCard(
 
                     Text(
                         text = "* প্রয়োজনে প্রতিটি প্রশ্নে সর্বোচ্চ ৩টি অংশে (ক, খ, গ)-এ বিভক্ত করা যেতে পারে।",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontSize = 10.5.sp
+                        ),
                         color = InkMuted
                     )
                 }
@@ -1383,20 +1421,21 @@ private fun ContinuousSubBox(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         color = CardSurface,
-        border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+        border = BorderStroke(0.8.dp, Color(0xFFA7F3D0)),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = marks,
-                style = MaterialTheme.typography.titleMedium.copy(
+                style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = AnekBanglaFont,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp
                 ),
                 color = AcademicNavy
             )
@@ -1465,9 +1504,9 @@ private fun BookImageGridCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder),
         modifier = modifier.testTag("book_card_${book.id}")
     ) {
@@ -1479,18 +1518,21 @@ private fun BookImageGridCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(3f / 4f)
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                    .clip(RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp))
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 9.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = bilingualText(book.title),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp
+                        ),
                         color = AcademicNavy,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1498,7 +1540,7 @@ private fun BookImageGridCard(
                     if (book.yearGroupLabel.isNotBlank()) {
                         Text(
                             text = book.yearGroupLabel,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = AcademicTealDeep,
                             maxLines = 1
                         )
@@ -1509,7 +1551,7 @@ private fun BookImageGridCard(
                         imageVector = Icons.Rounded.Download,
                         contentDescription = stringResource(R.string.cd_download),
                         tint = AcademicTealDeep,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }

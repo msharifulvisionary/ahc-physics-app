@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.remote.AppEndpoints
@@ -94,6 +96,7 @@ import com.example.ui.theme.CardSurfaceTinted
 import com.example.ui.theme.InkMuted
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NewsViolet
 import com.example.ui.theme.NewsVioletInk
 import com.example.ui.theme.NewsVioletTint
@@ -105,6 +108,7 @@ import com.example.ui.theme.SlateCanvas
 import com.example.ui.theme.bilingualText
 import com.example.ui.viewmodel.AppUiState
 import com.example.util.ExternalLinks
+import kotlin.math.roundToInt
 
 private const val ALL_NEWS_CATEGORY = "সব খবর"
 
@@ -129,7 +133,7 @@ fun NewsUpdatesScreen(
         allArticles.firstOrNull()?.createdAt
             ?.let { AcademicScheduleLogic.formatBengaliDate(it) }
             ?.takeIf { it.isNotBlank() }
-            ?: "সর্বশেষ আপডেট"
+            ?: "আপডেট"
     }
 
     val filteredArticles = remember(allArticles, query, selectedCategory) {
@@ -163,17 +167,19 @@ fun NewsUpdatesScreen(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = stringResource(R.string.cd_sync_now),
-                        tint = SkyHighlight
+                        tint = SkyHighlight,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(
-                    onClick = { onOpenInAppLink(AppEndpoints.WEBSITE_NEWS_URL, "Academic Updates") },
+                    onClick = { onOpenInAppLink(AppEndpoints.WEBSITE_NEWS_URL, "News & Blog") },
                     modifier = Modifier.testTag("updates_website_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = "Website",
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -184,70 +190,60 @@ fun NewsUpdatesScreen(
                 .fillMaxSize()
                 .widthIn(max = 840.dp)
                 .align(Alignment.CenterHorizontally),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item(key = "news_stats_cards") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NewsStatCard(
+            // Compact 3-column summary row
+            item(key = "news_stats_row") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompactNewsStatTile(
                         icon = Icons.Rounded.Newspaper,
                         iconTint = NewsViolet,
                         iconBg = NewsVioletTint,
-                        title = "${AcademicScheduleLogic.toBengaliDigits(allArticles.size.toString())}টি",
-                        subtitle = "মোট প্রকাশিত খবর ও ব্লগ",
-                        highlightedBorder = NewsViolet.copy(alpha = 0.45f)
+                        value = "${AcademicScheduleLogic.toBengaliDigits(allArticles.size.toString())}টি",
+                        label = "মোট খবর",
+                        borderColor = NewsViolet.copy(alpha = 0.28f),
+                        modifier = Modifier.weight(1f)
                     )
-                    NewsStatCard(
+                    CompactNewsStatTile(
                         icon = Icons.Rounded.Layers,
                         iconTint = PracticalIndigo,
                         iconBg = PracticalIndigoTint,
-                        title = "${AcademicScheduleLogic.toBengaliDigits(categories.size.coerceAtLeast(1).toString())}টি বিভাগ",
-                        subtitle = "বিষয়ভিত্তিক নিউজ ক্যাটাগরি"
+                        value = "${AcademicScheduleLogic.toBengaliDigits(categories.size.coerceAtLeast(1).toString())}টি",
+                        label = "ক্যাটাগরি",
+                        borderColor = SlateBorder,
+                        modifier = Modifier.weight(1f)
                     )
-                    NewsStatCard(
+                    CompactNewsStatTile(
                         icon = Icons.Rounded.CalendarToday,
                         iconTint = AcademicTealDeep,
                         iconBg = AcademicTealTint,
-                        title = latestDateLabel,
-                        subtitle = "সর্বশেষ সংস্করণ ও শেয়ার",
-                        trailingAction = {
-                            IconButton(
-                                onClick = {
-                                    ExternalLinks.shareContent(
-                                        context = context,
-                                        title = "AHC Physics নিউজ ও ব্লগ",
-                                        body = "পদার্থবিজ্ঞান বিভাগের সর্বশেষ খবর, নিবন্ধ ও একাডেমিক আপডেট",
-                                        url = AppEndpoints.WEBSITE_NEWS_URL
-                                    )
-                                },
-                                modifier = Modifier.testTag("news_portal_share_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = "Share News Portal",
-                                    tint = InkMuted,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
+                        value = latestDateLabel,
+                        label = "সর্বশেষ",
+                        borderColor = SlateBorder,
+                        modifier = Modifier.weight(1.25f)
                     )
                 }
             }
 
+            // Compact search + category filter bar
             item(key = "news_search_filter_card") {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = CardSurface,
-                    shadowElevation = 2.dp,
+                    shadowElevation = 1.dp,
                     border = BorderStroke(1.dp, SlateBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = CardSurfaceTinted,
                             border = BorderStroke(1.dp, SlateBorder),
                             modifier = Modifier.fillMaxWidth()
@@ -256,24 +252,27 @@ fun NewsUpdatesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                                    .padding(start = 10.dp, end = 2.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Search,
                                     contentDescription = null,
-                                    tint = InkMuted,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = NewsViolet,
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(vertical = 8.dp)
+                                        .padding(vertical = 10.dp)
                                 ) {
                                     if (query.isEmpty()) {
                                         Text(
-                                            text = "নিউজ, বিষয়বস্তু, লেখক বা ক্যাটাগরি খুঁজুন",
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
+                                            text = "নিউজ, লেখক বা ক্যাটাগরি খুঁজুন...",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = AnekBanglaFont,
+                                                fontSize = 13.sp
+                                            ),
                                             color = InkMuted,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -283,8 +282,9 @@ fun NewsUpdatesScreen(
                                         value = query,
                                         onValueChange = { query = it },
                                         singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        textStyle = MaterialTheme.typography.bodySmall.copy(
                                             fontFamily = AnekBanglaFont,
+                                            fontSize = 13.sp,
                                             color = InkPrimary
                                         ),
                                         cursorBrush = SolidColor(NewsViolet),
@@ -302,7 +302,7 @@ fun NewsUpdatesScreen(
                                             imageVector = Icons.Rounded.Clear,
                                             contentDescription = "Clear",
                                             tint = InkMuted,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(17.dp)
                                         )
                                     }
                                 }
@@ -321,7 +321,7 @@ fun NewsUpdatesScreen(
                                         imageVector = Icons.Rounded.Share,
                                         contentDescription = "Share News",
                                         tint = InkMuted,
-                                        modifier = Modifier.size(19.dp)
+                                        modifier = Modifier.size(17.dp)
                                     )
                                 }
                             }
@@ -331,53 +331,58 @@ fun NewsUpdatesScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             val chipCategories = listOf(ALL_NEWS_CATEGORY) + categories
                             chipCategories.forEach { category ->
                                 val selected = selectedCategory == category
-                                Surface(
-                                    onClick = { selectedCategory = category },
-                                    shape = RoundedCornerShape(50),
-                                    color = if (selected) NewsViolet else CardSurface,
-                                    border = if (selected) null else BorderStroke(1.dp, SlateBorder),
+                                Box(
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("news_category_chip_$category")
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { selectedCategory = category }
+                                        .testTag("news_category_chip_$category"),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (selected) NewsViolet else CardSurfaceTinted,
+                                        border = if (selected) null else BorderStroke(1.dp, SlateBorder)
                                     ) {
                                         Text(
                                             text = bilingualText(category),
-                                            style = MaterialTheme.typography.labelLarge.copy(
+                                            style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = AnekBanglaFont,
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp
                                             ),
-                                            color = if (selected) Color.White else InkPrimary
+                                            color = if (selected) Color.White else InkPrimary,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
                                     }
                                 }
                             }
                         }
 
-                        HorizontalDivider(color = SlateBorder)
-
                         Text(
                             text = buildAnnotatedString {
-                                append("প্রদর্শিত হচ্ছে: ")
+                                append("প্রদর্শিত: ")
                                 withStyle(
                                     SpanStyle(
                                         color = NewsViolet,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 ) {
                                     append("${AcademicScheduleLogic.toBengaliDigits(filteredArticles.size.toString())}টি")
                                 }
                                 append(" খবর ও নিবন্ধ")
                             },
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 11.5.sp
+                            ),
                             color = InkSecondary
                         )
                     }
@@ -425,39 +430,36 @@ fun NewsUpdatesScreen(
                 }
             }
 
-            item(key = "news_bottom_spacer") { Spacer(modifier = Modifier.height(8.dp)) }
+            item(key = "news_bottom_spacer") { Spacer(modifier = Modifier.height(10.dp)) }
         }
     }
 }
 
 @Composable
-private fun NewsStatCard(
+private fun CompactNewsStatTile(
     icon: ImageVector,
     iconTint: Color,
     iconBg: Color,
-    title: String,
-    subtitle: String,
-    highlightedBorder: Color? = null,
-    trailingAction: (@Composable () -> Unit)? = null
+    value: String,
+    label: String,
+    borderColor: Color,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
-        border = BorderStroke(
-            width = if (highlightedBorder != null) 1.5.dp else 1.dp,
-            color = highlightedBorder ?: SlateBorder
-        ),
-        modifier = Modifier.fillMaxWidth()
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 1.dp,
+        modifier = modifier
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
@@ -465,27 +467,32 @@ private fun NewsStatCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = bilingualText(title),
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    text = bilingualText(value),
+                    style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp
                     ),
-                    color = InkPrimary
+                    color = InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = bilingualText(subtitle),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                    color = InkSecondary
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 10.sp
+                    ),
+                    color = InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-            if (trailingAction != null) {
-                trailingAction()
             }
         }
     }
@@ -510,34 +517,36 @@ private fun NewsArticleCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(15.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("news_card_${article.id}")
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (article.category.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = NewsVioletTint,
-                        border = BorderStroke(1.dp, NewsViolet.copy(alpha = 0.25f))
+                        border = BorderStroke(0.8.dp, NewsViolet.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = bilingualText(article.category),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.5.sp
                             ),
                             color = NewsVioletInk,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                         )
                     }
                 }
@@ -547,13 +556,17 @@ private fun NewsArticleCard(
                             imageVector = Icons.Rounded.CalendarToday,
                             contentDescription = null,
                             tint = NewsViolet,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(12.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = dateLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
-                            color = InkSecondary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 10.5.sp
+                            ),
+                            color = InkSecondary,
+                            maxLines = 1
                         )
                     }
                 }
@@ -563,33 +576,39 @@ private fun NewsArticleCard(
                             imageVector = Icons.Rounded.Schedule,
                             contentDescription = null,
                             tint = PracticalIndigo,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(12.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = readTimeLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
-                            color = InkSecondary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 10.5.sp
+                            ),
+                            color = InkSecondary,
+                            maxLines = 1
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(7.dp))
             Text(
                 text = bilingualText(cleanTitle),
-                style = MaterialTheme.typography.titleLarge.copy(
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = AnekBanglaFont,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp
                 ),
                 color = InkPrimary,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
             if (article.thumbnailUrl.isNotBlank()) {
                 val resolvedThumb = ExternalLinks.resolveMediaUrl(article.thumbnailUrl) ?: article.thumbnailUrl
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 AsyncImage(
                     model = resolvedThumb,
                     contentDescription = cleanTitle,
@@ -597,95 +616,103 @@ private fun NewsArticleCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(11.dp))
                 )
             }
 
             if (cleanExcerpt.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = bilingualText(cleanExcerpt),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AnekBanglaFont),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp
+                    ),
                     color = InkSecondary,
-                    maxLines = 4,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NewsAuthorAvatar(authorAvatar = article.authorAvatar, authorName = article.authorName)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = article.authorName.ifBlank { "AHC PHYSICS DESK" }.uppercase(),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = InkPrimary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = SlateBorder)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(9.dp))
+            HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = onShare,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, SlateBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = CardSurfaceTinted,
-                        contentColor = InkPrimary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("news_card_share_${article.id}")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
-                        tint = NewsViolet,
-                        modifier = Modifier.size(16.dp)
+                    NewsAuthorAvatar(
+                        authorAvatar = article.authorAvatar,
+                        authorName = article.authorName,
+                        sizeDp = 24
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(7.dp))
                     Text(
-                        text = "শেয়ার করুন",
-                        style = MaterialTheme.typography.labelLarge.copy(
+                        text = article.authorName.ifBlank { "AHC Physics Desk" },
+                        style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp
+                        ),
+                        color = InkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Button(
-                    onClick = onClick,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NewsViolet,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("news_card_read_${article.id}")
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier.testTag("news_card_share_${article.id}")
                 ) {
-                    Text(
-                        text = "নিউজটি পড়ুন",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "শেয়ার করুন",
+                        tint = NewsViolet,
                         modifier = Modifier.size(18.dp)
                     )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onClick)
+                        .testTag("news_card_read_${article.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = NewsViolet
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "পড়ুন",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp
+                                ),
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -695,7 +722,8 @@ private fun NewsArticleCard(
 @Composable
 private fun NewsAuthorAvatar(
     authorAvatar: String,
-    authorName: String
+    authorName: String,
+    sizeDp: Int = 28
 ) {
     val resolvedAvatar = remember(authorAvatar) {
         ExternalLinks.resolveMediaUrl(authorAvatar)
@@ -706,7 +734,7 @@ private fun NewsAuthorAvatar(
             contentDescription = authorName.ifBlank { "AHC Physics Desk" },
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(30.dp)
+                .size(sizeDp.dp)
                 .clip(CircleShape)
         )
     } else {
@@ -715,7 +743,7 @@ private fun NewsAuthorAvatar(
             contentDescription = authorName.ifBlank { "AHC Physics Desk" },
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(30.dp)
+                .size(sizeDp.dp)
                 .clip(CircleShape)
         )
     }
@@ -730,7 +758,7 @@ fun NewsDetailScreen(
 ) {
     val context = LocalContext.current
     var zoomImageUrl by remember { mutableStateOf<String?>(null) }
-    var readerFontSizeSp by rememberSaveable { mutableFloatStateOf(16.5f) }
+    var readerFontSizeSp by rememberSaveable { mutableFloatStateOf(15.5f) }
 
     zoomImageUrl?.let { url ->
         FullScreenImageViewerDialog(
@@ -753,23 +781,24 @@ fun NewsDetailScreen(
             .fillMaxSize()
             .background(CardSurface)
     ) {
+        // Refined compact reader toolbar with Zoom Out / size pill / Zoom In / Share
         Surface(
             color = CardSurface,
             shadowElevation = 2.dp,
-            border = BorderStroke(1.dp, SlateBorder.copy(alpha = 0.7f)),
+            border = BorderStroke(0.8.dp, SlateBorder.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onBack)
                         .padding(horizontal = 8.dp)
                         .testTag("news_detail_back_button")
@@ -778,14 +807,15 @@ fun NewsDetailScreen(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
                         tint = InkPrimary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "সব খবর ও ব্লগ",
+                        text = "সব খবর",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
                         ),
                         color = InkPrimary
                     )
@@ -793,27 +823,49 @@ fun NewsDetailScreen(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                IconButton(
-                    onClick = { readerFontSizeSp = (readerFontSizeSp - 1.5f).coerceAtLeast(13f) },
-                    modifier = Modifier.testTag("news_font_decrease")
+                // Sleek Zoom Control Pill
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = NewsVioletTint.copy(alpha = 0.55f),
+                    border = BorderStroke(0.8.dp, NewsViolet.copy(alpha = 0.2f))
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ZoomOut,
-                        contentDescription = "ফন্ট ছোট করুন",
-                        tint = InkPrimary
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { readerFontSizeSp = (readerFontSizeSp - 1.5f).coerceAtLeast(12.5f) },
+                            modifier = Modifier.testTag("news_font_decrease")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ZoomOut,
+                                contentDescription = "ফন্ট ছোট করুন",
+                                tint = NewsVioletInk,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        Text(
+                            text = AcademicScheduleLogic.toBengaliDigits(readerFontSizeSp.roundToInt().toString()),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMono,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.5.sp
+                            ),
+                            color = NewsVioletInk
+                        )
+                        IconButton(
+                            onClick = { readerFontSizeSp = (readerFontSizeSp + 1.5f).coerceAtMost(24f) },
+                            modifier = Modifier.testTag("news_font_increase")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ZoomIn,
+                                contentDescription = "ফন্ট বড় করুন",
+                                tint = NewsVioletInk,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
                 }
-                IconButton(
-                    onClick = { readerFontSizeSp = (readerFontSizeSp + 1.5f).coerceAtMost(24f) },
-                    modifier = Modifier.testTag("news_font_increase")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ZoomIn,
-                        contentDescription = "ফন্ট বড় করুন",
-                        tint = InkPrimary
-                    )
-                }
+
                 if (article != null) {
+                    Spacer(modifier = Modifier.width(2.dp))
                     IconButton(
                         onClick = {
                             ExternalLinks.shareContent(
@@ -828,7 +880,8 @@ fun NewsDetailScreen(
                         Icon(
                             imageVector = Icons.Rounded.Share,
                             contentDescription = "শেয়ার করুন",
-                            tint = NewsViolet
+                            tint = NewsViolet,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -866,81 +919,61 @@ fun NewsDetailScreen(
                         AcademicScheduleLogic.toBengaliDigits(article.readTime.trim())
                     }
 
-                    if (article.thumbnailUrl.isNotBlank()) {
-                        val resolvedHero = ExternalLinks.resolveMediaUrl(article.thumbnailUrl)
-                            ?: article.thumbnailUrl
-                        AsyncImage(
-                            model = resolvedHero,
-                            contentDescription = cleanTitle,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 10f)
-                                .clickable { zoomImageUrl = resolvedHero }
-                        )
-                        val captionText = cleanImageCaption(cleanTitle)
-                        if (captionText.isNotBlank()) {
-                            Text(
-                                text = captionText,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = AnekBanglaFont,
-                                    fontStyle = FontStyle.Italic
-                                ),
-                                color = InkMuted,
-                                modifier = Modifier
-                                    .align(Alignment.CenterHorizontally)
-                                    .padding(horizontal = 18.dp, vertical = 10.dp)
-                            )
-                        }
-                    }
-
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         if (article.category.isNotBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = NewsVioletTint,
-                                border = BorderStroke(1.dp, NewsViolet.copy(alpha = 0.25f))
+                                border = BorderStroke(0.8.dp, NewsViolet.copy(alpha = 0.25f))
                             ) {
                                 Text(
                                     text = bilingualText(article.category),
-                                    style = MaterialTheme.typography.labelMedium.copy(
+                                    style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.sp
                                     ),
                                     color = NewsVioletInk,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
 
                         Text(
                             text = bilingualText(cleanTitle),
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 19.sp,
+                                lineHeight = 27.sp
                             ),
                             color = InkPrimary
                         )
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             NewsAuthorAvatar(
                                 authorAvatar = article.authorAvatar,
-                                authorName = article.authorName
+                                authorName = article.authorName,
+                                sizeDp = 28
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = article.authorName.ifBlank { "AHC PHYSICS DESK" }.uppercase(),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    text = article.authorName.ifBlank { "AHC Physics Desk" },
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = AnekBanglaFont,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.5.sp
+                                    ),
                                     color = InkPrimary
                                 )
                                 val metaParts = listOfNotNull(
@@ -950,16 +983,50 @@ fun NewsDetailScreen(
                                 if (metaParts.isNotEmpty()) {
                                     Text(
                                         text = metaParts.joinToString("  •  "),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = AnekBanglaFont,
+                                            fontSize = 11.sp
+                                        ),
                                         color = InkMuted
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-                        HorizontalDivider(color = SlateBorder)
-                        Spacer(modifier = Modifier.height(16.dp))
+                        if (article.thumbnailUrl.isNotBlank()) {
+                            val resolvedHero = ExternalLinks.resolveMediaUrl(article.thumbnailUrl)
+                                ?: article.thumbnailUrl
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AsyncImage(
+                                model = resolvedHero,
+                                contentDescription = cleanTitle,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 10f)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .clickable { zoomImageUrl = resolvedHero }
+                            )
+                            val captionText = cleanImageCaption(cleanTitle)
+                            if (captionText.isNotBlank()) {
+                                Text(
+                                    text = captionText,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = AnekBanglaFont,
+                                        fontStyle = FontStyle.Italic,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = InkMuted,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .padding(top = 6.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         val body = article.content.ifBlank { article.excerpt }
                         if (body.isNotBlank()) {
@@ -971,14 +1038,14 @@ fun NewsDetailScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(22.dp))
-                        HorizontalDivider(color = SlateBorder)
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
+                        HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         val detailUrl = AppEndpoints.newsDetailUrl(article.slug)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
                                 onClick = {
@@ -989,7 +1056,7 @@ fun NewsDetailScreen(
                                         url = detailUrl
                                     )
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, SlateBorder),
                                 modifier = Modifier
                                     .weight(1f)
@@ -1000,21 +1067,22 @@ fun NewsDetailScreen(
                                     imageVector = Icons.Rounded.Share,
                                     contentDescription = null,
                                     tint = NewsViolet,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "শেয়ার করুন",
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp
                                     ),
                                     color = InkPrimary
                                 )
                             }
                             Button(
                                 onClick = { onOpenInAppLink(detailUrl, cleanTitle) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = NewsViolet),
                                 modifier = Modifier
                                     .weight(1f)
@@ -1024,19 +1092,20 @@ fun NewsDetailScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "ওয়েবসাইটে দেখুন",
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = AnekBanglaFont,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp
                                     )
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
             }

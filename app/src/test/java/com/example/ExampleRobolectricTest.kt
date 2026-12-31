@@ -242,4 +242,53 @@ class PopulatedScreensRobolectricTest {
     composeRule.onNodeWithTag("exam_qr_button").assertIsDisplayed().performClick()
     composeRule.onNodeWithTag("exam_qr_dialog").assertIsDisplayed()
   }
+
+  @Test
+  fun `news math renderer handles latex blocks inline formulas tables and strips marks`() {
+    val rawMath = """
+      # আইনস্টাইনের সমীকরণ
+      ভর-শক্তি সম্পর্ক: ${'$'}E = mc^2${'$'} এবং কোণ ${'$'}\alpha + \beta = \pi${'$'}।
+
+      ${'$'}${'$'}
+      K = \frac{1}{2}mv^2 + \sqrt{\frac{\hbar^2}{2m}}
+      ${'$'}${'$'}
+
+      | রাশি | সূত্র |
+      | --- | --- |
+      | শক্তি | ${'$'}E = h\nu${'$'} |
+    """.trimIndent()
+
+    val stripped = com.example.ui.components.stripMarkdownMarks(rawMath)
+    assertTrue("Expected no raw \\frac after stripping: $stripped", !stripped.contains("\\frac"))
+    assertTrue("Expected no raw \$\$ after stripping: $stripped", !stripped.contains("$$"))
+    assertTrue("Expected unicode alpha in stripped text: $stripped", stripped.contains("α"))
+
+    val mathArticle = com.example.domain.model.NewsArticle(
+      id = "math1",
+      title = "কোয়ান্টাম **সমীকরণ**",
+      slug = "quantum-eq",
+      excerpt = "শক্তি ${'$'}E = mc^2${'$'}",
+      content = rawMath,
+      thumbnailUrl = "",
+      category = "পদার্থবিজ্ঞান",
+      readTime = "4 মিনিট",
+      authorName = "AHC PHYSICS DESK",
+      authorAvatar = "",
+      createdAt = "2026-06-09T00:00:00Z"
+    )
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.screens.NewsDetailScreen(
+          article = mathArticle,
+          onBack = {},
+          onOpenInAppLink = { _, _ -> }
+        )
+      }
+    }
+
+    composeRule.onNodeWithTag("news_detail_formatted_body").assertIsDisplayed()
+    composeRule.onNodeWithTag("news_font_increase").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("news_font_decrease").assertIsDisplayed().performClick()
+  }
 }

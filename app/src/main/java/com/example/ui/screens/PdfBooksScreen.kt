@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Clear
@@ -38,16 +37,13 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -67,13 +63,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.StaticAcademicCatalog
 import com.example.data.remote.AppEndpoints
 import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.PdfBookItem
 import com.example.ui.components.EmptyAcademicStateCard
 import com.example.ui.components.MoreModuleTopBar
-import com.example.ui.theme.AcademicNavy
 import com.example.ui.theme.AcademicTeal
 import com.example.ui.theme.AcademicTealDeep
 import com.example.ui.theme.AcademicTealInk
@@ -145,22 +141,12 @@ fun PdfBooksScreen(
             .fillMaxSize()
             .background(SlateCanvas)
     ) {
+        // No top bar action buttons per user instruction
         MoreModuleTopBar(
             titleEn = "PDF Books",
             titleBn = "পিডিএফ বই (${AcademicScheduleLogic.toBengaliDigits(allBooks.size.toString())}টি)",
             onBack = onBack,
-            actions = {
-                IconButton(
-                    onClick = { onOpenAttachment(AppEndpoints.WEBSITE_PDF_BOOKS_URL, "PDF Books") },
-                    modifier = Modifier.testTag("pdf_books_website_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Website",
-                        tint = Color.White
-                    )
-                }
-            }
+            actions = {}
         )
 
         Box(
@@ -174,46 +160,60 @@ fun PdfBooksScreen(
                     .fillMaxSize()
                     .widthIn(max = 840.dp)
                     .align(Alignment.TopCenter),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                item(key = "pdf_books_stats_cards") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PdfBooksStatCard(
+                // Compact 3-column summary row
+                item(key = "pdf_books_stats_row") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompactPdfStatTile(
                             icon = Icons.AutoMirrored.Rounded.MenuBook,
                             iconTint = AcademicTealDeep,
                             iconBg = AcademicTealTint,
-                            title = "${AcademicScheduleLogic.toBengaliDigits(allBooks.size.toString())}টি",
-                            subtitle = "মোট পিডিএফ বই"
+                            value = "${AcademicScheduleLogic.toBengaliDigits(allBooks.size.toString())}টি",
+                            label = "মোট বই",
+                            borderColor = AcademicTeal.copy(alpha = 0.28f),
+                            modifier = Modifier.weight(1f)
                         )
-                        PdfBooksStatCard(
+                        CompactPdfStatTile(
                             icon = Icons.Rounded.Layers,
                             iconTint = PracticalIndigo,
                             iconBg = PracticalIndigoTint,
-                            title = "${AcademicScheduleLogic.toBengaliDigits(semesterLabels.size.toString())}টি",
-                            subtitle = "সেমিস্টার সেকশন"
+                            value = "${AcademicScheduleLogic.toBengaliDigits(semesterLabels.size.toString())}টি",
+                            label = "সেমিস্টার",
+                            borderColor = SlateBorder,
+                            modifier = Modifier.weight(1f)
                         )
-                        PdfBooksStatCard(
+                        CompactPdfStatTile(
                             icon = Icons.Rounded.Download,
                             iconTint = SuccessEmerald,
                             iconBg = SuccessEmeraldTint,
-                            title = "সহজ ডাউনলোড",
-                            subtitle = "গুগল ড্রাইভ লিংক"
+                            value = "পিডিএফ",
+                            label = "সহজ রিডার",
+                            borderColor = SlateBorder,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
+                // Compact search & semester filter chips
                 item(key = "pdf_books_search_card") {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = CardSurface,
-                        shadowElevation = 2.dp,
+                        shadowElevation = 1.dp,
                         border = BorderStroke(1.dp, SlateBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = CardSurfaceTinted,
                                 border = BorderStroke(1.dp, SlateBorder),
                                 modifier = Modifier.fillMaxWidth()
@@ -222,21 +222,26 @@ fun PdfBooksScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                                        .padding(start = 10.dp, end = 2.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Search,
                                         contentDescription = null,
-                                        tint = InkMuted,
-                                        modifier = Modifier.size(20.dp)
+                                        tint = AcademicTealDeep,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Box(modifier = Modifier.weight(1f)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 10.dp)
+                                    ) {
                                         if (query.isEmpty()) {
                                             Text(
-                                                text = "বই বা সেমিস্টারের নাম দিয়ে খুঁজুন...",
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontFamily = AnekBanglaFont
+                                                text = "বই বা সেমিস্টার খুঁজুন...",
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontFamily = AnekBanglaFont,
+                                                    fontSize = 13.sp
                                                 ),
                                                 color = InkMuted,
                                                 maxLines = 1,
@@ -247,8 +252,9 @@ fun PdfBooksScreen(
                                             value = query,
                                             onValueChange = { query = it },
                                             singleLine = true,
-                                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            textStyle = MaterialTheme.typography.bodySmall.copy(
                                                 fontFamily = AnekBanglaFont,
+                                                fontSize = 13.sp,
                                                 color = InkPrimary
                                             ),
                                             cursorBrush = SolidColor(AcademicTealDeep),
@@ -266,7 +272,7 @@ fun PdfBooksScreen(
                                                 imageVector = Icons.Rounded.Clear,
                                                 contentDescription = "Clear",
                                                 tint = InkMuted,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(17.dp)
                                             )
                                         }
                                     }
@@ -285,70 +291,32 @@ fun PdfBooksScreen(
                                             imageVector = Icons.Rounded.Share,
                                             contentDescription = "Share PDF Books",
                                             tint = InkMuted,
-                                            modifier = Modifier.size(19.dp)
+                                            modifier = Modifier.size(17.dp)
                                         )
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val allSelected = selectedSemester == "all"
-                                FilterChip(
+                                CompactSemesterChip(
+                                    label = "সকল (${AcademicScheduleLogic.toBengaliDigits(allBooks.size.toString())})",
                                     selected = allSelected,
                                     onClick = { selectedSemester = "all" },
-                                    shape = RoundedCornerShape(50),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = AcademicTealDeep,
-                                        selectedLabelColor = Color.White,
-                                        containerColor = CardSurface
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = allSelected,
-                                        borderColor = SlateBorder
-                                    ),
-                                    label = {
-                                        Text(
-                                            text = "সকল সেমিস্টার (${AcademicScheduleLogic.toBengaliDigits(allBooks.size.toString())})",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = AnekBanglaFont,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        )
-                                    },
                                     modifier = Modifier.testTag("pdf_books_filter_all")
                                 )
                                 semesterLabels.forEach { semester ->
                                     val selected = selectedSemester == semester
-                                    FilterChip(
+                                    CompactSemesterChip(
+                                        label = normalizeSemesterLabel(semester),
                                         selected = selected,
-                                        onClick = { selectedSemester = semester },
-                                        shape = RoundedCornerShape(50),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = AcademicTealDeep,
-                                            selectedLabelColor = Color.White,
-                                            containerColor = CardSurface
-                                        ),
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = selected,
-                                            borderColor = SlateBorder
-                                        ),
-                                        label = {
-                                            Text(
-                                                text = normalizeSemesterLabel(semester),
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontFamily = AnekBanglaFont,
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            )
-                                        }
+                                        onClick = { selectedSemester = semester }
                                     )
                                 }
                             }
@@ -390,81 +358,116 @@ fun PdfBooksScreen(
                 }
 
                 item(key = "pdf_books_bottom_spacer") {
-                    Spacer(modifier = Modifier.height(64.dp))
+                    Spacer(modifier = Modifier.height(60.dp))
                 }
             }
 
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = 16.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 14.dp, bottom = 14.dp)
             ) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showScrollToTop,
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
-                Surface(
-                    onClick = {
-                        scope.launch { listState.animateScrollToItem(0) }
-                    },
-                    shape = RoundedCornerShape(50),
-                    color = AcademicTealDeep,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("pdf_books_scroll_top")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    Surface(
+                        onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                        shape = RoundedCornerShape(50),
+                        color = AcademicTealDeep,
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("pdf_books_scroll_top")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowUpward,
-                            contentDescription = "উপরে যান",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "উপরে",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowUpward,
+                                contentDescription = "উপরে যান",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "উপরে",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
                     }
                 }
-            }
             }
         }
     }
 }
 
 @Composable
-private fun PdfBooksStatCard(
+private fun CompactSemesterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = if (selected) AcademicTealDeep else CardSurfaceTinted,
+            border = if (selected) null else BorderStroke(1.dp, SlateBorder)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 11.5.sp
+                ),
+                color = if (selected) Color.White else InkPrimary,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactPdfStatTile(
     icon: ImageVector,
     iconTint: Color,
     iconBg: Color,
-    title: String,
-    subtitle: String
+    value: String,
+    label: String,
+    borderColor: Color,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, SlateBorder),
-        modifier = Modifier.fillMaxWidth()
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
@@ -472,23 +475,31 @@ private fun PdfBooksStatCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = bilingualText(title),
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    text = bilingualText(value),
+                    style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp
                     ),
-                    color = InkPrimary
+                    color = InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = bilingualText(subtitle),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                    color = InkSecondary
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 10.sp
+                    ),
+                    color = InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -505,9 +516,9 @@ private fun SemesterBookSectionCard(
     val bnIndex = AcademicScheduleLogic.toBengaliDigits(group.index.toString())
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(15.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder),
         modifier = Modifier
             .fillMaxWidth()
@@ -518,53 +529,57 @@ private fun SemesterBookSectionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .background(CardSurfaceTinted.copy(alpha = 0.55f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = AcademicTealTint,
-                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.28f)),
-                    modifier = Modifier.size(34.dp)
+                    border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.28f)),
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = bnIndex,
-                            style = MaterialTheme.typography.titleSmall.copy(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
                             ),
                             color = AcademicTealInk
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(9.dp))
                 Text(
                     text = bilingualText(normalizeSemesterLabel(group.semesterLabel)),
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
                     ),
                     color = InkPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AcademicTealTint.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.28f))
+                    shape = RoundedCornerShape(50),
+                    color = AcademicTealTint.copy(alpha = 0.75f),
+                    border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = bnCount,
-                        style = MaterialTheme.typography.labelMedium.copy(
+                        style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = AnekBanglaFont,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 10.5.sp
                         ),
                         color = AcademicTealInk,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
 
-            HorizontalDivider(color = SlateBorder)
+            HorizontalDivider(color = SlateBorder.copy(alpha = 0.7f))
 
             group.books.forEachIndexed { idx, book ->
                 PdfBookItemRow(
@@ -574,8 +589,8 @@ private fun SemesterBookSectionCard(
                 )
                 if (idx < group.books.lastIndex) {
                     HorizontalDivider(
-                        color = SlateBorder.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        color = SlateBorder.copy(alpha = 0.55f),
+                        modifier = Modifier.padding(horizontal = 12.dp)
                     )
                 }
             }
@@ -592,112 +607,139 @@ private fun PdfBookItemRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("pdf_book_card_${book.id}")
     ) {
         Row(
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = AcademicTealTint.copy(alpha = 0.75f),
-                border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.25f)),
-                modifier = Modifier.size(44.dp)
+                border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.22f)),
+                modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                         contentDescription = null,
                         tint = AcademicTealDeep,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = bilingualText(book.title),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = AnekBanglaFont,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp
                     ),
                     color = InkPrimary
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircleOutline,
                         contentDescription = null,
                         tint = SuccessEmerald,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(13.dp)
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "ড্রাইভ পিডিএফ ফাইল",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                        text = "পিডিএফ ফাইল • ইন-অ্যাপ রিডার",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontSize = 10.5.sp
+                        ),
                         color = InkSecondary
                     )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onPreview)
+                    .testTag("pdf_book_preview_${book.id}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AcademicTealDeep,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Button(
-                        onClick = onPreview,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AcademicTealDeep,
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("pdf_book_preview_${book.id}")
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Visibility,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = "পিডিএফ দেখুন",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp
                             ),
+                            color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Button(
-                        onClick = onDownload,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SuccessEmerald,
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("pdf_book_download_${book.id}")
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onDownload)
+                    .testTag("pdf_book_download_${book.id}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = SuccessEmerald,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = "ডাউনলোড",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = AnekBanglaFont,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp
                             ),
+                            color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
