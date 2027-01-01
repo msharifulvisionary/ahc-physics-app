@@ -1,16 +1,24 @@
 package com.example.util
 
 import android.app.DownloadManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
+import com.example.BuildConfig
 import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.AppUpdateDownloadState
 import com.example.domain.model.Sha256Status
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.time.Instant
@@ -18,25 +26,77 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 
 /**
- * Coordinates safe HTTPS APK downloads through Android's system DownloadManager with
- * live progress querying, optional SHA-256 checksum verification, and zero-permission
- * installation handoff via the system Downloads app / notification.
+ * Coordinates safe, reliable HTTPS APK downloads.
  *
- * Does NOT require REQUEST_INSTALL_PACKAGES (Google Play policy compliant).
+ * Uses OkHttp streaming into [MediaStore.Downloads] on Android 10+ (API 29+) to avoid OEM
+ * DownloadManager failures (such as ColorOS/Realme/OPPO "1 Download Task Failed" on GitHub
+ * 302 redirects and APK MIME restrictions), while validating HTTP status, Content-Type,
+ * ZIP/APK magic bytes, and optional SHA-256 digest during the download pass.
+ *
+ * Does NOT require REQUEST_INSTALL_PACKAGES or storage permissions (Play Policy compliant).
  */
 object AppUpdateDownloadManager {
 
     private val bstZone: ZoneId = ZoneId.of("Asia/Dhaka")
 
-    fun buildSafeApkFileName(versionName: String): String {
+    private val githubBlobRegex = Regex(
+        """^https://github\.com/([^/]+)/([^/]+)/blob/(.+)$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val apkHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    /**
+     * Normalizes common GitHub & Google Drive links into direct HTTPS download endpoints.
+     */
+    fun normalizeApkDownloadUrl(rawUrl: String?): String? {
+        val safe = AcademicScheduleLogic.safeHttpsUrlOrNull(rawUrl) ?: return null
+        val blobMatch = githubBlobRegex.find(safe)
+        if (blobMatch != null) {
+            val owner = blobMatch.groupValues[1]
+            val repo = blobMatch.groupValues[2]
+            val rest = blobMatch.groupValues[3].substringBefore("?")
+            return "https://raw.githubusercontent.com/$owner/$repo/$rest"
+        }
+        val driveId = ExternalLinks.extractGoogleDriveId(safe)
+        if (driveId != null) {
+            return "https://drive.google.com/uc?export=download&id=$driveId"
+        }
+        return safe
+    }
+
+    /**
+     * Verifies the first 2 bytes match the ZIP/APK signature ('P', 'K').
+     */
+    fun isValidApkHeader(header: ByteArray, length: Int): Boolean {
+        return length >= 2 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte()
+    }
+
+    fun buildSafeApkFileName(versionName: String, uniqueSuffix: String = ""): String {
         val safeVersion = versionName
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
             .trim('_', '.')
-            .take(32)
+            .take(28)
             .ifBlank { "latest" }
-        return "ahc-physics-$safeVersion.apk"
+        val cleanSuffix = uniqueSuffix.replace(Regex("[^a-zA-Z0-9_-]"), "").take(10)
+        return if (cleanSuffix.isNotBlank()) {
+            "ahc-physics-$safeVersion-$cleanSuffix.apk"
+        } else {
+            "ahc-physics-$safeVersion.apk"
+        }
     }
 
     fun formatFileSizeMb(bytes: Long): String {
@@ -83,37 +143,246 @@ object AppUpdateDownloadManager {
     }
 
     /**
-     * Enqueues a trusted HTTPS APK download using DownloadManager and returns the download ID,
-     * or -1L if the URL was blocked or DownloadManager was unavailable.
+     * Primary downloader on Android 10+ (API 29+): streams APK directly through OkHttp into
+     * [MediaStore.Downloads], computing SHA-256 on the fly and validating APK headers.
+     * Falls back cleanly to hardened [DownloadManager] on Android 8–9.
      */
-    fun enqueueApkDownload(
+    suspend fun downloadApkDirect(
+        context: Context,
+        rawUrl: String,
+        versionName: String,
+        expectedSha256: String,
+        onStateChange: (AppUpdateDownloadState) -> Unit
+    ): AppUpdateDownloadState = withContext(Dispatchers.IO) {
+        val normalizedUrl = normalizeApkDownloadUrl(rawUrl)
+            ?: return@withContext AppUpdateDownloadState.Failed(
+                message = "সঠিক HTTPS ডাউনলোড লিংক পাওয়া যায়নি",
+                versionName = versionName,
+                apkUrl = rawUrl
+            )
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val id = enqueueLegacyDownloadManager(context, normalizedUrl, versionName)
+            return@withContext if (id > 0L) {
+                queryDownloadState(
+                    context = context,
+                    downloadId = id,
+                    versionName = versionName,
+                    fileName = buildSafeApkFileName(versionName),
+                    expectedSha256 = expectedSha256,
+                    apkUrl = normalizedUrl
+                )
+            } else {
+                AppUpdateDownloadState.Failed(
+                    message = "ডাউনলোড শুরু করা যায়নি — Browser দিয়ে চেষ্টা করুন",
+                    versionName = versionName,
+                    apkUrl = normalizedUrl
+                )
+            }
+        }
+
+        val requestId = System.currentTimeMillis()
+        onStateChange(
+            AppUpdateDownloadState.Downloading(
+                downloadId = requestId,
+                bytesDownloaded = 0L,
+                totalBytes = 0L,
+                progressPercent = 0,
+                versionName = versionName
+            )
+        )
+
+        val request = Request.Builder()
+            .url(normalizedUrl)
+            .header("User-Agent", "AHCPhysicsAndroid/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})")
+            .header("Accept", "application/vnd.android.package-archive, application/octet-stream, */*")
+            .build()
+
+        var insertedUri: Uri? = null
+        val fileName = buildSafeApkFileName(versionName, (requestId % 10000L).toString())
+
+        try {
+            val call = apkHttpClient.newCall(request)
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errMsg = when (response.code) {
+                        404 -> "GitHub লিংকে APK ফাইল পাওয়া যায়নি (HTTP 404)"
+                        401, 403 -> "ফাইল ডাউনলোড ব্লক করা হয়েছে (HTTP ${response.code}) — GitHub repo public আছে কি না দেখুন"
+                        else -> "সার্ভার থেকে ডাউনলোড ব্যর্থ হয়েছে (HTTP ${response.code})"
+                    }
+                    return@withContext AppUpdateDownloadState.Failed(
+                        message = errMsg,
+                        versionName = versionName,
+                        apkUrl = normalizedUrl
+                    )
+                }
+
+                val body = response.body ?: return@withContext AppUpdateDownloadState.Failed(
+                    message = "সার্ভার থেকে খালি রেসপন্স এসেছে",
+                    versionName = versionName,
+                    apkUrl = normalizedUrl
+                )
+
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                if (contentType.contains("text/html")) {
+                    return@withContext AppUpdateDownloadState.Failed(
+                        message = "লিংকটি সরাসরি APK ফাইল নয় (HTML পেজ এসেছে) — Browser দিয়ে খুলুন বা GitHub direct release APK link দিন",
+                        versionName = versionName,
+                        apkUrl = normalizedUrl
+                    )
+                }
+
+                val totalBytes = body.contentLength().coerceAtLeast(0L)
+                val resolver = context.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return@withContext AppUpdateDownloadState.Failed(
+                        message = "Downloads ফোল্ডারে ফাইল তৈরি করা যায়নি",
+                        versionName = versionName,
+                        apkUrl = normalizedUrl
+                    )
+                insertedUri = uri
+
+                val normalizedExpected = expectedSha256.trim().lowercase()
+                val computeSha = normalizedExpected.matches(Regex("^[0-9a-f]{64}$"))
+                val digest = if (computeSha) MessageDigest.getInstance("SHA-256") else null
+
+                var bytesReadTotal = 0L
+                var lastEmitTimeMs = 0L
+                var lastEmitPct = -1
+                var headerChecked = false
+                val buffer = ByteArray(16 * 1024)
+
+                resolver.openOutputStream(uri)?.use { out ->
+                    body.byteStream().use { input ->
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            if (!headerChecked) {
+                                headerChecked = true
+                                if (!isValidApkHeader(buffer, read)) {
+                                    throw IOException("INVALID_APK_HEADER")
+                                }
+                            }
+                            out.write(buffer, 0, read)
+                            digest?.update(buffer, 0, read)
+                            bytesReadTotal += read
+
+                            val now = System.currentTimeMillis()
+                            val pct = if (totalBytes > 0L) {
+                                ((bytesReadTotal * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                            } else {
+                                0
+                            }
+                            if (now - lastEmitTimeMs >= 160L || pct != lastEmitPct) {
+                                lastEmitTimeMs = now
+                                lastEmitPct = pct
+                                onStateChange(
+                                    AppUpdateDownloadState.Downloading(
+                                        downloadId = requestId,
+                                        bytesDownloaded = bytesReadTotal,
+                                        totalBytes = totalBytes,
+                                        progressPercent = pct,
+                                        versionName = versionName
+                                    )
+                                )
+                            }
+                        }
+                        out.flush()
+                    }
+                } ?: throw IOException("Unable to open Downloads output stream")
+
+                if (bytesReadTotal < 1024L) {
+                    throw IOException("INVALID_APK_HEADER")
+                }
+
+                // Mark file complete so it immediately appears in the phone's Downloads app
+                val finalizeValues = ContentValues().apply {
+                    put(MediaStore.Downloads.IS_PENDING, 0)
+                }
+                resolver.update(uri, finalizeValues, null, null)
+
+                val shaStatus = when {
+                    !computeSha && normalizedExpected.isBlank() -> Sha256Status.NOT_PROVIDED
+                    !computeSha -> Sha256Status.UNAVAILABLE
+                    digest != null -> {
+                        val actualHex = digest.digest().joinToString("") { b -> "%02x".format(b) }
+                        if (actualHex == normalizedExpected) Sha256Status.VERIFIED else Sha256Status.MISMATCH
+                    }
+                    else -> Sha256Status.UNAVAILABLE
+                }
+
+                AppUpdateNotificationManager.showDownloadCompletedNotification(
+                    context = context,
+                    fileName = fileName,
+                    versionName = versionName
+                )
+
+                AppUpdateDownloadState.Completed(
+                    downloadId = requestId,
+                    fileName = fileName,
+                    versionName = versionName,
+                    sha256Status = shaStatus
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            insertedUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            throw e
+        } catch (e: IOException) {
+            insertedUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            val msg = if (e.message == "INVALID_APK_HEADER") {
+                "ডাউনলোড করা ফাইলটি সঠিক APK নয় — GitHub release direct APK link যাচাই করুন"
+            } else {
+                "নেটওয়ার্ক সমস্যার কারণে ডাউনলোড ব্যর্থ হয়েছে — আবার চেষ্টা করুন বা Browser ব্যবহার করুন"
+            }
+            AppUpdateDownloadState.Failed(
+                message = msg,
+                versionName = versionName,
+                apkUrl = normalizedUrl
+            )
+        } catch (e: Exception) {
+            insertedUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            AppUpdateDownloadState.Failed(
+                message = "ডাউনলোড ব্যর্থ হয়েছে — Browser দিয়ে চেষ্টা করুন",
+                versionName = versionName,
+                apkUrl = normalizedUrl
+            )
+        }
+    }
+
+    /**
+     * Hardened DownloadManager fallback for Android 8–9 (API 26–28) only.
+     * Omits forced APK MIME type and adds browser-compatible headers to prevent OEM failures.
+     */
+    fun enqueueLegacyDownloadManager(
         context: Context,
         rawUrl: String,
         versionName: String
     ): Long {
-        val safeUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(rawUrl)
+        val safeUrl = normalizeApkDownloadUrl(rawUrl)
         if (safeUrl == null) {
             Toast.makeText(context, "সঠিক HTTPS ডাউনলোড লিংক পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
             return -1L
         }
-        val fileName = buildSafeApkFileName(versionName)
+        val fileName = buildSafeApkFileName(versionName, (System.currentTimeMillis() % 10000L).toString())
         return runCatching {
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val request = DownloadManager.Request(Uri.parse(safeUrl))
                 .setTitle("AHC Physics $versionName")
-                .setDescription("নতুন আপডেট ডাউনলোড হচ্ছে (uninstall করতে হবে না)")
+                .setDescription("নতুন আপডেট ডাউনলোড হচ্ছে")
+                .addRequestHeader("User-Agent", "AHCPhysicsAndroid/${BuildConfig.VERSION_NAME} (Android)")
+                .addRequestHeader("Accept", "*/*")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setMimeType("application/vnd.android.package-archive")
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
-            val id = dm.enqueue(request)
-            Toast.makeText(
-                context,
-                "ডাউনলোড শুরু হয়েছে — শেষ হলে নোটিফিকেশনে ট্যাপ করে আপডেট করুন",
-                Toast.LENGTH_LONG
-            ).show()
-            id
+            dm.enqueue(request)
         }.getOrElse {
             ExternalLinks.openHttpsUrl(context, safeUrl)
             -1L

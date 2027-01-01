@@ -121,6 +121,41 @@ object AppUpdateNotificationManager {
         }.getOrDefault(false)
     }
 
+    fun showDownloadCompletedNotification(
+        context: Context,
+        fileName: String,
+        versionName: String
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannel(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+
+        val openDownloadsIntent = Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val contentIntent = PendingIntent.getActivity(context, 4209, openDownloadsIntent, pendingFlags)
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_ahc_logo_square)
+            .setContentTitle("আপডেট ডাউনলোড সম্পন্ন ($versionName)")
+            .setContentText("$fileName — ইনস্টল করতে ট্যাপ করুন (uninstall করতে হবে না)")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .addAction(
+                R.drawable.ic_ahc_logo_square,
+                "Downloads খুলুন",
+                contentIntent
+            )
+            .build()
+
+        return runCatching {
+            manager.notify(NOTIFICATION_ID + 1, notification)
+            true
+        }.getOrDefault(false)
+    }
+
     fun clearNotification(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         runCatching { manager.cancel(NOTIFICATION_ID) }

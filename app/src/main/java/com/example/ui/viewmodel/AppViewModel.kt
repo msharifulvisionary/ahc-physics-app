@@ -661,35 +661,35 @@ class AppViewModel(
 
     fun startUpdateDownload(update: UpdateCheckResult.UpdateAvailable) {
         val context = getApplication<Application>()
-        val fileName = AppUpdateDownloadManager.buildSafeApkFileName(update.latestVersionName)
-        val downloadId = AppUpdateDownloadManager.enqueueApkDownload(
-            context = context,
-            rawUrl = update.apkUrl,
-            versionName = update.latestVersionName
-        )
-        if (downloadId <= 0L) return
-        viewModelScope.launch {
-            preferencesRepository.setActiveUpdateDownload(
-                downloadId = downloadId,
+        downloadPollingJob?.cancel()
+        downloadPollingJob = viewModelScope.launch {
+            val finalState = AppUpdateDownloadManager.downloadApkDirect(
+                context = context,
+                rawUrl = update.apkUrl,
                 versionName = update.latestVersionName,
                 expectedSha256 = update.sha256,
-                fileName = fileName
+                onStateChange = { state -> _updateDownloadState.value = state }
             )
-            startPollingUpdateDownload(
-                downloadId = downloadId,
-                versionName = update.latestVersionName,
-                fileName = fileName,
-                expectedSha256 = update.sha256,
-                apkUrl = update.apkUrl
-            )
+            _updateDownloadState.value = finalState
+            preferencesRepository.clearActiveUpdateDownload()
+            if (finalState is AppUpdateDownloadState.Completed) {
+                Toast.makeText(
+                    context,
+                    "আপডেট ডাউনলোড সম্পন্ন — ইনস্টল করতে Downloads খুলুন",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
     fun cancelUpdateDownload() {
         val current = _updateDownloadState.value
-        val downloadId = (current as? AppUpdateDownloadState.Downloading)?.downloadId ?: return
+        val downloadId = (current as? AppUpdateDownloadState.Downloading)?.downloadId ?: -1L
         downloadPollingJob?.cancel()
-        AppUpdateDownloadManager.cancelDownload(getApplication(), downloadId)
+        downloadPollingJob = null
+        if (downloadId > 0L && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            AppUpdateDownloadManager.cancelDownload(getApplication(), downloadId)
+        }
         _updateDownloadState.value = AppUpdateDownloadState.Idle
         viewModelScope.launch {
             preferencesRepository.clearActiveUpdateDownload()

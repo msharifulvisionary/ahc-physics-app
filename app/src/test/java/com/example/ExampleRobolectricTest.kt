@@ -1629,6 +1629,24 @@ class PopulatedScreensRobolectricTest {
       "18.0 MB",
       com.example.util.AppUpdateDownloadManager.formatFileSizeMb(18L * 1024L * 1024L)
     )
+    org.junit.Assert.assertEquals(
+      "https://raw.githubusercontent.com/owner/repo/main/app-release.apk",
+      com.example.util.AppUpdateDownloadManager.normalizeApkDownloadUrl(
+        "https://github.com/owner/repo/blob/main/app-release.apk"
+      )
+    )
+    org.junit.Assert.assertEquals(
+      "https://github.com/owner/repo/releases/download/v1.0.3/ahc-physics-1.0.3.apk",
+      com.example.util.AppUpdateDownloadManager.normalizeApkDownloadUrl(
+        "https://github.com/owner/repo/releases/download/v1.0.3/ahc-physics-1.0.3.apk"
+      )
+    )
+    assertTrue(
+      com.example.util.AppUpdateDownloadManager.isValidApkHeader(byteArrayOf(0x50, 0x4B, 0x03, 0x04), 4)
+    )
+    org.junit.Assert.assertFalse(
+      com.example.util.AppUpdateDownloadManager.isValidApkHeader("<!DOCTYPE html>".toByteArray(), 15)
+    )
 
     // 3. Notification copy strips unwanted star/emoji marks & mentions uninstall-free upgrade
     val update = com.example.domain.model.UpdateCheckResult.UpdateAvailable(

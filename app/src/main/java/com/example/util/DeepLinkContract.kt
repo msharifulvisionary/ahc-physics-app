@@ -365,21 +365,24 @@ object ExternalLinks {
      * system notification so the user can manually tap to install. Never auto-installs.
      */
     fun downloadApkUserInitiated(context: Context, rawUrl: String, versionName: String) {
-        val safeUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(rawUrl)
+        val safeUrl = AppUpdateDownloadManager.normalizeApkDownloadUrl(rawUrl)
         if (safeUrl == null) {
             Toast.makeText(context, "Invalid download URL", Toast.LENGTH_SHORT).show()
             return
         }
-        val safeVersion = versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val fileName = "ahc-physics-$safeVersion.apk"
+        val fileName = AppUpdateDownloadManager.buildSafeApkFileName(
+            versionName,
+            (System.currentTimeMillis() % 10000L).toString()
+        )
 
         runCatching {
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val request = DownloadManager.Request(Uri.parse(safeUrl))
                 .setTitle("AHC Physics $versionName")
                 .setDescription("Downloading app update")
+                .addRequestHeader("User-Agent", "AHCPhysicsAndroid (Android)")
+                .addRequestHeader("Accept", "*/*")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setMimeType("application/vnd.android.package-archive")
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
