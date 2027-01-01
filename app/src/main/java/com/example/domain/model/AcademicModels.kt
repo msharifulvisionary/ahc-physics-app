@@ -344,6 +344,19 @@ enum class WidgetThemeMode(
     }
 }
 
+enum class WidgetType(
+    val key: String,
+    val labelEn: String,
+    val labelBn: String
+) {
+    ROUTINE("routine", "Routine", "রুটিন"),
+    NOTICE("notice", "Notices", "নোটিশ"),
+    STUDY("study", "Exams", "পরীক্ষা"),
+    COMBINED("combined", "Master Hub", "মাস্টার হাব"),
+    CALENDAR("calendar", "Calendar", "ক্যালেন্ডার"),
+    MINI_BAR("mini_bar", "Mini Bar", "মিনি বার")
+}
+
 data class UserPreferences(
     val academicYear: AcademicYear = AcademicYear.FIRST,
     val academicSession: String = DEFAULT_SESSION,
@@ -354,8 +367,14 @@ data class UserPreferences(
     val syncIntervalHours: Int = 2,
     val compactWidgetMode: Boolean = false,
     val widgetTheme: WidgetThemeMode = WidgetThemeMode.MIDNIGHT_NAVY,
-    val widgetOpacity: Float = 0.96f
+    val widgetOpacity: Float = 0.96f,
+    val liveClassNotificationEnabled: Boolean = false,
+    val autoExamModeEnabled: Boolean = true,
+    val widgetThemeOverrides: Map<WidgetType, WidgetThemeMode> = emptyMap()
 ) {
+    fun themeFor(widgetType: WidgetType): WidgetThemeMode =
+        widgetThemeOverrides[widgetType] ?: widgetTheme
+
     companion object {
         const val DEFAULT_SESSION = "2024-25"
         val AVAILABLE_SESSIONS = listOf("2025-26", "2024-25", "2023-24", "2022-23", "2021-22", "2020-21", "All")
@@ -370,17 +389,55 @@ sealed class SyncOutcome {
     data class Error(val message: String, val isRetryable: Boolean = true) : SyncOutcome()
 }
 
+enum class Sha256Status {
+    NOT_PROVIDED,
+    VERIFIED,
+    MISMATCH,
+    UNAVAILABLE
+}
+
+sealed class AppUpdateDownloadState {
+    data object Idle : AppUpdateDownloadState()
+    data class Downloading(
+        val downloadId: Long,
+        val bytesDownloaded: Long,
+        val totalBytes: Long,
+        val progressPercent: Int,
+        val versionName: String
+    ) : AppUpdateDownloadState()
+    data class Completed(
+        val downloadId: Long,
+        val fileName: String,
+        val versionName: String,
+        val sha256Status: Sha256Status = Sha256Status.NOT_PROVIDED
+    ) : AppUpdateDownloadState()
+    data class Failed(
+        val message: String,
+        val versionName: String,
+        val apkUrl: String
+    ) : AppUpdateDownloadState()
+}
+
 sealed class UpdateCheckResult {
     data object Idle : UpdateCheckResult()
     data object Checking : UpdateCheckResult()
     data object NotConfigured : UpdateCheckResult()
-    data class UpToDate(val currentVersionName: String) : UpdateCheckResult()
+    data class UpToDate(
+        val currentVersionName: String,
+        val checkedAtEpochMs: Long = 0L
+    ) : UpdateCheckResult()
     data class UpdateAvailable(
         val latestVersionName: String,
         val latestVersionCode: Int,
         val apkUrl: String,
         val releaseNotes: String,
-        val forceUpdate: Boolean = false
+        val forceUpdate: Boolean = false,
+        val releasePageUrl: String = "",
+        val fileSizeBytes: Long = 0L,
+        val sha256: String = "",
+        val publishedAt: String = "",
+        val isTrustedHost: Boolean = true,
+        val checkedAtEpochMs: Long = 0L
     ) : UpdateCheckResult()
     data class Error(val message: String) : UpdateCheckResult()
 }

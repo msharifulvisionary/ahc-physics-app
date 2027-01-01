@@ -58,8 +58,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.launch
+import com.example.domain.model.WidgetType
+import com.example.ui.components.MiniClassBarWidgetPreview
+import com.example.widget.LiveClassNotificationManager
+import com.example.widget.MiniClassBarWidgetReceiver
+import com.example.widget.WidgetRealtimeAlarmScheduler
+import com.example.widget.WidgetUpdater
 import com.example.ui.components.AcademicDialogActionRow
 import com.example.ui.components.AcademicStyledDialog
 import com.example.ui.theme.AcademicTeal
@@ -120,13 +141,43 @@ fun SettingsScreen(
     onToggleCompactWidgets: (Boolean) -> Unit,
     onSelectWidgetTheme: (WidgetThemeMode) -> Unit = {},
     onChangeWidgetOpacity: (Float) -> Unit = {},
+    onToggleLiveClassNotification: (Boolean) -> Unit = {},
+    onToggleAutoExamMode: (Boolean) -> Unit = {},
+    onSelectWidgetThemeOverride: (WidgetType, WidgetThemeMode?) -> Unit = { _, _ -> },
     onSyncNow: () -> Unit,
     onPinWidget: (Class<*>, String) -> Unit,
     onCheckUpdates: () -> Unit,
+    onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
+    onDownloadUpdate: (UpdateCheckResult.UpdateAvailable) -> Unit = {},
+    onCancelUpdateDownload: () -> Unit = {},
+    onOpenUpdateDownloads: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val prefs = uiState.preferences
+    val scope = rememberCoroutineScope()
+    var selectedOverrideWidget by rememberSaveable { mutableStateOf(WidgetType.ROUTINE) }
+    var notifPermissionDeniedHint by rememberSaveable { mutableStateOf(false) }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            notifPermissionDeniedHint = false
+            onToggleLiveClassNotification(true)
+        } else {
+            notifPermissionDeniedHint = true
+            onToggleLiveClassNotification(false)
+        }
+    }
+    var realtimeStatus by remember {
+        mutableStateOf(WidgetRealtimeAlarmScheduler.readRealtimeStatus(context))
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        realtimeStatus = WidgetRealtimeAlarmScheduler.readRealtimeStatus(context)
+        if (LiveClassNotificationManager.hasNotificationPermission(context)) {
+            notifPermissionDeniedHint = false
+        }
+    }
 
     Box(
         modifier = modifier
@@ -256,14 +307,23 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Home Screen Widgets
-            item {
+            // 2. Home Screen Widgets (lazily composed per widget for smooth scrolling)
+            item(key = "widgets_header") {
                 SettingsCard(
                     icon = Icons.Rounded.Widgets,
                     iconTint = AcademicTealDeep,
                     title = "Home Screen Widgets • হোম স্ক্রিন উইজেট"
                 ) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "স্ক্রল করে প্রতিটি উইজেটের প্রিভিউ দেখে হোম স্ক্রিনে পিন করুন।",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            item(key = "widget_preview_routine") {
+                WidgetPreviewLazyCard {
                     WidgetPinRow(
                         icon = Icons.Rounded.CalendarMonth,
                         iconBg = AcademicNavy,
@@ -273,8 +333,10 @@ fun SettingsScreen(
                         testTag = "pin_routine_widget"
                     )
                     RoutineWidgetPreview(uiState = uiState)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = SlateBorder)
+                }
+            }
+            item(key = "widget_preview_notice") {
+                WidgetPreviewLazyCard {
                     WidgetPinRow(
                         icon = Icons.Rounded.Campaign,
                         iconBg = AcademicTealDeep,
@@ -284,8 +346,10 @@ fun SettingsScreen(
                         testTag = "pin_notice_widget"
                     )
                     NoticeWidgetPreview(uiState = uiState)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = SlateBorder)
+                }
+            }
+            item(key = "widget_preview_study") {
+                WidgetPreviewLazyCard {
                     WidgetPinRow(
                         icon = Icons.Rounded.School,
                         iconBg = PracticalIndigo,
@@ -295,8 +359,10 @@ fun SettingsScreen(
                         testTag = "pin_study_widget"
                     )
                     StudyWidgetPreview(uiState = uiState)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = SlateBorder)
+                }
+            }
+            item(key = "widget_preview_combined") {
+                WidgetPreviewLazyCard {
                     WidgetPinRow(
                         icon = Icons.Rounded.Dashboard,
                         iconBg = AcademicCyan,
@@ -306,8 +372,10 @@ fun SettingsScreen(
                         testTag = "pin_combined_widget"
                     )
                     CombinedWidgetPreview(uiState = uiState)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = SlateBorder)
+                }
+            }
+            item(key = "widget_preview_calendar") {
+                WidgetPreviewLazyCard {
                     WidgetPinRow(
                         icon = Icons.Rounded.CalendarMonth,
                         iconBg = PracticalIndigo,
@@ -317,6 +385,19 @@ fun SettingsScreen(
                         testTag = "pin_calendar_widget"
                     )
                     CalendarWidgetPreview(uiState = uiState)
+                }
+            }
+            item(key = "widget_preview_mini_bar") {
+                WidgetPreviewLazyCard {
+                    WidgetPinRow(
+                        icon = Icons.Rounded.ViewAgenda,
+                        iconBg = AcademicNavy,
+                        title = "Mini Live Class Bar",
+                        subtitle = "মিনি লাইভ ক্লাস বার · ৪×১ (এক লাইনের কমপ্যাক্ট)",
+                        onPin = { onPinWidget(MiniClassBarWidgetReceiver::class.java, "AHC Live Class Bar") },
+                        testTag = "pin_mini_bar_widget"
+                    )
+                    MiniClassBarWidgetPreview(uiState = uiState)
                 }
             }
 
@@ -412,6 +493,104 @@ fun SettingsScreen(
                         onCheckedChange = onToggleCompactWidgets,
                         testTag = "toggle_compact_widgets"
                     )
+                    HorizontalDivider(color = SlateBorder)
+                    SettingsToggleRow(
+                        title = "Auto Exam Mode (Master Hub)",
+                        subtitle = "পরীক্ষার সপ্তাহে মাস্টার হাবে এক্সাম কাউন্টডাউন সবার উপরে দেখাবে",
+                        checked = prefs.autoExamModeEnabled,
+                        onCheckedChange = onToggleAutoExamMode,
+                        testTag = "toggle_auto_exam_mode"
+                    )
+                }
+            }
+
+            // 2c. Per-Widget Theme Override
+            item {
+                SettingsCard(
+                    icon = Icons.Rounded.Widgets,
+                    iconTint = AcademicNavy,
+                    title = "Per-Widget Theme • আলাদা উইজেট থিম"
+                ) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        WidgetType.entries.forEach { wType ->
+                            val isSelected = selectedOverrideWidget == wType
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { selectedOverrideWidget = wType },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AcademicNavy,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = CardSurface
+                                ),
+                                label = {
+                                    val hasOverride = prefs.widgetThemeOverrides.containsKey(wType)
+                                    Text(
+                                        text = if (hasOverride) "${wType.labelBn} • কাস্টম" else wType.labelBn,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont)
+                                    )
+                                },
+                                modifier = Modifier.testTag("per_widget_select_${wType.key}")
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val activeOverride = prefs.widgetThemeOverrides[selectedOverrideWidget]
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = activeOverride == null,
+                            onClick = { onSelectWidgetThemeOverride(selectedOverrideWidget, null) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AcademicTealDeep,
+                                selectedLabelColor = Color.White,
+                                containerColor = CardSurface
+                            ),
+                            label = {
+                                Text(
+                                    text = "Global ডিফল্ট",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont)
+                                )
+                            },
+                            modifier = Modifier.testTag("per_widget_theme_global")
+                        )
+                        WidgetThemeMode.entries.forEach { mode ->
+                            val isPicked = activeOverride == mode
+                            val swatch = WidgetThemeEngine.swatchColor(mode)
+                            FilterChip(
+                                selected = isPicked,
+                                onClick = { onSelectWidgetThemeOverride(selectedOverrideWidget, mode) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AcademicTealDeep,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = CardSurface
+                                ),
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .background(swatch, shape = androidx.compose.foundation.shape.CircleShape)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = mode.labelEn,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FrauncesFont)
+                                    )
+                                },
+                                modifier = Modifier.testTag("per_widget_theme_${mode.code}")
+                            )
+                        }
+                    }
                 }
             }
 
@@ -523,6 +702,226 @@ fun SettingsScreen(
                 }
             }
 
+            // 4b. Realtime Offline Widget & Battery Optimization Guide
+            item {
+                SettingsCard(
+                    icon = Icons.Rounded.Schedule,
+                    iconTint = AcademicTealDeep,
+                    title = "Realtime Widget • রিয়েলটাইম ও ব্যাটারি"
+                ) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "ইন্টারনেট না থাকলেও ক্লাস ও পরীক্ষার শুরু, শেষ এবং রাত ১২:০১-এ (BST) উইজেট নিজে থেকেই আপডেট হবে।",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Next Scheduled Alarm Chip
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = AcademicTealTint,
+                        border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("realtime_next_alarm_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = AcademicTealDeep,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "পরবর্তী অটো আপডেট: ${realtimeStatus.nextTriggerLabelBn}",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = AcademicNavy
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider(color = SlateBorder)
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Live Class Ongoing Notification Toggle (auto-dismisses when class ends)
+                    SettingsToggleRow(
+                        title = "Live Class Notification",
+                        subtitle = "ক্লাস/পরীক্ষা চলাকালীন লকস্ক্রিন ও নোটিফিকেশন বারে বাকি সময় দেখাবে, শেষ হলে অটো চলে যাবে",
+                        checked = prefs.liveClassNotificationEnabled,
+                        onCheckedChange = { wantEnabled ->
+                            if (wantEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !LiveClassNotificationManager.hasNotificationPermission(context)
+                            ) {
+                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                notifPermissionDeniedHint = false
+                                onToggleLiveClassNotification(wantEnabled)
+                            }
+                        },
+                        testTag = "toggle_live_class_notification"
+                    )
+                    if (notifPermissionDeniedHint) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                tint = UrgentCrimson,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "লাইভ নোটিফিকেশনের জন্য Notification পারমিশন অনুমতি দিন।",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                                color = UrgentCrimson
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = SlateBorder)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Status 1: Battery Optimization
+                    RealtimeStatusRow(
+                        icon = if (realtimeStatus.isIgnoringBatteryOptimizations) {
+                            Icons.Rounded.CheckCircle
+                        } else {
+                            Icons.Rounded.BatteryChargingFull
+                        },
+                        iconTint = if (realtimeStatus.isIgnoringBatteryOptimizations) AcademicTealDeep else UrgentCrimson,
+                        title = "Battery Optimization",
+                        subtitle = if (realtimeStatus.isIgnoringBatteryOptimizations) {
+                            "অনিয়ন্ত্রিত (Unrestricted) — ব্যাকগ্রাউন্ডে নিরাপদ"
+                        } else {
+                            "সীমাবদ্ধ (Optimized) — উইজেট থেমে যেতে পারে"
+                        },
+                        isPositive = realtimeStatus.isIgnoringBatteryOptimizations,
+                        testTag = "realtime_battery_status_row"
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Status 2: Exact Alarm Permission (Android 12+)
+                    RealtimeStatusRow(
+                        icon = if (realtimeStatus.canScheduleExactAlarms) {
+                            Icons.Rounded.CheckCircle
+                        } else {
+                            Icons.Rounded.Schedule
+                        },
+                        iconTint = if (realtimeStatus.canScheduleExactAlarms) AcademicTealDeep else PracticalIndigo,
+                        title = "Exact Class Alarm",
+                        subtitle = if (realtimeStatus.canScheduleExactAlarms) {
+                            "সক্রিয় — ঠিক সময়মতো NEXT থেকে LIVE হবে"
+                        } else {
+                            "উইন্ডো মোড (সেফ ফলব্যাক) — প্রায় ১ মিনিট ব্যবধান"
+                        },
+                        isPositive = realtimeStatus.canScheduleExactAlarms,
+                        testTag = "realtime_exact_alarm_status_row"
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Primary one-tap button to allow unrestricted background execution
+                    Button(
+                        onClick = { WidgetRealtimeAlarmScheduler.openBatteryOptimizationSettings(context) },
+                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("realtime_allow_battery_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BatteryChargingFull,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "উইজেট রিয়েলটাইম রাখতে এলাউ করুন",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = AnekBanglaFont)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!realtimeStatus.canScheduleExactAlarms) {
+                            OutlinedButton(
+                                onClick = { WidgetRealtimeAlarmScheduler.openExactAlarmSettings(context) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("realtime_exact_alarm_button")
+                            ) {
+                                Text(
+                                    text = "Exact Alarm",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont)
+                                )
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    WidgetUpdater.updateAllWidgets(
+                                        context = context,
+                                        resetOffsetsOnNewDay = true,
+                                        forceResetOffsets = false,
+                                        rescheduleAlarm = true
+                                    )
+                                    realtimeStatus = WidgetRealtimeAlarmScheduler.readRealtimeStatus(context)
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("realtime_reschedule_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "অ্যালার্ম রিসেট",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Subtle OEM note for Xiaomi, Realme, OPPO, Vivo, Samsung
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(0.8.dp, SlateBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Xiaomi/Redmi, Realme, OPPO, Vivo বা Samsung ফোনে Settings → Apps → AHC Physics → Battery থেকে \"Unrestricted\" এবং প্রয়োজনে \"Autostart\" চালু রাখুন।",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+
             // 5. App Info, Updates & Website
             item {
                 SettingsCard(
@@ -531,236 +930,37 @@ fun SettingsScreen(
                     title = "App & Updates • আপডেট"
                 ) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "AHC Physics",
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = FrauncesFont),
-                        color = MaterialTheme.colorScheme.onSurface
+                    com.example.ui.components.AppUpdateCardContent(
+                        updateCheckResult = uiState.updateCheckResult,
+                        autoUpdateCheckEnabled = uiState.autoUpdateCheckEnabled,
+                        lastUpdateCheckEpochMs = uiState.lastUpdateCheckEpochMs,
+                        downloadState = uiState.updateDownloadState,
+                        onToggleAutoUpdateCheck = onToggleAutoUpdateCheck,
+                        onCheckUpdates = onCheckUpdates,
+                        onDownloadUpdate = onDownloadUpdate,
+                        onCancelDownload = onCancelUpdateDownload,
+                        onOpenDownloadsFolder = onOpenUpdateDownloads
                     )
-                    Text(
-                        text = "${BuildConfig.APPLICATION_ID} • v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    val updateAvailable = uiState.updateCheckResult as? UpdateCheckResult.UpdateAvailable
-                    var dismissedVersionCode by rememberSaveable { mutableStateOf(0) }
-                    if (updateAvailable != null && (updateAvailable.forceUpdate || dismissedVersionCode != updateAvailable.latestVersionCode)) {
-                        AcademicStyledDialog(
-                            onDismissRequest = {
-                                if (!updateAvailable.forceUpdate) {
-                                    dismissedVersionCode = updateAvailable.latestVersionCode
-                                }
-                            },
-                            title = "নতুন আপডেট পাওয়া গেছে",
-                            subtitle = "ভার্সন ${updateAvailable.latestVersionName} • AHC Physics",
-                            icon = Icons.Rounded.SystemUpdate,
-                            showCloseButton = !updateAvailable.forceUpdate,
-                            dismissOnBackPress = !updateAvailable.forceUpdate,
-                            dismissOnClickOutside = !updateAvailable.forceUpdate,
-                            dialogTestTag = "app_update_dialog",
-                            footer = {
-                                AcademicDialogActionRow(
-                                    primaryText = "ডাউনলোড করুন",
-                                    primaryIcon = Icons.Rounded.Download,
-                                    primaryColor = AcademicNavy,
-                                    primaryTestTag = "dialog_download_update_button",
-                                    onPrimaryClick = {
-                                        ExternalLinks.downloadApkUserInitiated(
-                                            context = context,
-                                            rawUrl = updateAvailable.apkUrl,
-                                            versionName = updateAvailable.latestVersionName
-                                        )
-                                        if (!updateAvailable.forceUpdate) {
-                                            dismissedVersionCode = updateAvailable.latestVersionCode
-                                        }
-                                    },
-                                    secondaryText = if (!updateAvailable.forceUpdate) "পরে" else null,
-                                    secondaryTestTag = if (!updateAvailable.forceUpdate) "dialog_later_update_button" else null,
-                                    onSecondaryClick = if (!updateAvailable.forceUpdate) {
-                                        { dismissedVersionCode = updateAvailable.latestVersionCode }
-                                    } else null
-                                )
-                            }
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = AcademicTealTint,
-                                    border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.25f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = "v${BuildConfig.VERSION_NAME}",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMono,
-                                                fontWeight = FontWeight.Medium
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = "→",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = AcademicTealDeep
-                                        )
-                                        Text(
-                                            text = updateAvailable.latestVersionName,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMono,
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = AcademicTealDeep
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFFF8FAFC),
-                                    border = BorderStroke(1.dp, SlateBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = bilingualText(
-                                            updateAvailable.releaseNotes.ifBlank {
-                                                "ahcphysics.pro.bd থেকে AHC Physics-এর নতুন সংস্করণ ডাউনলোড করুন।"
-                                            }
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontFamily = AnekBanglaFont,
-                                            fontWeight = FontWeight.Normal,
-                                            lineHeight = androidx.compose.ui.unit.TextUnit(19f, androidx.compose.ui.unit.TextUnitType.Sp)
-                                        ),
-                                        color = AcademicNavy,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
-                                }
-
-                                if (updateAvailable.forceUpdate) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = UrgentCrimsonTint,
-                                        border = BorderStroke(0.8.dp, UrgentCrimson.copy(alpha = 0.28f)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Warning,
-                                                contentDescription = null,
-                                                tint = UrgentCrimson,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = "এই আপডেটটি ইনস্টল করা আবশ্যক।",
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontFamily = AnekBanglaFont,
-                                                    fontWeight = FontWeight.Medium
-                                                ),
-                                                color = UrgentCrimson
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    when (val result = uiState.updateCheckResult) {
-                        is UpdateCheckResult.Idle -> Unit
-                        is UpdateCheckResult.Checking -> Text(
-                            text = "Checking for updates…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AcademicTealDeep
-                        )
-                        is UpdateCheckResult.NotConfigured -> Text(
-                            text = "Update manifest URL not configured.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        is UpdateCheckResult.UpToDate -> Text(
-                            text = "Up to date (v${result.currentVersionName})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AcademicTealDeep
-                        )
-                        is UpdateCheckResult.UpdateAvailable -> {
-                            Column {
-                                Text(
-                                    text = "Update available: ${result.latestVersionName}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (result.forceUpdate) UrgentCrimson else AcademicTealDeep
-                                )
-                                if (result.releaseNotes.isNotBlank()) {
-                                    Text(
-                                        text = bilingualText(result.releaseNotes),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
-                                        onClick = {
-                                            ExternalLinks.downloadApkUserInitiated(
-                                                context = context,
-                                                rawUrl = result.apkUrl,
-                                                versionName = result.latestVersionName
-                                            )
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                                        modifier = Modifier.testTag("download_update_apk_button")
-                                    ) {
-                                        Text("Download APK")
-                                    }
-                                    OutlinedButton(
-                                        onClick = { ExternalLinks.openHttpsUrl(context, result.apkUrl) }
-                                    ) {
-                                        Text("Browser")
-                                    }
-                                }
-                            }
-                        }
-                        is UpdateCheckResult.Error -> Text(
-                            text = "Update check failed: ${result.message}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = UrgentCrimson
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onCheckUpdates,
-                            colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("check_updates_button")
-                        ) {
-                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Check Updates")
-                        }
-                        OutlinedButton(
-                            onClick = { ExternalLinks.openHttpsUrl(context, AppEndpoints.WEBSITE_BASE_URL) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_open_website_button")
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Website")
-                        }
-                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun WidgetPreviewLazyCard(
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = CardSurface,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, SlateBorder)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            content()
         }
     }
 }
@@ -776,7 +976,7 @@ private fun SettingsCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = CardSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -900,6 +1100,46 @@ private fun WidgetPinRow(
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text("Add")
+        }
+    }
+}
+
+@Composable
+private fun RealtimeStatusRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    isPositive: Boolean,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = FrauncesFont,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                color = if (isPositive) AcademicTealDeep else MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

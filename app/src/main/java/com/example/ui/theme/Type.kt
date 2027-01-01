@@ -99,12 +99,19 @@ fun containsBengali(text: String): Boolean =
 fun academicFontFor(text: String): FontFamily =
     if (containsBengali(text)) AnekBanglaFont else FrauncesFont
 
+private val bilingualTextCache = android.util.LruCache<String, AnnotatedString>(256)
+
 /**
  * Splits mixed English + Bengali text so Bengali runs use Anek Bangla and English runs use Fraunces.
+ * Results are cached in memory to avoid rebuilding spans on every recomposition or scroll frame.
  */
 fun bilingualText(text: String): AnnotatedString {
-    if (text.isEmpty() || !containsBengali(text)) return AnnotatedString(text)
-    return buildAnnotatedString {
+    if (text.isEmpty()) return AnnotatedString("")
+    if (!containsBengali(text)) return AnnotatedString(text)
+    if (text.length <= 240) {
+        bilingualTextCache.get(text)?.let { return it }
+    }
+    val built = buildAnnotatedString {
         var idx = 0
         while (idx < text.length) {
             val isBn = text[idx] in '\u0980'..'\u09FF'
@@ -122,6 +129,10 @@ fun bilingualText(text: String): AnnotatedString {
             idx = end
         }
     }
+    if (text.length <= 240) {
+        bilingualTextCache.put(text, built)
+    }
+    return built
 }
 
 val AppTypography = Typography(

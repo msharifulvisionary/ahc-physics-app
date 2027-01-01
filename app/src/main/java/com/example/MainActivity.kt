@@ -15,6 +15,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -96,6 +97,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.domain.model.UpdateCheckResult
+import com.example.ui.components.AppUpdateBannerOverlay
 import com.example.ui.components.InAppAttachmentScreen
 import com.example.ui.components.PdfPreviewScreen
 import com.example.ui.screens.BloodSearchScreen
@@ -202,7 +205,7 @@ class MainActivity : ComponentActivity() {
             AHCPhysicsTheme {
                 var showBrandSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(350L)
+                    delay(120L)
                     showBrandSplash = false
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -214,7 +217,7 @@ class MainActivity : ComponentActivity() {
                     )
                     AnimatedVisibility(
                         visible = showBrandSplash,
-                        exit = fadeOut(animationSpec = tween(durationMillis = 320))
+                        exit = fadeOut(animationSpec = tween(durationMillis = 140))
                     ) {
                         BrandSplashOverlay()
                     }
@@ -286,6 +289,9 @@ private fun AHCPhysicsAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     var moreSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var dismissedBannerVersion by rememberSaveable { mutableStateOf(0) }
+    val pendingUpdate = uiState.updateCheckResult as? UpdateCheckResult.UpdateAvailable
+    val hasUpdateBadge = pendingUpdate != null
 
     LaunchedEffect(uiState.lastSyncToastMessage) {
         uiState.lastSyncToastMessage?.let { msg ->
@@ -311,26 +317,13 @@ private fun AHCPhysicsAppShell(
     val navigateToTab: (String) -> Unit = { route ->
         moreSheetVisible = false
         val startId = navController.graph.findStartDestination().id
-        if (route == DeepLinkContract.ROUTE_DASHBOARD) {
-            val popped = navController.popBackStack(DeepLinkContract.ROUTE_DASHBOARD, inclusive = false)
-            if (!popped) {
-                navController.navigate(DeepLinkContract.ROUTE_DASHBOARD) {
-                    popUpTo(startId) {
-                        inclusive = false
-                        saveState = false
-                    }
-                    launchSingleTop = true
-                    restoreState = false
-                }
-            }
-        } else if (currentRoute != route) {
+        if (currentRoute != route) {
             navController.navigate(route) {
                 popUpTo(startId) {
-                    inclusive = false
-                    saveState = false
+                    saveState = true
                 }
                 launchSingleTop = true
-                restoreState = false
+                restoreState = true
             }
         }
     }
@@ -398,6 +391,7 @@ private fun AHCPhysicsAppShell(
                     AhcFloatingBottomBar(
                         currentRoute = currentRoute,
                         moreSheetVisible = moreSheetVisible,
+                        hasUpdateBadge = hasUpdateBadge,
                         onSelectDestination = { dest ->
                             if (dest.isMoreTrigger) {
                                 moreSheetVisible = !moreSheetVisible
@@ -442,10 +436,20 @@ private fun AHCPhysicsAppShell(
                                     unselectedTextColor = Color.White.copy(alpha = 0.72f)
                                 ),
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
-                                    )
+                                    Box(contentAlignment = Alignment.TopEnd) {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes)
+                                        )
+                                        if (hasUpdateBadge && dest.route == DeepLinkContract.ROUTE_SETTINGS) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(AcademicTeal)
+                                            )
+                                        }
+                                    }
                                 },
                                 label = { Text(stringResource(dest.labelRes), fontFamily = FrauncesFont) },
                                 modifier = Modifier.testTag(dest.testTag)
@@ -461,7 +465,11 @@ private fun AHCPhysicsAppShell(
                 ) {
                     NavHost(
                         navController = navController,
-                        startDestination = DeepLinkContract.ROUTE_DASHBOARD
+                        startDestination = DeepLinkContract.ROUTE_DASHBOARD,
+                        enterTransition = { fadeIn(animationSpec = tween(durationMillis = 110)) },
+                        exitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 110)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) }
                     ) {
                         composable(DeepLinkContract.ROUTE_DASHBOARD) {
                             LaunchedEffect(Unit) {
@@ -537,9 +545,16 @@ private fun AHCPhysicsAppShell(
                                 onToggleCompactWidgets = viewModel::setCompactWidgetMode,
                                 onSelectWidgetTheme = viewModel::setWidgetTheme,
                                 onChangeWidgetOpacity = viewModel::setWidgetOpacity,
+                                onToggleLiveClassNotification = viewModel::setLiveClassNotificationEnabled,
+                                onToggleAutoExamMode = viewModel::setAutoExamModeEnabled,
+                                onSelectWidgetThemeOverride = viewModel::setWidgetThemeOverride,
                                 onSyncNow = viewModel::triggerManualSync,
                                 onPinWidget = viewModel::requestPinWidget,
-                                onCheckUpdates = viewModel::checkForUpdates
+                                onCheckUpdates = viewModel::checkForUpdates,
+                                onToggleAutoUpdateCheck = viewModel::setAutoUpdateCheckEnabled,
+                                onDownloadUpdate = viewModel::startUpdateDownload,
+                                onCancelUpdateDownload = viewModel::cancelUpdateDownload,
+                                onOpenUpdateDownloads = viewModel::openUpdateDownloadsFolder
                             )
                         }
 
@@ -707,6 +722,20 @@ private fun AHCPhysicsAppShell(
                         }
                     }
 
+                    // Compact top update banner when a newer version is available outside Settings
+                    val showUpdateBanner = pendingUpdate != null &&
+                        showChrome &&
+                        currentRoute != DeepLinkContract.ROUTE_SETTINGS &&
+                        (pendingUpdate.forceUpdate || dismissedBannerVersion != pendingUpdate.latestVersionCode)
+                    if (showUpdateBanner) {
+                        AppUpdateBannerOverlay(
+                            update = pendingUpdate,
+                            onOpenSettings = { navigateToTab(DeepLinkContract.ROUTE_SETTINGS) },
+                            onDismiss = { dismissedBannerVersion = pendingUpdate.latestVersionCode },
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+                    }
+
                     // Anchored Floating Grid Overlay for More menu
                     MoreMenuFloatingOverlay(
                         visible = moreSheetVisible,
@@ -724,6 +753,7 @@ private fun AHCPhysicsAppShell(
 private fun AhcFloatingBottomBar(
     currentRoute: String?,
     moreSheetVisible: Boolean,
+    hasUpdateBadge: Boolean = false,
     onSelectDestination: (NavDestination) -> Unit
 ) {
     Box(
@@ -816,6 +846,16 @@ private fun AhcFloatingBottomBar(
                                             .size(6.dp)
                                             .clip(CircleShape)
                                             .background(AcademicTeal)
+                                    )
+                                }
+                                if (hasUpdateBadge && dest.route == DeepLinkContract.ROUTE_SETTINGS) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(AcademicTeal)
+                                            .testTag("settings_update_badge_dot")
                                     )
                                 }
                             }

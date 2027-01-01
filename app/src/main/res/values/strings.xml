@@ -21,6 +21,15 @@
     <string name="widget_combined_description">Unified routine, latest notice and exam overview on your Home Screen</string>
     <string name="widget_calendar_name">AHC Academic Calendar</string>
     <string name="widget_calendar_description">Monthly holidays, exams and interactive academic schedule calendar</string>
+    <string name="widget_mini_bar_name">AHC Live Class Bar</string>
+    <string name="widget_mini_bar_description">Compact 4x1 single-line bar showing live or next class with countdown</string>
+
+    <!-- Quick Settings Tile & Live Notification -->
+    <string name="qs_tile_label">AHC Physics</string>
+    <string name="live_notif_channel_name">Live Class &amp; Exam Status</string>
+    <string name="live_notif_channel_desc">Lightweight ongoing status shown only while a class or exam is live</string>
+    <string name="update_notif_channel_name">App Updates</string>
+    <string name="update_notif_channel_desc">Notifications when a newer version of AHC Physics is available</string>
 
     <!-- Accessibility Content Descriptions -->
     <string name="cd_app_logo">AHC Physics Logo</string>

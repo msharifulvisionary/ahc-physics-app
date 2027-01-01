@@ -10,18 +10,28 @@ import java.util.concurrent.TimeUnit
 
 object SupabaseClientFactory {
 
-    private fun buildMoshi(): Moshi = Moshi.Builder()
-        .add(FlexibleIdAdapter())
-        .add(RawJsonStringAdapter())
-        .addLast(KotlinJsonAdapterFactory())
-        .build()
+    private val sharedMoshi: Moshi by lazy {
+        Moshi.Builder()
+            .add(FlexibleIdAdapter())
+            .add(RawJsonStringAdapter())
+            .addLast(KotlinJsonAdapterFactory())
+            .build()
+    }
+
+    private val sharedPool: okhttp3.ConnectionPool by lazy {
+        okhttp3.ConnectionPool(8, 5, TimeUnit.MINUTES)
+    }
+
+    private fun buildMoshi(): Moshi = sharedMoshi
 
     fun createSupabaseApi(config: SupabaseConfig, debugLogging: Boolean): SupabaseApiService? {
         if (!config.isSupabaseConfigured) return null
 
         val okHttp = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
+            .connectionPool(sharedPool)
+            .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val req = chain.request().newBuilder()
                     .header("apikey", config.publishableKey)
@@ -51,6 +61,14 @@ object SupabaseClientFactory {
         val okHttp = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("Cache-Control", "no-cache, no-store, must-revalidate")
+                    .header("Pragma", "no-cache")
+                    .header("Accept", "application/json")
+                    .build()
+                chain.proceed(req)
+            }
             .build()
 
         return Retrofit.Builder()

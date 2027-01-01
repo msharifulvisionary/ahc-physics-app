@@ -14,6 +14,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.AHCPhysicsApplication
 import com.example.domain.model.SyncOutcome
+import com.example.domain.model.UpdateCheckResult
+import com.example.util.AppUpdateNotificationManager
 import com.example.widget.WidgetUpdater
 import java.util.concurrent.TimeUnit
 
@@ -28,20 +30,58 @@ class AcademicSyncWorker(
 
         return when (val outcome = app.container.academicRepository.syncAll()) {
             is SyncOutcome.Success -> {
-                WidgetUpdater.updateAllWidgets(applicationContext)
+                WidgetUpdater.updateAllWidgets(applicationContext, rescheduleAlarm = true)
+                checkForUpdatesInBackground(app)
                 Result.success()
             }
             is SyncOutcome.Unconfigured -> {
-                // Nothing to retry until credentials are added; refresh widgets to reflect status
-                WidgetUpdater.updateAllWidgets(applicationContext)
+                // Nothing to retry until credentials are added; refresh widgets & offline alarms.
+                WidgetUpdater.updateAllWidgets(applicationContext, rescheduleAlarm = true)
+                checkForUpdatesInBackground(app)
                 Result.success()
             }
-            is SyncOutcome.Offline -> Result.retry()
+            is SyncOutcome.Offline -> {
+                // Data sync waits for network, while offline widget rendering stays alive locally.
+                WidgetUpdater.updateAllWidgets(applicationContext, rescheduleAlarm = true)
+                Result.retry()
+            }
             is SyncOutcome.Error -> if (outcome.isRetryable && runAttemptCount < 3) {
                 Result.retry()
             } else {
-                WidgetUpdater.updateAllWidgets(applicationContext)
+                WidgetUpdater.updateAllWidgets(applicationContext, rescheduleAlarm = true)
                 Result.failure()
+            }
+        }
+    }
+
+    private suspend fun checkForUpdatesInBackground(app: AHCPhysicsApplication) {
+        runCatching {
+            val prefsRepo = app.container.preferencesRepository
+            if (!prefsRepo.isAutoUpdateCheckEnabled()) return
+            val lastCheck = prefsRepo.getLastUpdateCheckEpochMs()
+            val twelveHoursMs = 12L * 60L * 60L * 1000L
+            if (lastCheck > 0L && (System.currentTimeMillis() - lastCheck) < twelveHoursMs) {
+                return
+            }
+            when (val result = app.container.academicRepository.checkForAppUpdate()) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    prefsRepo.setLastUpdateCheckEpochMs(result.checkedAtEpochMs)
+                    val lastNotified = prefsRepo.getLastNotifiedUpdateVersionCode()
+                    if (result.latestVersionCode > lastNotified || result.forceUpdate) {
+                        val posted = AppUpdateNotificationManager.showUpdateAvailableNotification(
+                            context = applicationContext,
+                            update = result
+                        )
+                        if (posted) {
+                            prefsRepo.setLastNotifiedUpdateVersionCode(result.latestVersionCode)
+                        }
+                    }
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    prefsRepo.setLastUpdateCheckEpochMs(result.checkedAtEpochMs)
+                    AppUpdateNotificationManager.clearNotification(applicationContext)
+                }
+                else -> Unit
             }
         }
     }

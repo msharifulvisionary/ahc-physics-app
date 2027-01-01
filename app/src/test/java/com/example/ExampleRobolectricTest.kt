@@ -1304,4 +1304,381 @@ class PopulatedScreensRobolectricTest {
     composeRule.onNodeWithTag("preview_study_next_date", useUnmergedTree = true).performClick()
     composeRule.onNodeWithTag("preview_study_prev_date", useUnmergedTree = true).performClick()
   }
+
+  @Test
+  fun `offline realtime alarm scheduler handles class boundaries live ticks exams and midnight rollover in BST`() {
+    val bst = com.example.domain.model.AcademicScheduleLogic.BST_ZONE
+    val routine1 = com.example.domain.model.ClassRoutine(
+      id = "r1", academicYear = "2nd", session = "", dayOfWeek = 7, // Sunday
+      subjectName = "Classical Mechanics", subjectCode = "PHY-201", teacherName = "EA",
+      roomNumber = "201", startTime = "09:00", endTime = "09:45",
+      classType = com.example.domain.model.ClassType.THEORY, updatedAt = ""
+    )
+    val exam1 = com.example.domain.model.ExamSubjectItem(
+      id = "ex1", examId = "g1", subjectName = "Optics", subjectCode = "222703",
+      subjectType = "Major", examDate = "2027-01-03", examDay = "Sunday",
+      startTime = "14:00", endTime = "17:00", durationMinutes = 180,
+      roomNo = "202", fullMarks = "80", syllabusJson = "", slug = "optics"
+    )
+
+    // 1. Before class (08:30 BST) -> CLASS_START at 09:00 BST
+    val beforeClass = java.time.LocalDateTime.of(2027, 1, 3, 8, 30).atZone(bst).toInstant()
+    val planBefore = com.example.widget.WidgetRealtimeAlarmScheduler.computeNextAlarmPlan(
+      nowInstant = beforeClass,
+      todayRoutines = listOf(routine1),
+      todayHolidayClosed = false,
+      examSubjects = listOf(exam1)
+    )
+    assertTrue("Expected CLASS_START before class, got ${planBefore.reason}", planBefore.reason == com.example.widget.WidgetAlarmReason.CLASS_START)
+    assertTrue("Expected isLiveNow == false before class", !planBefore.isLiveNow)
+    assertTrue(
+      "Expected trigger at 09:00 BST",
+      planBefore.triggerAtEpochMs == java.time.LocalDateTime.of(2027, 1, 3, 9, 0).atZone(bst).toInstant().toEpochMilli()
+    )
+
+    // 2. During live class (09:10 BST) -> LIVE_PROGRESS_TICK at 09:15 BST
+    val midClass = java.time.LocalDateTime.of(2027, 1, 3, 9, 10).atZone(bst).toInstant()
+    val planMid = com.example.widget.WidgetRealtimeAlarmScheduler.computeNextAlarmPlan(
+      nowInstant = midClass,
+      todayRoutines = listOf(routine1),
+      todayHolidayClosed = false,
+      examSubjects = listOf(exam1)
+    )
+    assertTrue("Expected LIVE_PROGRESS_TICK during live class, got ${planMid.reason}", planMid.reason == com.example.widget.WidgetAlarmReason.LIVE_PROGRESS_TICK)
+    assertTrue("Expected isLiveNow == true during live class", planMid.isLiveNow)
+    assertTrue(
+      "Expected 5-minute tick at 09:15 BST",
+      planMid.triggerAtEpochMs == java.time.LocalDateTime.of(2027, 1, 3, 9, 15).atZone(bst).toInstant().toEpochMilli()
+    )
+
+    // 3. Near end of live class (09:42 BST) -> CLASS_END at 09:45 BST (skips overshoot tick)
+    val nearEnd = java.time.LocalDateTime.of(2027, 1, 3, 9, 42).atZone(bst).toInstant()
+    val planNearEnd = com.example.widget.WidgetRealtimeAlarmScheduler.computeNextAlarmPlan(
+      nowInstant = nearEnd,
+      todayRoutines = listOf(routine1),
+      todayHolidayClosed = false,
+      examSubjects = listOf(exam1)
+    )
+    assertTrue("Expected CLASS_END near end of class, got ${planNearEnd.reason}", planNearEnd.reason == com.example.widget.WidgetAlarmReason.CLASS_END)
+    assertTrue(
+      "Expected trigger at 09:45 BST",
+      planNearEnd.triggerAtEpochMs == java.time.LocalDateTime.of(2027, 1, 3, 9, 45).atZone(bst).toInstant().toEpochMilli()
+    )
+
+    // 4. After class & before exam (12:00 BST) -> EXAM_START at 14:00 BST
+    val beforeExam = java.time.LocalDateTime.of(2027, 1, 3, 12, 0).atZone(bst).toInstant()
+    val planBeforeExam = com.example.widget.WidgetRealtimeAlarmScheduler.computeNextAlarmPlan(
+      nowInstant = beforeExam,
+      todayRoutines = listOf(routine1),
+      todayHolidayClosed = false,
+      examSubjects = listOf(exam1)
+    )
+    assertTrue("Expected EXAM_START, got ${planBeforeExam.reason}", planBeforeExam.reason == com.example.widget.WidgetAlarmReason.EXAM_START)
+
+    // 5. After exam (18:00 BST) or closed holiday -> MIDNIGHT_ROLLOVER at 00:01 BST next day
+    val evening = java.time.LocalDateTime.of(2027, 1, 3, 18, 0).atZone(bst).toInstant()
+    val planEvening = com.example.widget.WidgetRealtimeAlarmScheduler.computeNextAlarmPlan(
+      nowInstant = evening,
+      todayRoutines = listOf(routine1),
+      todayHolidayClosed = false,
+      examSubjects = listOf(exam1)
+    )
+    assertTrue("Expected MIDNIGHT_ROLLOVER, got ${planEvening.reason}", planEvening.reason == com.example.widget.WidgetAlarmReason.MIDNIGHT_ROLLOVER)
+    assertTrue(
+      "Expected trigger at 00:01 BST next day",
+      planEvening.triggerAtEpochMs == java.time.LocalDateTime.of(2027, 1, 4, 0, 1).atZone(bst).toInstant().toEpochMilli()
+    )
+
+    val holidayMorning = java.time.LocalDateTime.of(2027, 1, 3, 8, 30).atZone(bst).toInstant()
+    val planHoliday = com.example.widget.WidgetRealtimeAlarmScheduler.computeNextAlarmPlan(
+      nowInstant = holidayMorning,
+      todayRoutines = listOf(routine1),
+      todayHolidayClosed = true,
+      examSubjects = emptyList()
+    )
+    assertTrue("Expected MIDNIGHT_ROLLOVER on closed holiday", planHoliday.reason == com.example.widget.WidgetAlarmReason.MIDNIGHT_ROLLOVER)
+
+    // 6. Bengali countdown labels
+    assertTrue(
+      "Expected ১২ মিনিট বাকি",
+      com.example.domain.model.AcademicScheduleLogic.formatRemainingLabelBn(12 * 60_000L) == "১২ মিনিট বাকি"
+    )
+    assertTrue(
+      "Expected ১ ঘ. ১৫ মি. পর শুরু",
+      com.example.domain.model.AcademicScheduleLogic.formatStartsInLabelBn(75 * 60_000L) == "১ ঘ. ১৫ মি. পর শুরু"
+    )
+
+    // 7. SettingsScreen displays realtime widget & battery optimization guide
+    val state = com.example.ui.viewmodel.AppUiState()
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.screens.SettingsScreen(
+          uiState = state,
+          onSelectYear = {},
+          onSelectSession = {},
+          onTogglePracticalSeparately = {},
+          onToggleTeacherAndRoom = {},
+          onToggleImportantOnly = {},
+          onToggleAutoSync = {},
+          onSelectSyncInterval = {},
+          onToggleCompactWidgets = {},
+          onSyncNow = {},
+          onPinWidget = { _, _ -> },
+          onCheckUpdates = {}
+        )
+      }
+    }
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("realtime_next_alarm_banner"))
+    composeRule.onNodeWithTag("realtime_next_alarm_banner").assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("realtime_allow_battery_button"))
+    composeRule.onNodeWithTag("realtime_allow_battery_button").assertIsDisplayed()
+  }
+
+  @Test
+  fun `holiday countdown offline badge per widget themes live notification and mini bar work`() {
+    val bst = com.example.domain.model.AcademicScheduleLogic.BST_ZONE
+
+    // 1. Holiday resume countdown in Bengali
+    val sat = java.time.LocalDate.of(2027, 1, 2)
+    val sun = java.time.LocalDate.of(2027, 1, 3)
+    assertTrue(
+      "Expected ক্লাস শুরু রবিবারে · ১ দিন বাকি",
+      com.example.domain.model.AcademicScheduleLogic.formatHolidayResumeCountdownBn(sat, sun) ==
+        "ক্লাস শুরু রবিবারে · ১ দিন বাকি"
+    )
+    assertTrue(
+      "Expected ক্লাস শুরু আজই",
+      com.example.domain.model.AcademicScheduleLogic.formatHolidayResumeCountdownBn(sun, sun) ==
+        "ক্লাস শুরু আজই"
+    )
+
+    // 2. Bengali offline status badge
+    val nowMs = 1_800_000_000_000L
+    val twoHoursAgoMs = nowMs - (2 * 60 * 60 * 1000L)
+    assertTrue(
+      "Expected অফলাইন · ২ ঘণ্টা আগে সিঙ্ক",
+      com.example.domain.model.AcademicScheduleLogic.formatOfflineStatusBadgeBn(twoHoursAgoMs, nowMs) ==
+        "অফলাইন · ২ ঘণ্টা আগে সিঙ্ক"
+    )
+    assertTrue(
+      "Expected অফলাইন · ক্যাশড",
+      com.example.domain.model.AcademicScheduleLogic.formatOfflineStatusBadgeBn(0L, nowMs) ==
+        "অফলাইন · ক্যাশড"
+    )
+
+    // 3. Per-widget theme override fallback
+    val prefs = com.example.domain.model.UserPreferences(
+      widgetTheme = com.example.domain.model.WidgetThemeMode.MIDNIGHT_NAVY,
+      widgetThemeOverrides = mapOf(
+        com.example.domain.model.WidgetType.MINI_BAR to com.example.domain.model.WidgetThemeMode.AMOLED_BLACK
+      ),
+      liveClassNotificationEnabled = true,
+      autoExamModeEnabled = true
+    )
+    assertTrue(
+      "MINI_BAR should use override AMOLED_BLACK",
+      prefs.themeFor(com.example.domain.model.WidgetType.MINI_BAR) == com.example.domain.model.WidgetThemeMode.AMOLED_BLACK
+    )
+    assertTrue(
+      "ROUTINE should fall back to global MIDNIGHT_NAVY",
+      prefs.themeFor(com.example.domain.model.WidgetType.ROUTINE) == com.example.domain.model.WidgetThemeMode.MIDNIGHT_NAVY
+    )
+
+    // 4. Live class ongoing notification state & auto-dismiss
+    val routine = com.example.domain.model.ClassRoutine(
+      id = "r1", academicYear = "2nd", session = "", dayOfWeek = 7,
+      subjectName = "Quantum Mechanics", subjectCode = "PHY-205", teacherName = "EA (Ebona Aziz)",
+      roomNumber = "205", startTime = "09:00", endTime = "09:45",
+      classType = com.example.domain.model.ClassType.THEORY, updatedAt = ""
+    )
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val colors = com.example.widget.WidgetThemeEngine.resolveColors(
+      context, com.example.domain.model.WidgetThemeMode.MIDNIGHT_NAVY, 0.96f
+    )
+    val baseSnapshot = com.example.widget.WidgetSnapshot(
+      prefs = prefs,
+      colors = colors,
+      allYearRoutines = listOf(routine),
+      todayRoutines = listOf(routine),
+      currentClass = routine,
+      nextClass = null,
+      holidays = emptyList(),
+      googleHolidays = emptyList(),
+      todayHolidayStatus = com.example.domain.model.HolidayScheduleLogic.resolveDayHolidayStatus(sun, emptyList()),
+      notices = emptyList(),
+      totalRecentNoticeCount = 0,
+      nextExam = null,
+      examGroups = emptyList(),
+      examSubjects = emptyList(),
+      examGallery = emptyList(),
+      upcomingExamSubject = null,
+      previousExamSubject = null,
+      isExamWeek = false,
+      syncMetadata = com.example.domain.model.SyncMetadata("global", 0L, com.example.domain.model.SyncStatus.NEVER, ""),
+      isBackendConfigured = true,
+      isOffline = false,
+      cacheAgeLabel = "ক্যাশড"
+    )
+    val liveInstant = java.time.LocalDateTime.of(2027, 1, 3, 9, 20).atZone(bst).toInstant()
+    val liveState = com.example.widget.LiveClassNotificationManager.resolveNotificationState(baseSnapshot, liveInstant)
+    assertTrue("Expected non-null live notification during active class", liveState != null)
+    assertTrue("Expected Quantum Mechanics title", liveState?.title == "Quantum Mechanics")
+    assertTrue("Expected teacher name in content", liveState?.contentText?.contains("Ebona Aziz") == true)
+
+    val disabledState = com.example.widget.LiveClassNotificationManager.resolveNotificationState(
+      baseSnapshot.copy(prefs = prefs.copy(liveClassNotificationEnabled = false)),
+      liveInstant
+    )
+    assertTrue("Expected null notification when toggle is off", disabledState == null)
+
+    val endedInstant = java.time.LocalDateTime.of(2027, 1, 3, 9, 50).atZone(bst).toInstant()
+    val endedState = com.example.widget.LiveClassNotificationManager.resolveNotificationState(baseSnapshot, endedInstant)
+    assertTrue("Expected null notification after class ends", endedState == null)
+
+    // 5. SettingsScreen exposes Mini 4x1 widget, Auto Exam Mode, Per-Widget Theme, and Live Class Notification
+    val uiState = com.example.ui.viewmodel.AppUiState(preferences = prefs)
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.screens.SettingsScreen(
+          uiState = uiState,
+          onSelectYear = {},
+          onSelectSession = {},
+          onTogglePracticalSeparately = {},
+          onToggleTeacherAndRoom = {},
+          onToggleImportantOnly = {},
+          onToggleAutoSync = {},
+          onSelectSyncInterval = {},
+          onToggleCompactWidgets = {},
+          onSyncNow = {},
+          onPinWidget = { _, _ -> },
+          onCheckUpdates = {}
+        )
+      }
+    }
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("preview_mini_bar_widget"))
+    composeRule.onNodeWithTag("preview_mini_bar_widget").assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("toggle_auto_exam_mode"))
+    composeRule.onNodeWithTag("toggle_auto_exam_mode").assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("per_widget_select_routine"))
+    composeRule.onNodeWithTag("per_widget_select_routine").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("per_widget_select_mini_bar").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("toggle_live_class_notification"))
+    composeRule.onNodeWithTag("toggle_live_class_notification").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun appUpdateSystemValidatesHostsSha256NotificationsAndRendersSettingsControls() {
+    // 1. Trusted APK URL validation (GitHub & ahcphysics.pro.bd over HTTPS only)
+    assertTrue(
+      com.example.domain.model.AcademicScheduleLogic.isTrustedApkDownloadUrl(
+        "https://github.com/owner/repo/releases/download/v1.0.3/ahc-physics-1.0.3.apk"
+      )
+    )
+    assertTrue(
+      com.example.domain.model.AcademicScheduleLogic.isTrustedApkDownloadUrl(
+        "https://objects.githubusercontent.com/github-production-release-asset/test.apk"
+      )
+    )
+    assertTrue(
+      com.example.domain.model.AcademicScheduleLogic.isTrustedApkDownloadUrl(
+        "https://ahcphysics.pro.bd/downloads/ahc-physics-1.0.3.apk"
+      )
+    )
+    org.junit.Assert.assertFalse(
+      com.example.domain.model.AcademicScheduleLogic.isTrustedApkDownloadUrl(
+        "http://github.com/owner/repo/releases/download/v1.0.3/ahc-physics.apk"
+      )
+    )
+    org.junit.Assert.assertFalse(
+      com.example.domain.model.AcademicScheduleLogic.isTrustedApkDownloadUrl(
+        "https://evil-example.com/ahc-physics.apk"
+      )
+    )
+
+    // 2. SHA-256 verification logic
+    val payload = "ahc-physics-apk-test".toByteArray(Charsets.UTF_8)
+    val expectedSha = java.security.MessageDigest.getInstance("SHA-256")
+      .digest(payload)
+      .joinToString("") { "%02x".format(it) }
+    org.junit.Assert.assertEquals(
+      com.example.domain.model.Sha256Status.VERIFIED,
+      com.example.util.AppUpdateDownloadManager.verifyStreamSha256(payload.inputStream(), expectedSha)
+    )
+    org.junit.Assert.assertEquals(
+      com.example.domain.model.Sha256Status.MISMATCH,
+      com.example.util.AppUpdateDownloadManager.verifyStreamSha256(
+        payload.inputStream(),
+        "0".repeat(64)
+      )
+    )
+    org.junit.Assert.assertEquals(
+      com.example.domain.model.Sha256Status.NOT_PROVIDED,
+      com.example.util.AppUpdateDownloadManager.verifyStreamSha256(payload.inputStream(), "")
+    )
+    org.junit.Assert.assertEquals(
+      "ahc-physics-1.0.3_beta.apk",
+      com.example.util.AppUpdateDownloadManager.buildSafeApkFileName("1.0.3/beta")
+    )
+    org.junit.Assert.assertEquals(
+      "18.0 MB",
+      com.example.util.AppUpdateDownloadManager.formatFileSizeMb(18L * 1024L * 1024L)
+    )
+
+    // 3. Notification copy strips unwanted star/emoji marks & mentions uninstall-free upgrade
+    val update = com.example.domain.model.UpdateCheckResult.UpdateAvailable(
+      latestVersionName = "1.0.3",
+      latestVersionCode = 4,
+      apkUrl = "https://github.com/owner/repo/releases/download/v1.0.3/ahc-physics-1.0.3.apk",
+      releaseNotes = "★ দ্রুত রুটিন লোড ও নতুন উইজেট 🚀",
+      forceUpdate = false,
+      fileSizeBytes = 18L * 1024L * 1024L,
+      publishedAt = "2027-01-01",
+      isTrustedHost = true,
+      checkedAtEpochMs = System.currentTimeMillis()
+    )
+    val copy = com.example.util.AppUpdateNotificationManager.resolveNotificationCopy(update)
+    assertTrue(copy.title.contains("1.0.3"))
+    org.junit.Assert.assertFalse(copy.expandedText.contains("★"))
+    org.junit.Assert.assertFalse(copy.expandedText.contains("🚀"))
+    assertTrue(copy.expandedText.contains("uninstall"))
+
+    // 4. Settings update card renders controls cleanly
+    val uiState = com.example.ui.viewmodel.AppUiState(
+      updateCheckResult = update,
+      autoUpdateCheckEnabled = true,
+      lastUpdateCheckEpochMs = update.checkedAtEpochMs,
+      updateDownloadState = com.example.domain.model.AppUpdateDownloadState.Completed(
+        downloadId = 7L,
+        fileName = "ahc-physics-1.0.3.apk",
+        versionName = "1.0.3",
+        sha256Status = com.example.domain.model.Sha256Status.VERIFIED
+      )
+    )
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.components.AppUpdateCardContent(
+          updateCheckResult = uiState.updateCheckResult,
+          autoUpdateCheckEnabled = uiState.autoUpdateCheckEnabled,
+          lastUpdateCheckEpochMs = uiState.lastUpdateCheckEpochMs,
+          downloadState = uiState.updateDownloadState,
+          onToggleAutoUpdateCheck = {},
+          onCheckUpdates = {},
+          onDownloadUpdate = {},
+          onCancelDownload = {},
+          onOpenDownloadsFolder = {}
+        )
+      }
+    }
+    composeRule.onNodeWithTag("toggle_auto_update_check").assertIsDisplayed()
+    composeRule.onNodeWithTag("update_available_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("open_downloads_install_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("check_updates_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("update_inplace_hint").assertIsDisplayed()
+  }
 }

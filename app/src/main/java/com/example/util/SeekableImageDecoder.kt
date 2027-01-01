@@ -49,7 +49,10 @@ class SeekableImageDecoder(
                 ImageDecoder.decodeBitmap(imageSource) { decoder, info, _ ->
                     val srcWidth = info.size.width
                     val srcHeight = info.size.height
-                    val multiplier = computeScaleMultiplier(srcWidth, srcHeight, options.size, options.scale)
+                    val requestedMultiplier = computeScaleMultiplier(srcWidth, srcHeight, options.size, options.scale)
+                    val maxEdge = maxOf(srcWidth, srcHeight)
+                    val capMultiplier = if (maxEdge > 1600) 1600.0 / maxEdge.toDouble() else 1.0
+                    val multiplier = minOf(requestedMultiplier, capMultiplier)
                     isSampled = multiplier < 1.0
                     if (isSampled && srcWidth > 0 && srcHeight > 0) {
                         val targetWidth = (srcWidth * multiplier).roundToInt().coerceAtLeast(1)

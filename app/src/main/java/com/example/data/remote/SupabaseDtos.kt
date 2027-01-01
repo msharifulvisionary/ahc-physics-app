@@ -260,8 +260,12 @@ data class AppUpdateManifestDto(
     @Json(name = "latestVersionCode") val latestVersionCode: Int = 0,
     @Json(name = "latestVersionName") val latestVersionName: String = "",
     @Json(name = "downloadUrl") val downloadUrl: String = "",
+    @Json(name = "releasePageUrl") val releasePageUrl: String = "",
     @Json(name = "releaseNotes") val releaseNotes: String = "",
-    @Json(name = "forceUpdate") val forceUpdate: Boolean = false
+    @Json(name = "forceUpdate") val forceUpdate: Boolean = false,
+    @Json(name = "fileSizeBytes") val fileSizeBytes: Long = 0L,
+    @Json(name = "sha256") val sha256: String = "",
+    @Json(name = "publishedAt") val publishedAt: String = ""
 )
 
 @JsonClass(generateAdapter = false)

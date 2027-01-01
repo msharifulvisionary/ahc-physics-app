@@ -49,16 +49,25 @@ import com.example.domain.model.SyncMetadata
 import com.example.domain.model.SyncOutcome
 import com.example.domain.model.SyncStatus
 import com.example.domain.model.TeacherItem
+import com.example.domain.model.AppUpdateDownloadState
 import com.example.domain.model.UpdateCheckResult
 import com.example.domain.model.UserPreferences
 import com.example.domain.model.WidgetThemeMode
+import com.example.util.AppUpdateDownloadManager
+import com.example.util.AppUpdateNotificationManager
 import com.example.widget.WidgetUpdater
 import com.example.worker.SyncScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -114,7 +123,10 @@ data class AppUiState(
     val bloodCampaigns: List<BloodCampaignItem> = emptyList(),
     val bloodDonations: List<BloodDonationItem> = emptyList(),
     val lastSyncToastMessage: String? = null,
-    val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle
+    val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
+    val autoUpdateCheckEnabled: Boolean = true,
+    val lastUpdateCheckEpochMs: Long = 0L,
+    val updateDownloadState: AppUpdateDownloadState = AppUpdateDownloadState.Idle
 )
 
 private data class AcademicCatalogBundle(
@@ -167,7 +179,10 @@ private data class UiControlBundle(
     val homePreviewYear: AcademicYear?,
     val routinePreviewYear: AcademicYear?,
     val toastMessage: String?,
-    val updateResult: UpdateCheckResult
+    val updateResult: UpdateCheckResult,
+    val autoUpdateCheckEnabled: Boolean,
+    val lastUpdateCheckEpochMs: Long,
+    val updateDownloadState: AppUpdateDownloadState
 )
 
 class AppViewModel(
@@ -181,6 +196,8 @@ class AppViewModel(
     private val _routinePreviewYear = MutableStateFlow<AcademicYear?>(null)
     private val _lastToastMessage = MutableStateFlow<String?>(null)
     private val _updateCheckResult = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
+    private val _updateDownloadState = MutableStateFlow<AppUpdateDownloadState>(AppUpdateDownloadState.Idle)
+    private var downloadPollingJob: Job? = null
 
     private val coreBundleFlow = combine(
         preferencesRepository.preferencesFlow,
@@ -299,15 +316,25 @@ class AppViewModel(
         _selectedDate,
         combine(_homePreviewYear, _routinePreviewYear) { h, r -> h to r },
         _lastToastMessage,
-        _updateCheckResult
-    ) { isSyncing, selectedDate, years, toastMessage, updateResult ->
+        combine(
+            _updateCheckResult,
+            preferencesRepository.autoUpdateCheckEnabledFlow,
+            preferencesRepository.lastUpdateCheckEpochMsFlow,
+            _updateDownloadState
+        ) { result, autoCheck, lastCheckMs, dlState ->
+            listOf(result, autoCheck, lastCheckMs, dlState)
+        }
+    ) { isSyncing, selectedDate, years, toastMessage, updateMeta ->
         UiControlBundle(
             isSyncing = isSyncing,
             selectedDate = selectedDate,
             homePreviewYear = years.first,
             routinePreviewYear = years.second,
             toastMessage = toastMessage,
-            updateResult = updateResult
+            updateResult = updateMeta[0] as UpdateCheckResult,
+            autoUpdateCheckEnabled = updateMeta[1] as Boolean,
+            lastUpdateCheckEpochMs = updateMeta[2] as Long,
+            updateDownloadState = updateMeta[3] as AppUpdateDownloadState
         )
     }
 
@@ -387,23 +414,37 @@ class AppViewModel(
             bloodCampaigns = homeLive.bloodCampaigns,
             bloodDonations = homeLive.bloodDonations,
             lastSyncToastMessage = controls.toastMessage,
-            updateCheckResult = controls.updateResult
+            updateCheckResult = controls.updateResult,
+            autoUpdateCheckEnabled = controls.autoUpdateCheckEnabled,
+            lastUpdateCheckEpochMs = controls.lastUpdateCheckEpochMs,
+            updateDownloadState = controls.updateDownloadState
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = AppUiState(
-            isBackendConfigured = repository.isBackendConfigured,
-            isUpdateCheckConfigured = repository.isUpdateCheckConfigured
+    }
+        .conflate()
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = AppUiState(
+                isBackendConfigured = repository.isBackendConfigured,
+                isUpdateCheckConfigured = repository.isUpdateCheckConfigured
+            )
         )
-    )
 
     init {
+        // Restore any active APK download immediately, then stagger network tasks so the
+        // first frame paints instantly from the local Room cache.
         viewModelScope.launch {
+            restoreActiveUpdateDownload()
+        }
+        viewModelScope.launch {
+            delay(400L)
             runCatching { repository.refreshBoguraWeather() }
         }
         if (repository.isBackendConfigured) {
             viewModelScope.launch {
+                delay(900L)
                 runCatching {
                     val meta = repository.getGlobalSyncMetadataSnapshot()
                     val isStale = System.currentTimeMillis() - meta.lastSuccessEpochMs > 15 * 60 * 1000L
@@ -413,6 +454,18 @@ class AppViewModel(
                         if (outcome is SyncOutcome.Error) {
                             _lastToastMessage.value = outcome.message
                         }
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            delay(2200L)
+            runCatching {
+                if (preferencesRepository.isAutoUpdateCheckEnabled()) {
+                    val lastCheck = preferencesRepository.getLastUpdateCheckEpochMs()
+                    val sixHoursMs = 6L * 60L * 60L * 1000L
+                    if (lastCheck == 0L || (System.currentTimeMillis() - lastCheck) >= sixHoursMs) {
+                        performUpdateCheck(silent = true)
                     }
                 }
             }
@@ -570,10 +623,179 @@ class AppViewModel(
         }
     }
 
+    fun setLiveClassNotificationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setLiveClassNotificationEnabled(enabled)
+            WidgetUpdater.updateAllWidgets(getApplication(), rescheduleAlarm = true)
+        }
+    }
+
+    fun setAutoExamModeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setAutoExamModeEnabled(enabled)
+            WidgetUpdater.updateAllWidgets(getApplication(), rescheduleAlarm = false)
+        }
+    }
+
+    fun setWidgetThemeOverride(
+        type: com.example.domain.model.WidgetType,
+        theme: WidgetThemeMode?
+    ) {
+        viewModelScope.launch {
+            preferencesRepository.setWidgetThemeOverride(type, theme)
+            WidgetUpdater.updateAllWidgets(getApplication(), rescheduleAlarm = false)
+        }
+    }
+
     fun checkForUpdates() {
         viewModelScope.launch {
+            performUpdateCheck(silent = false)
+        }
+    }
+
+    fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setAutoUpdateCheckEnabled(enabled)
+        }
+    }
+
+    fun startUpdateDownload(update: UpdateCheckResult.UpdateAvailable) {
+        val context = getApplication<Application>()
+        val fileName = AppUpdateDownloadManager.buildSafeApkFileName(update.latestVersionName)
+        val downloadId = AppUpdateDownloadManager.enqueueApkDownload(
+            context = context,
+            rawUrl = update.apkUrl,
+            versionName = update.latestVersionName
+        )
+        if (downloadId <= 0L) return
+        viewModelScope.launch {
+            preferencesRepository.setActiveUpdateDownload(
+                downloadId = downloadId,
+                versionName = update.latestVersionName,
+                expectedSha256 = update.sha256,
+                fileName = fileName
+            )
+            startPollingUpdateDownload(
+                downloadId = downloadId,
+                versionName = update.latestVersionName,
+                fileName = fileName,
+                expectedSha256 = update.sha256,
+                apkUrl = update.apkUrl
+            )
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        val current = _updateDownloadState.value
+        val downloadId = (current as? AppUpdateDownloadState.Downloading)?.downloadId ?: return
+        downloadPollingJob?.cancel()
+        AppUpdateDownloadManager.cancelDownload(getApplication(), downloadId)
+        _updateDownloadState.value = AppUpdateDownloadState.Idle
+        viewModelScope.launch {
+            preferencesRepository.clearActiveUpdateDownload()
+        }
+    }
+
+    fun openUpdateDownloadsFolder() {
+        AppUpdateDownloadManager.openDownloadsFolder(getApplication())
+    }
+
+    private suspend fun performUpdateCheck(silent: Boolean) {
+        if (!silent) {
             _updateCheckResult.value = UpdateCheckResult.Checking
-            _updateCheckResult.value = repository.checkForAppUpdate()
+        }
+        val result = repository.checkForAppUpdate()
+        val context = getApplication<Application>()
+        when (result) {
+            is UpdateCheckResult.UpdateAvailable -> {
+                _updateCheckResult.value = result
+                preferencesRepository.setLastUpdateCheckEpochMs(result.checkedAtEpochMs)
+                val lastNotified = preferencesRepository.getLastNotifiedUpdateVersionCode()
+                if (result.latestVersionCode > lastNotified || result.forceUpdate) {
+                    val posted = AppUpdateNotificationManager.showUpdateAvailableNotification(context, result)
+                    if (posted) {
+                        preferencesRepository.setLastNotifiedUpdateVersionCode(result.latestVersionCode)
+                    }
+                }
+            }
+            is UpdateCheckResult.UpToDate -> {
+                preferencesRepository.setLastUpdateCheckEpochMs(result.checkedAtEpochMs)
+                AppUpdateNotificationManager.clearNotification(context)
+                if (!silent) {
+                    _updateCheckResult.value = result
+                }
+            }
+            is UpdateCheckResult.Error -> {
+                if (!silent) {
+                    _updateCheckResult.value = result
+                }
+            }
+            else -> if (!silent) {
+                _updateCheckResult.value = result
+            }
+        }
+    }
+
+    private suspend fun restoreActiveUpdateDownload() {
+        val persisted = preferencesRepository.getActiveUpdateDownload() ?: return
+        val context = getApplication<Application>()
+        val state = AppUpdateDownloadManager.queryDownloadState(
+            context = context,
+            downloadId = persisted.downloadId,
+            versionName = persisted.versionName,
+            fileName = persisted.fileName,
+            expectedSha256 = persisted.expectedSha256,
+            apkUrl = ""
+        )
+        _updateDownloadState.value = state
+        when (state) {
+            is AppUpdateDownloadState.Downloading -> {
+                startPollingUpdateDownload(
+                    downloadId = persisted.downloadId,
+                    versionName = persisted.versionName,
+                    fileName = persisted.fileName,
+                    expectedSha256 = persisted.expectedSha256,
+                    apkUrl = ""
+                )
+            }
+            is AppUpdateDownloadState.Idle -> preferencesRepository.clearActiveUpdateDownload()
+            else -> Unit
+        }
+    }
+
+    private fun startPollingUpdateDownload(
+        downloadId: Long,
+        versionName: String,
+        fileName: String,
+        expectedSha256: String,
+        apkUrl: String
+    ) {
+        downloadPollingJob?.cancel()
+        downloadPollingJob = viewModelScope.launch {
+            val context = getApplication<Application>()
+            while (true) {
+                val state = AppUpdateDownloadManager.queryDownloadState(
+                    context = context,
+                    downloadId = downloadId,
+                    versionName = versionName,
+                    fileName = fileName,
+                    expectedSha256 = expectedSha256,
+                    apkUrl = apkUrl
+                )
+                _updateDownloadState.value = state
+                when (state) {
+                    is AppUpdateDownloadState.Downloading -> delay(900L)
+                    is AppUpdateDownloadState.Completed -> {
+                        preferencesRepository.clearActiveUpdateDownload()
+                        break
+                    }
+                    is AppUpdateDownloadState.Failed,
+                    is AppUpdateDownloadState.Idle -> {
+                        preferencesRepository.clearActiveUpdateDownload()
+                        break
+                    }
+                }
+            }
         }
     }
 

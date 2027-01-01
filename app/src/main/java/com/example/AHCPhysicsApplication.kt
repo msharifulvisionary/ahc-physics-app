@@ -40,13 +40,19 @@ class AHCPhysicsApplication : Application(), ImageLoaderFactory {
                     intervalHours = prefs.syncIntervalHours
                 )
             }
+            // Offline realtime widget alarms run independently of network connectivity.
+            runCatching {
+                com.example.widget.WidgetRealtimeAlarmScheduler.scheduleNext(this@AHCPhysicsApplication)
+            }
         }
     }
 
     override fun newImageLoader(): ImageLoader {
         val imageHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
+            .connectionPool(okhttp3.ConnectionPool(8, 5, TimeUnit.MINUTES))
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .followRedirects(true)
             .followSslRedirects(true)
             .addInterceptor { chain ->
@@ -67,12 +73,13 @@ class AHCPhysicsApplication : Application(), ImageLoaderFactory {
 
         return ImageLoader.Builder(this)
             .okHttpClient(imageHttpClient)
+            .allowRgb565(true)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .respectCacheHeaders(false)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.22)
+                    .maxSizePercent(0.25)
                     .build()
             }
             .diskCache {
@@ -84,7 +91,7 @@ class AHCPhysicsApplication : Application(), ImageLoaderFactory {
             .components {
                 add(SeekableImageDecoder.Factory())
             }
-            .crossfade(180)
+            .crossfade(false)
             .build()
     }
 }

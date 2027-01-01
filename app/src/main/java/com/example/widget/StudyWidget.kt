@@ -70,7 +70,7 @@ class StudyWidget : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetDataLoader.loadSnapshot(context)
+        val snapshot = WidgetDataLoader.loadSnapshot(context, com.example.domain.model.WidgetType.STUDY)
         provideContent {
             val prefs = currentState<Preferences>()
             @Suppress("UNUSED_VARIABLE")
@@ -90,7 +90,7 @@ class StudyWidget : GlanceAppWidget() {
         val size = LocalSize.current
         val isNarrow = size.width < 275.dp
         val nowInstant = Instant.now()
-        val todayBstIso = nowInstant.atZone(ZoneId.of("Asia/Dhaka")).toLocalDate().toString()
+        val todayBstIso = AcademicScheduleLogic.todayBst(nowInstant).toString()
 
         val sortedSubjects = snapshot.examSubjects.sortedWith(
             compareBy<ExamSubjectItem>(
@@ -570,9 +570,22 @@ class StudyWidget : GlanceAppWidget() {
                 }
                 val startShort = AcademicScheduleLogic.formatShortTime(subject.startTime).ifBlank { "Start" }
                 val endShort = AcademicScheduleLogic.formatShortTime(subject.endTime).ifBlank { "End" }
+                val startInstant = ExamExportUtils.parseBstExamInstant(subject.examDate, subject.startTime, 9)
+                val endInstant = ExamExportUtils.parseBstExamInstant(subject.examDate, subject.endTime, 13)
+                    ?: startInstant?.plusSeconds((subject.durationMinutes.takeIf { it > 0 } ?: 240) * 60L)
+                val countdownTargetMs = when {
+                    isOngoing -> endInstant?.toEpochMilli()
+                    status == ExamSubjectStatus.UPCOMING -> startInstant?.toEpochMilli()
+                    else -> null
+                }
+                val remainingMs = countdownTargetMs?.let { (it - nowInstant.toEpochMilli()).coerceAtLeast(0L) }
                 val timelineTitle = when {
+                    isOngoing && remainingMs != null ->
+                        "চলমান · ${AcademicScheduleLogic.formatRemainingLabelBn(remainingMs)} (${(barFraction * 100).toInt()}%)"
                     isOngoing -> "আজকের চলমান পরীক্ষা টাইমলাইন (${(barFraction * 100).toInt()}%)"
                     status == ExamSubjectStatus.COMPLETED -> "আজকের পরীক্ষা সম্পন্ন হয়েছে"
+                    remainingMs != null && remainingMs > 0L ->
+                        "আজকের পরীক্ষা · ${AcademicScheduleLogic.formatStartsInLabelBn(remainingMs)}"
                     else -> "আজকের পরীক্ষা টাইমলাইন · $startShort → $endShort"
                 }
 
@@ -593,10 +606,20 @@ class StudyWidget : GlanceAppWidget() {
                             fontSp = 8.5f,
                             color = colors.brandTealText,
                             bold = true,
-                            maxWidthDp = if (compact) 165 else 245,
+                            maxWidthDp = if (compact) 132 else 198,
                             maxLines = 1,
                             modifier = GlanceModifier.defaultWeight()
                         )
+                        if (countdownTargetMs != null && countdownTargetMs > nowInstant.toEpochMilli()) {
+                            Spacer(modifier = GlanceModifier.width(4.dp))
+                            WidgetCountdownChronometer(
+                                context = context,
+                                targetEpochMs = countdownTargetMs,
+                                format = "%s",
+                                textColor = colors.brandTealText,
+                                fontSp = 8.5f
+                            )
+                        }
                     }
                     Spacer(modifier = GlanceModifier.height(4.dp))
                     val trackWidthDp = if (compact) 172 else 252

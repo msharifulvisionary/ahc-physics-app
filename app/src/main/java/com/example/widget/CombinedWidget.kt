@@ -65,7 +65,7 @@ class CombinedWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetDataLoader.loadSnapshot(context)
+        val snapshot = WidgetDataLoader.loadSnapshot(context, com.example.domain.model.WidgetType.COMBINED)
         provideContent {
             @Suppress("UNUSED_VARIABLE")
             val revision = currentState<Preferences>()[WidgetDataLoader.REVISION_KEY]
@@ -81,7 +81,7 @@ class CombinedWidget : GlanceAppWidget() {
         val yearSessionBadge = "${snapshot.prefs.academicYear.shortLabel} Yr · ${snapshot.prefs.academicSession}"
         val syncedLabel = if (snapshot.syncMetadata.lastSuccessEpochMs > 0L) {
             val timeStr = Instant.ofEpochMilli(snapshot.syncMetadata.lastSuccessEpochMs)
-                .atZone(ZoneId.systemDefault())
+                .atZone(AcademicScheduleLogic.BST_ZONE)
                 .format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
             "Synced $timeStr"
         } else {
@@ -139,12 +139,34 @@ class CombinedWidget : GlanceAppWidget() {
 
             Spacer(modifier = GlanceModifier.height(8.dp))
 
+            val autoExamActive = snapshot.prefs.autoExamModeEnabled &&
+                (snapshot.isExamWeek || liveExamToday != null)
+
             LazyColumn(
                 modifier = GlanceModifier
                     .fillMaxWidth()
                     .defaultWeight()
             ) {
-                // 1. Notices Section (up to 3 latest/important notices)
+                if (autoExamActive) {
+                    // Auto Exam Mode: promote Exam Routine & countdown to the very top of Master Hub
+                    item {
+                        Column(modifier = GlanceModifier.fillMaxWidth()) {
+                            WidgetPillBadge(
+                                text = "AUTO EXAM MODE",
+                                bgColor = colors.brandTeal,
+                                textColor = Color.White,
+                                fontSp = 8,
+                                horizontalPadDp = 7,
+                                verticalPadDp = 2
+                            )
+                            Spacer(modifier = GlanceModifier.height(5.dp))
+                            ExamRoutineModule(context, snapshot, spotlightExam, nowInstant, isNarrow)
+                            Spacer(modifier = GlanceModifier.height(8.dp))
+                        }
+                    }
+                }
+
+                // Notices Section (up to 3 latest/important notices)
                 if (prioritizedNotices.isEmpty()) {
                     item {
                         Column(modifier = GlanceModifier.fillMaxWidth()) {
@@ -161,7 +183,7 @@ class CombinedWidget : GlanceAppWidget() {
                     }
                 }
 
-                // 2. Today's Routine / Holiday / Exam Mode Card
+                // Today's Routine / Holiday / Exam Mode Card
                 item {
                     Column(modifier = GlanceModifier.fillMaxWidth()) {
                         TodayClassOrModeModule(context, snapshot, isNarrow)
@@ -169,15 +191,17 @@ class CombinedWidget : GlanceAppWidget() {
                     }
                 }
 
-                // 3. Exam Routine Module (Live exam or Next Upcoming Exam + timeline if today)
-                item {
-                    Column(modifier = GlanceModifier.fillMaxWidth()) {
-                        ExamRoutineModule(context, snapshot, spotlightExam, nowInstant, isNarrow)
-                        Spacer(modifier = GlanceModifier.height(8.dp))
+                if (!autoExamActive) {
+                    // Exam Routine Module (normal position when not in exam week)
+                    item {
+                        Column(modifier = GlanceModifier.fillMaxWidth()) {
+                            ExamRoutineModule(context, snapshot, spotlightExam, nowInstant, isNarrow)
+                            Spacer(modifier = GlanceModifier.height(8.dp))
+                        }
                     }
                 }
 
-                // 4. Academic Calendar Snapshot Card
+                // Academic Calendar Snapshot Card
                 item {
                     CalendarStatusModule(context, snapshot, isNarrow)
                 }
@@ -203,7 +227,7 @@ class CombinedWidget : GlanceAppWidget() {
         val noticeRoute = notice?.let { DeepLinkContract.noticeDetailRoute(it.id) }
             ?: DeepLinkContract.ROUTE_NOTICES
         val dateShort = notice?.publishedAt?.let { raw ->
-            AcademicScheduleLogic.parseInstant(raw)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+            AcademicScheduleLogic.parseInstant(raw)?.atZone(AcademicScheduleLogic.BST_ZONE)?.toLocalDate()
                 ?.format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
                 ?: AcademicScheduleLogic.formatDisplayDate(raw)
         }.orEmpty()
@@ -321,7 +345,7 @@ class CombinedWidget : GlanceAppWidget() {
                     val nextScheduled = AcademicScheduleLogic.findNextScheduledClass(
                         allYearRoutines = snapshot.allYearRoutines,
                         holidays = snapshot.holidays,
-                        fromDate = LocalDate.now()
+                        fromDate = AcademicScheduleLogic.todayBst()
                     )
                     Text(
                         text = "HOLIDAY · OFF DAY",
@@ -345,13 +369,25 @@ class CombinedWidget : GlanceAppWidget() {
                     if (nextScheduled != null) {
                         Spacer(modifier = GlanceModifier.height(5.dp))
                         val (d, r) = nextScheduled
-                        val pillText = "Next: ${AcademicScheduleLogic.dayShortEn(d.dayOfWeek)} ${AcademicScheduleLogic.formatShortTime(r.startTime)} · ${r.subjectName}"
+                        val resumeText = AcademicScheduleLogic.formatHolidayResumeCountdownBn(
+                            fromDate = AcademicScheduleLogic.todayBst(),
+                            nextClassDate = d
+                        )
                         WidgetPillBadge(
-                            text = pillText,
+                            text = resumeText,
                             bgColor = colors.cardBg,
                             textColor = colors.brandTealText,
                             fontSp = 8,
                             bold = true
+                        )
+                        Spacer(modifier = GlanceModifier.height(3.dp))
+                        Text(
+                            text = "${AcademicScheduleLogic.formatShortTime(r.startTime)} · ${r.subjectName}",
+                            style = TextStyle(
+                                color = colors.cp(colors.textSecondary),
+                                fontSize = 8.5.sp
+                            ),
+                            maxLines = 1
                         )
                     }
                 }
@@ -376,21 +412,45 @@ class CombinedWidget : GlanceAppWidget() {
                     )
                 }
                 else -> {
+                    val nowInstantClass = Instant.now()
+                    val todayBst = AcademicScheduleLogic.todayBst(nowInstantClass)
+                    val nowEpochMs = nowInstantClass.toEpochMilli()
+                    val activeFocus = snapshot.currentClass ?: snapshot.nextClass
+                    val activeIsLive = snapshot.currentClass != null
+                    val focusTargetMs = activeFocus?.let {
+                        if (activeIsLive) AcademicScheduleLogic.classEndEpochMs(it, todayBst)
+                        else AcademicScheduleLogic.classStartEpochMs(it, todayBst)
+                    }
                     val countBn = snapshot.todayRoutines.size
                     val eyebrow = when {
                         snapshot.currentClass != null -> "TODAY'S CLASSES · LIVE NOW"
                         snapshot.nextClass != null -> "TODAY'S CLASSES · UP NEXT"
                         else -> "TODAY'S CLASSES ($countBn)"
                     }
-                    Text(
-                        text = eyebrow,
-                        style = TextStyle(
-                            color = colors.cp(colors.brandTealText),
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 1
-                    )
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = eyebrow,
+                            style = TextStyle(
+                                color = colors.cp(colors.brandTealText),
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1,
+                            modifier = GlanceModifier.defaultWeight()
+                        )
+                        if (focusTargetMs != null && focusTargetMs > nowEpochMs) {
+                            WidgetCountdownChronometer(
+                                context = context,
+                                targetEpochMs = focusTargetMs,
+                                format = if (activeIsLive) "%s" else "in %s",
+                                textColor = colors.brandTealText,
+                                fontSp = 8.5f
+                            )
+                        }
+                    }
                     Spacer(modifier = GlanceModifier.height(5.dp))
                     snapshot.todayRoutines.forEachIndexed { idx, routine ->
                         val isLive = routine.id == snapshot.currentClass?.id
@@ -399,6 +459,11 @@ class CombinedWidget : GlanceAppWidget() {
                             isLive -> "P${idx + 1} · LIVE"
                             isNext -> "P${idx + 1} · NEXT"
                             else -> "P${idx + 1}"
+                        }
+                        val rowRemainingMs = when {
+                            isLive -> AcademicScheduleLogic.classEndEpochMs(routine, todayBst)?.let { (it - nowEpochMs).coerceAtLeast(0L) }
+                            isNext -> AcademicScheduleLogic.classStartEpochMs(routine, todayBst)?.let { (it - nowEpochMs).coerceAtLeast(0L) }
+                            else -> null
                         }
                         Row(
                             modifier = GlanceModifier
@@ -433,15 +498,34 @@ class CombinedWidget : GlanceAppWidget() {
                                     if (cleanTeacher.isNotBlank() && snapshot.prefs.showTeacherAndRoom) {
                                         append(" · $cleanTeacher")
                                     }
+                                    if (rowRemainingMs != null) {
+                                        append(" · ")
+                                        append(
+                                            if (isLive) AcademicScheduleLogic.formatRemainingLabelBn(rowRemainingMs)
+                                            else AcademicScheduleLogic.formatStartsInLabelBn(rowRemainingMs)
+                                        )
+                                    }
                                 }
-                                Text(
-                                    text = timeAndTeacher,
-                                    style = TextStyle(
-                                        color = colors.cp(colors.textSecondary),
-                                        fontSize = 8.sp
-                                    ),
-                                    maxLines = 1
-                                )
+                                if (AcademicScheduleLogic.containsBengaliScript(timeAndTeacher)) {
+                                    WidgetCustomText(
+                                        context = context,
+                                        text = timeAndTeacher,
+                                        fontSp = 8f,
+                                        color = if (isLive) colors.brandTealText else colors.textSecondary,
+                                        bold = isLive,
+                                        maxWidthDp = if (isNarrow) 128 else 205,
+                                        maxLines = 1
+                                    )
+                                } else {
+                                    Text(
+                                        text = timeAndTeacher,
+                                        style = TextStyle(
+                                            color = colors.cp(colors.textSecondary),
+                                            fontSize = 8.sp
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                         if (idx < snapshot.todayRoutines.lastIndex) {
@@ -463,7 +547,7 @@ class CombinedWidget : GlanceAppWidget() {
     ) {
         val colors = snapshot.colors
         val examCountdown = snapshot.nextExam
-        val todayBstIso = nowInstant.atZone(ZoneId.of("Asia/Dhaka")).toLocalDate().toString()
+        val todayBstIso = AcademicScheduleLogic.todayBst(nowInstant).toString()
 
         Column(
             modifier = GlanceModifier
@@ -570,7 +654,54 @@ class CombinedWidget : GlanceAppWidget() {
                         status == ExamSubjectStatus.COMPLETED -> 1.0f
                         else -> 0.1f
                     }
+                    val startInstant = ExamExportUtils.parseBstExamInstant(subject.examDate, subject.startTime, 9)
+                    val endInstant = ExamExportUtils.parseBstExamInstant(subject.examDate, subject.endTime, 13)
+                        ?: startInstant?.plusSeconds((subject.durationMinutes.takeIf { it > 0 } ?: 240) * 60L)
+                    val targetMs = when {
+                        isOngoing -> endInstant?.toEpochMilli()
+                        status == ExamSubjectStatus.UPCOMING -> startInstant?.toEpochMilli()
+                        else -> null
+                    }
+                    val remainingMs = targetMs?.let { (it - nowInstant.toEpochMilli()).coerceAtLeast(0L) }
+                    val labelBn = when {
+                        isOngoing && remainingMs != null -> AcademicScheduleLogic.formatRemainingLabelBn(remainingMs)
+                        status == ExamSubjectStatus.UPCOMING && remainingMs != null && remainingMs > 0L ->
+                            AcademicScheduleLogic.formatStartsInLabelBn(remainingMs)
+                        status == ExamSubjectStatus.COMPLETED -> "সম্পন্ন হয়েছে"
+                        else -> ""
+                    }
                     Spacer(modifier = GlanceModifier.height(6.dp))
+                    if (labelBn.isNotEmpty() || (targetMs != null && targetMs > nowInstant.toEpochMilli())) {
+                        Row(
+                            modifier = GlanceModifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (labelBn.isNotEmpty()) {
+                                WidgetCustomText(
+                                    context = context,
+                                    text = labelBn,
+                                    fontSp = 8.5f,
+                                    color = colors.brandTealText,
+                                    bold = true,
+                                    maxWidthDp = if (isNarrow) 115 else 170,
+                                    maxLines = 1,
+                                    modifier = GlanceModifier.defaultWeight()
+                                )
+                            } else {
+                                Spacer(modifier = GlanceModifier.defaultWeight())
+                            }
+                            if (targetMs != null && targetMs > nowInstant.toEpochMilli()) {
+                                WidgetCountdownChronometer(
+                                    context = context,
+                                    targetEpochMs = targetMs,
+                                    format = "%s",
+                                    textColor = colors.brandTealText,
+                                    fontSp = 8.5f
+                                )
+                            }
+                        }
+                        Spacer(modifier = GlanceModifier.height(3.dp))
+                    }
                     val trackW = if (isNarrow) 172 else 252
                     val fillW = (trackW * barFraction).toInt().coerceIn(14, trackW)
                     Row(
@@ -629,7 +760,7 @@ class CombinedWidget : GlanceAppWidget() {
         isNarrow: Boolean
     ) {
         val colors = snapshot.colors
-        val today = LocalDate.now()
+        val today = AcademicScheduleLogic.todayBst()
         val monthData = AcademicCalendarLogic.buildMonthCalendar(
             yearMonth = YearMonth.from(today),
             dbHolidays = snapshot.holidays,

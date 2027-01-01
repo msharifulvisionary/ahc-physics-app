@@ -1376,42 +1376,59 @@ class OfflineFirstAcademicRepository(
     }
 
     override suspend fun checkForAppUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
-        val manifestUrl = supabaseConfig.effectiveUpdateCheckUrl
+        val baseUrl = supabaseConfig.effectiveUpdateCheckUrl
         if (!isNetworkAvailable()) {
             return@withContext UpdateCheckResult.Error(
-                "No internet connection"
+                "ইন্টারনেট সংযোগ নেই"
             )
         }
         try {
-            val manifest = updateCheckApi.fetchManifest(manifestUrl)
+            val nowMs = System.currentTimeMillis()
+            val separator = if (baseUrl.contains("?")) "&" else "?"
+            val cacheBustedUrl = "$baseUrl${separator}t=${nowMs / 1000L}"
+            val manifest = updateCheckApi.fetchManifest(cacheBustedUrl)
             if (manifest.latestVersionCode <= 0) {
                 return@withContext UpdateCheckResult.Error(
-                    "Invalid update manifest format"
+                    "আপডেট JSON ফরম্যাট সঠিক নয় (latestVersionCode missing)"
                 )
             }
             if (manifest.latestVersionCode > BuildConfig.VERSION_CODE) {
-                val safeApkUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(manifest.downloadUrl)
-                    ?: AppEndpoints.WEBSITE_BASE_URL
+                val safeHttps = AcademicScheduleLogic.safeHttpsUrlOrNull(manifest.downloadUrl)
+                val trustedHost = safeHttps != null && AcademicScheduleLogic.isTrustedApkDownloadUrl(safeHttps)
+                val safeApkUrl = safeHttps ?: AppEndpoints.WEBSITE_BASE_URL
+                val safeReleasePageUrl = AcademicScheduleLogic.safeHttpsUrlOrNull(manifest.releasePageUrl).orEmpty()
+                val normalizedSha = manifest.sha256.trim().lowercase()
+                    .takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+                    .orEmpty()
                 UpdateCheckResult.UpdateAvailable(
                     latestVersionName = manifest.latestVersionName.ifBlank { "v${manifest.latestVersionCode}" },
                     latestVersionCode = manifest.latestVersionCode,
                     apkUrl = safeApkUrl,
                     releaseNotes = manifest.releaseNotes,
-                    forceUpdate = manifest.forceUpdate
+                    forceUpdate = manifest.forceUpdate,
+                    releasePageUrl = safeReleasePageUrl,
+                    fileSizeBytes = manifest.fileSizeBytes.coerceAtLeast(0L),
+                    sha256 = normalizedSha,
+                    publishedAt = manifest.publishedAt.trim(),
+                    isTrustedHost = trustedHost,
+                    checkedAtEpochMs = nowMs
                 )
             } else {
-                UpdateCheckResult.UpToDate(BuildConfig.VERSION_NAME)
+                UpdateCheckResult.UpToDate(
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    checkedAtEpochMs = nowMs
+                )
             }
         } catch (e: com.squareup.moshi.JsonDataException) {
-            UpdateCheckResult.Error("Invalid JSON response")
+            UpdateCheckResult.Error("সার্ভারের JSON ফরম্যাট সঠিক নয়")
         } catch (e: com.squareup.moshi.JsonEncodingException) {
-            UpdateCheckResult.Error("Invalid JSON response from server")
+            UpdateCheckResult.Error("সার্ভার থেকে সঠিক JSON পাওয়া যায়নি")
         } catch (e: IOException) {
-            UpdateCheckResult.Error("Network error while checking updates")
+            UpdateCheckResult.Error("নেটওয়ার্ক সমস্যার কারণে আপডেট চেক করা যায়নি")
         } catch (e: retrofit2.HttpException) {
-            UpdateCheckResult.Error("HTTP ${e.code()} while checking updates")
+            UpdateCheckResult.Error("সার্ভার এরর (HTTP ${e.code()})")
         } catch (e: Exception) {
-            UpdateCheckResult.Error(e.localizedMessage?.take(100) ?: "Could not check for updates.")
+            UpdateCheckResult.Error(e.localizedMessage?.take(100) ?: "আপডেট চেক করা যায়নি")
         }
     }
 

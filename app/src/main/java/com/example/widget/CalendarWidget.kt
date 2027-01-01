@@ -71,7 +71,7 @@ class CalendarWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetDataLoader.loadSnapshot(context)
+        val snapshot = WidgetDataLoader.loadSnapshot(context, com.example.domain.model.WidgetType.CALENDAR)
         provideContent {
             val glancePrefs = currentState<Preferences>()
             val monthOffset = (glancePrefs[MONTH_OFFSET_KEY] ?: 0).coerceIn(-12, 24)
@@ -107,7 +107,7 @@ private fun CalendarWidgetContent(
     val isNarrow = size.width < 275.dp
     val colors = snapshot.colors
 
-    val todayDate = LocalDate.now()
+    val todayDate = AcademicScheduleLogic.todayBst()
     val visibleMonth = YearMonth.from(todayDate).plusMonths(monthOffset.toLong())
     val monthData = AcademicCalendarLogic.buildMonthCalendar(
         yearMonth = visibleMonth,
@@ -551,9 +551,10 @@ class PrevCalendarMonthAction : ActionCallback {
             val current = prefs[CalendarWidget.MONTH_OFFSET_KEY] ?: 0
             val next = (current - 1).coerceAtLeast(-12)
             prefs[CalendarWidget.MONTH_OFFSET_KEY] = next
-            val targetMonth = YearMonth.from(LocalDate.now()).plusMonths(next.toLong())
+            val todayBst = AcademicScheduleLogic.todayBst()
+            val targetMonth = YearMonth.from(todayBst).plusMonths(next.toLong())
             prefs[CalendarWidget.SELECTED_DATE_ISO_KEY] = if (next == 0) {
-                LocalDate.now().toString()
+                todayBst.toString()
             } else {
                 targetMonth.atDay(1).toString()
             }
@@ -572,9 +573,10 @@ class NextCalendarMonthAction : ActionCallback {
             val current = prefs[CalendarWidget.MONTH_OFFSET_KEY] ?: 0
             val next = (current + 1).coerceAtMost(24)
             prefs[CalendarWidget.MONTH_OFFSET_KEY] = next
-            val targetMonth = YearMonth.from(LocalDate.now()).plusMonths(next.toLong())
+            val todayBst = AcademicScheduleLogic.todayBst()
+            val targetMonth = YearMonth.from(todayBst).plusMonths(next.toLong())
             prefs[CalendarWidget.SELECTED_DATE_ISO_KEY] = if (next == 0) {
-                LocalDate.now().toString()
+                todayBst.toString()
             } else {
                 targetMonth.atDay(1).toString()
             }
@@ -591,7 +593,7 @@ class ResetCalendarTodayAction : ActionCallback {
     ) {
         updateAppWidgetState(context, glanceId) { prefs ->
             prefs[CalendarWidget.MONTH_OFFSET_KEY] = 0
-            prefs[CalendarWidget.SELECTED_DATE_ISO_KEY] = LocalDate.now().toString()
+            prefs[CalendarWidget.SELECTED_DATE_ISO_KEY] = AcademicScheduleLogic.todayBst().toString()
         }
         CalendarWidget().update(context, glanceId)
     }

@@ -47,6 +47,7 @@ import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.ClassRoutine
 import com.example.domain.model.HolidayScheduleLogic
 import com.example.util.DeepLinkContract
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -68,7 +69,7 @@ class RoutineWidget : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetDataLoader.loadSnapshot(context)
+        val snapshot = WidgetDataLoader.loadSnapshot(context, com.example.domain.model.WidgetType.ROUTINE)
         provideContent {
             val prefs = currentState<Preferences>()
             @Suppress("UNUSED_VARIABLE")
@@ -87,8 +88,9 @@ class RoutineWidget : GlanceAppWidget() {
         val colors = snapshot.colors
         val size = LocalSize.current
         val isNarrow = size.width < 275.dp
-        val todayDate = LocalDate.now()
-        val nowTime = LocalTime.now()
+        val nowInstant = Instant.now()
+        val todayDate = AcademicScheduleLogic.todayBst(nowInstant)
+        val nowTime = AcademicScheduleLogic.nowTimeBst(nowInstant)
         val selectedDate = todayDate.plusDays(dayOffset.toLong())
         val isToday = dayOffset == 0
         val dayLabel = "${AcademicScheduleLogic.dayShortEn(selectedDate.dayOfWeek).uppercase(Locale.US)} · ${selectedDate.format(headerDateFormatter)}"
@@ -170,6 +172,9 @@ class RoutineWidget : GlanceAppWidget() {
                                 RoutineClassRow(
                                     context = context,
                                     routine = routine,
+                                    todayDateBst = todayDate,
+                                    nowTimeBst = nowTime,
+                                    nowEpochMs = nowInstant.toEpochMilli(),
                                     periodNumber = idx + 1,
                                     isLive = isLive,
                                     isNext = isNext,
@@ -251,6 +256,9 @@ class RoutineWidget : GlanceAppWidget() {
     private fun RoutineClassRow(
         context: Context,
         routine: ClassRoutine,
+        todayDateBst: LocalDate,
+        nowTimeBst: LocalTime,
+        nowEpochMs: Long,
         periodNumber: Int,
         isLive: Boolean,
         isNext: Boolean,
@@ -275,10 +283,16 @@ class RoutineWidget : GlanceAppWidget() {
             else -> "P$periodNumber"
         }
         val progressFraction = if (isLive) {
-            AcademicScheduleLogic.computeLiveClassProgressFraction(routine)
+            AcademicScheduleLogic.computeLiveClassProgressFraction(routine, nowTimeBst)
         } else {
             null
         }
+        val targetEpochMs = when {
+            isLive -> AcademicScheduleLogic.classEndEpochMs(routine, todayDateBst)
+            isNext -> AcademicScheduleLogic.classStartEpochMs(routine, todayDateBst)
+            else -> null
+        }
+        val remainingMs = targetEpochMs?.let { (it - nowEpochMs).coerceAtLeast(0L) }
         val timeRange = AcademicScheduleLogic.formatTimeRange(routine.startTime, routine.endTime)
         val initials = AcademicScheduleLogic.teacherInitials(routine.teacherName)
         val cleanTeacher = AcademicScheduleLogic.cleanTeacherDisplayName(routine.teacherName)
@@ -407,8 +421,37 @@ class RoutineWidget : GlanceAppWidget() {
                 }
             }
 
-            if (progressFraction != null) {
+            if (isLive && progressFraction != null) {
                 Spacer(modifier = GlanceModifier.height(5.dp))
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (remainingMs != null) {
+                        WidgetCustomText(
+                            context = context,
+                            text = AcademicScheduleLogic.formatRemainingLabelBn(remainingMs),
+                            fontSp = 8.5f,
+                            color = colors.brandTealText,
+                            bold = true,
+                            maxWidthDp = if (compact) 105 else 155,
+                            maxLines = 1,
+                            modifier = GlanceModifier.defaultWeight()
+                        )
+                    } else {
+                        Spacer(modifier = GlanceModifier.defaultWeight())
+                    }
+                    if (targetEpochMs != null && targetEpochMs > nowEpochMs) {
+                        WidgetCountdownChronometer(
+                            context = context,
+                            targetEpochMs = targetEpochMs,
+                            format = "%s",
+                            textColor = colors.brandTealText,
+                            fontSp = 9f
+                        )
+                    }
+                }
+                Spacer(modifier = GlanceModifier.height(3.dp))
                 val trackW = if (compact) 172 else 252
                 val fillW = (trackW * progressFraction).toInt().coerceIn(14, trackW)
                 Row(
@@ -425,6 +468,35 @@ class RoutineWidget : GlanceAppWidget() {
                             .background(colors.cp(colors.brandTeal))
                             .cornerRadius(2.dp)
                     ) {}
+                }
+            } else if (isNext && targetEpochMs != null && targetEpochMs > nowEpochMs) {
+                val nextRemainingMs = targetEpochMs - nowEpochMs
+                Spacer(modifier = GlanceModifier.height(5.dp))
+                Row(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .background(colors.cp(colors.subtleSurface))
+                        .cornerRadius(8.dp)
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WidgetCustomText(
+                        context = context,
+                        text = AcademicScheduleLogic.formatStartsInLabelBn(nextRemainingMs),
+                        fontSp = 8.5f,
+                        color = colors.brandTealText,
+                        bold = true,
+                        maxWidthDp = if (compact) 105 else 160,
+                        maxLines = 1,
+                        modifier = GlanceModifier.defaultWeight()
+                    )
+                    WidgetCountdownChronometer(
+                        context = context,
+                        targetEpochMs = targetEpochMs,
+                        format = "%s",
+                        textColor = colors.brandTealText,
+                        fontSp = 8.5f
+                    )
                 }
             }
         }
@@ -469,17 +541,24 @@ class RoutineWidget : GlanceAppWidget() {
                 maxLines = 2
             )
             if (nextScheduled != null) {
-                Spacer(modifier = GlanceModifier.height(4.dp))
+                Spacer(modifier = GlanceModifier.height(5.dp))
                 val (nextDate, nextRoutine) = nextScheduled
-                val nextDayShort = AcademicScheduleLogic.dayShortEn(nextDate.dayOfWeek)
+                val resumeCountdownBn = AcademicScheduleLogic.formatHolidayResumeCountdownBn(selectedDate, nextDate)
                 val nextTime = AcademicScheduleLogic.formatShortTime(nextRoutine.startTime)
+                WidgetPillBadge(
+                    text = resumeCountdownBn,
+                    bgColor = colors.cardBg,
+                    textColor = colors.brandTealText,
+                    fontSp = 8
+                )
+                Spacer(modifier = GlanceModifier.height(3.dp))
                 Text(
-                    text = "Next class: $nextDayShort $nextTime · ${nextRoutine.subjectName}",
+                    text = "${nextTime} · ${nextRoutine.subjectName}",
                     style = TextStyle(
                         color = colors.cp(colors.textSecondary),
-                        fontSize = 10.sp
+                        fontSize = 9.5.sp
                     ),
-                    maxLines = 2
+                    maxLines = 1
                 )
             }
         }

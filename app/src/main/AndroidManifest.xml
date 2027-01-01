@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".AHCPhysicsApplication"
@@ -95,6 +98,54 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_calendar_info" />
+        </receiver>
+
+        <!-- Widget 6: Mini 4x1 Live Class Bar Widget -->
+        <receiver
+            android:name=".widget.MiniClassBarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_mini_bar_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mini_bar_info" />
+        </receiver>
+
+        <!-- Quick Settings Tile Service: one-tap access to next/live class or notices -->
+        <service
+            android:name=".widget.AcademicQuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_ahc_logo_square"
+            android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Internal Realtime Offline Widget Boundary / Live Tick / Midnight Alarm Receiver -->
+        <receiver
+            android:name=".widget.WidgetAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="bd.pro.ahcphysics.action.WIDGET_REALTIME_ALARM" />
+            </intent-filter>
+        </receiver>
+
+        <!-- System Event Receiver: Reschedule widget alarms & BST rollover on boot/time/date/update -->
+        <receiver
+            android:name=".widget.WidgetSystemEventReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.alarm.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
         </receiver>
 
         <provider

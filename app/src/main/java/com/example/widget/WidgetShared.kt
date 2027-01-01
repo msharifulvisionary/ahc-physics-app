@@ -4,13 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -18,6 +22,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -63,6 +68,7 @@ import com.example.domain.model.Notice
 import com.example.domain.model.SyncMetadata
 import com.example.domain.model.SyncStatus
 import com.example.domain.model.UserPreferences
+import com.example.domain.model.WidgetType
 import com.example.util.DeepLinkContract
 import com.example.util.ExamExportUtils
 import com.example.util.ExamSubjectStatus
@@ -116,22 +122,29 @@ data class WidgetSnapshot(
 
 object WidgetDataLoader {
     val REVISION_KEY = longPreferencesKey("widget_revision_ms")
+    val LAST_RENDERED_DATE_KEY = stringPreferencesKey("widget_last_rendered_bst_date")
 
-    suspend fun loadSnapshot(context: Context): WidgetSnapshot = withContext(Dispatchers.IO) {
+    suspend fun loadSnapshot(
+        context: Context,
+        widgetType: WidgetType? = null
+    ): WidgetSnapshot = withContext(Dispatchers.IO) {
         val db = AppDatabase.getInstance(context)
         val dao = db.academicDao()
         val prefsRepo = PreferencesRepository(context)
         val prefs = prefsRepo.getSnapshot()
+        val resolvedTheme = if (widgetType != null) prefs.themeFor(widgetType) else prefs.widgetTheme
         val colors = WidgetThemeEngine.resolveColors(
             context = context,
-            themeMode = prefs.widgetTheme,
+            themeMode = resolvedTheme,
             opacity = prefs.widgetOpacity
         )
 
         val app = context.applicationContext as? AHCPhysicsApplication
         val isConfigured = app?.container?.academicRepository?.isBackendConfigured ?: false
 
-        val todayDate = LocalDate.now()
+        val nowInstant = Instant.now()
+        val todayDate = AcademicScheduleLogic.todayBst(nowInstant)
+        val nowTimeBst = AcademicScheduleLogic.nowTimeBst(nowInstant)
         val holidays = dao.getHolidaysSnapshot().map { it.toDomain() }
         val googleHolidays = dao.getGoogleHolidaysSnapshot().map { it.toDomain() }
         val todayHolidayStatus = HolidayScheduleLogic.resolveDayHolidayStatus(todayDate, holidays)
@@ -146,7 +159,7 @@ object WidgetDataLoader {
             yearMatches && sessionMatches
         }
         val todayList = allYearRoutines.filter { it.dayOfWeek == todayDate.dayOfWeek.value }
-        val highlight = AcademicScheduleLogic.resolveTodayHighlight(todayList)
+        val highlight = AcademicScheduleLogic.resolveTodayHighlight(todayList, nowTimeBst)
 
         val allNotices = dao.getLatestNoticesSnapshot(25).map { it.toDomain() }
         val filteredNotices = if (prefs.importantNoticesOnly) {
@@ -166,7 +179,6 @@ object WidgetDataLoader {
         val examSubjects = dao.getExamSubjectsSnapshot().map { it.toDomain() }
         val examGallery = dao.getExamGallerySnapshot().map { it.toDomain() }
 
-        val nowInstant = Instant.now()
         val upcomingSubject = examSubjects.firstOrNull {
             ExamExportUtils.resolveSubjectStatus(it, nowInstant) != ExamSubjectStatus.COMPLETED
         } ?: examSubjects.lastOrNull()
@@ -186,7 +198,7 @@ object WidgetDataLoader {
 
         val networkConnected = isNetworkConnected(context)
         val isOffline = !networkConnected || syncMeta.lastStatus == SyncStatus.OFFLINE
-        val cacheAge = AcademicScheduleLogic.formatCacheAgeLabel(syncMeta.lastSuccessEpochMs)
+        val cacheAge = AcademicScheduleLogic.formatCacheAgeLabelBn(syncMeta.lastSuccessEpochMs)
 
         WidgetSnapshot(
             prefs = prefs,
@@ -385,13 +397,13 @@ fun WidgetUnifiedHeader(
                             .cornerRadius(6.dp)
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     ) {
-                        Text(
-                            text = "Offline · $cacheAgeLabel",
-                            style = TextStyle(
-                                color = colors.cp(colors.warnBadgeText),
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
+                        WidgetCustomText(
+                            context = context,
+                            text = "অফলাইন · $cacheAgeLabel",
+                            fontSp = 7.5f,
+                            color = colors.warnBadgeText,
+                            bold = true,
+                            maxWidthDp = 126,
                             maxLines = 1
                         )
                     }
@@ -466,21 +478,54 @@ fun WidgetThinDivider(color: Color, verticalPadDp: Dp = 6.dp) {
     Spacer(modifier = GlanceModifier.height(verticalPadDp))
 }
 
+/**
+ * Native Android RemoteViews Chronometer countdown embedded inside Glance.
+ * Ticks every second on the launcher surface with zero CPU wakeups or battery drain.
+ */
+@Composable
+fun WidgetCountdownChronometer(
+    context: Context,
+    targetEpochMs: Long,
+    format: String,
+    textColor: Color,
+    fontSp: Float = 9f,
+    modifier: GlanceModifier = GlanceModifier
+) {
+    val remainingMs = (targetEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
+    val baseElapsed = SystemClock.elapsedRealtime() + remainingMs
+    val remoteViews = RemoteViews(context.packageName, R.layout.widget_chronometer).apply {
+        setChronometer(R.id.widget_chronometer, baseElapsed, format, true)
+        setChronometerCountDown(R.id.widget_chronometer, true)
+        setTextColor(R.id.widget_chronometer, textColor.toArgb())
+        setTextViewTextSize(R.id.widget_chronometer, android.util.TypedValue.COMPLEX_UNIT_SP, fontSp)
+    }
+    AndroidRemoteViews(remoteViews = remoteViews, modifier = modifier)
+}
+
 class RefreshWidgetsAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
         glanceId: androidx.glance.GlanceId,
         parameters: ActionParameters
     ) {
-        SyncScheduler.enqueueManualSync(context.applicationContext)
-        WidgetUpdater.updateAllWidgets(context.applicationContext)
+        val appContext = context.applicationContext
+        // Always refresh widgets offline first & reschedule boundary alarms immediately,
+        // while online data sync runs separately in WorkManager.
+        WidgetUpdater.updateAllWidgets(appContext, rescheduleAlarm = true)
+        SyncScheduler.enqueueManualSync(appContext)
     }
 }
 
 object WidgetUpdater {
-    suspend fun updateAllWidgets(context: Context) {
+    suspend fun updateAllWidgets(
+        context: Context,
+        resetOffsetsOnNewDay: Boolean = true,
+        forceResetOffsets: Boolean = false,
+        rescheduleAlarm: Boolean = true
+    ) {
         val appContext = context.applicationContext
         val now = System.currentTimeMillis()
+        val todayBstIso = AcademicScheduleLogic.todayBst(Instant.ofEpochMilli(now)).toString()
         val manager = GlanceAppWidgetManager(appContext)
 
         val widgets = listOf(
@@ -488,7 +533,8 @@ object WidgetUpdater {
             NoticeWidget(),
             StudyWidget(),
             CombinedWidget(),
-            CalendarWidget()
+            CalendarWidget(),
+            MiniClassBarWidget()
         )
 
         for (widget in widgets) {
@@ -496,11 +542,35 @@ object WidgetUpdater {
                 val ids = manager.getGlanceIds(widget::class.java)
                 for (id in ids) {
                     updateAppWidgetState(appContext, id) { prefs ->
+                        val lastDate = prefs[WidgetDataLoader.LAST_RENDERED_DATE_KEY]
+                        val shouldReset = forceResetOffsets ||
+                            (resetOffsetsOnNewDay && !lastDate.isNullOrBlank() && lastDate != todayBstIso)
+                        if (shouldReset) {
+                            when (widget) {
+                                is RoutineWidget -> prefs[RoutineWidget.DAY_OFFSET_KEY] = 0
+                                is StudyWidget -> prefs[StudyWidget.EXAM_DAY_OFFSET_KEY] = 0
+                                is CalendarWidget -> {
+                                    prefs[CalendarWidget.MONTH_OFFSET_KEY] = 0
+                                    prefs[CalendarWidget.SELECTED_DATE_ISO_KEY] = todayBstIso
+                                }
+                            }
+                        }
+                        prefs[WidgetDataLoader.LAST_RENDERED_DATE_KEY] = todayBstIso
                         prefs[WidgetDataLoader.REVISION_KEY] = now
                     }
                 }
                 widget.updateAll(appContext)
             }
+        }
+
+        // Sync lightweight ongoing live class/exam notification (auto-dismisses when not live)
+        runCatching {
+            val snapshot = WidgetDataLoader.loadSnapshot(appContext)
+            LiveClassNotificationManager.syncNotification(appContext, snapshot)
+        }
+
+        if (rescheduleAlarm) {
+            runCatching { WidgetRealtimeAlarmScheduler.scheduleNext(appContext) }
         }
     }
 }

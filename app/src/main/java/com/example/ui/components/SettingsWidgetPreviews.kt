@@ -219,8 +219,8 @@ fun RoutineWidgetPreview(uiState: AppUiState) {
     val colors = rememberPreviewColors(uiState)
     val prefs = uiState.preferences
     var dayOffset by remember { mutableIntStateOf(0) }
-    val selectedDate = LocalDate.now().plusDays(dayOffset.toLong())
-    val nowTime = LocalTime.now()
+    val selectedDate = AcademicScheduleLogic.todayBst().plusDays(dayOffset.toLong())
+    val nowTime = AcademicScheduleLogic.nowTimeBst()
     val dateHeader = remember { DateTimeFormatter.ofPattern("d MMM", Locale.US) }
     val dayLabel = "${AcademicScheduleLogic.dayShortEn(selectedDate.dayOfWeek).uppercase(Locale.US)} · ${selectedDate.format(dateHeader)}"
 
@@ -1117,7 +1117,7 @@ fun CombinedWidgetPreview(uiState: AppUiState) {
 
     val syncedLabel = if (uiState.syncMetadata.lastSuccessEpochMs > 0L) {
         Instant.ofEpochMilli(uiState.syncMetadata.lastSuccessEpochMs)
-            .atZone(ZoneId.systemDefault())
+            .atZone(AcademicScheduleLogic.BST_ZONE)
             .format(DateTimeFormatter.ofPattern("'Synced' h:mm a", Locale.US))
     } else {
         "Synced now"
@@ -1788,5 +1788,141 @@ private fun PreviewCalendarLegendItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+fun MiniClassBarWidgetPreview(uiState: AppUiState) {
+    val context = LocalContext.current
+    val prefs = uiState.preferences
+    val colors = remember(prefs.widgetThemeOverrides, prefs.widgetTheme, prefs.widgetOpacity) {
+        WidgetThemeEngine.resolveColors(
+            context = context,
+            themeMode = prefs.themeFor(com.example.domain.model.WidgetType.MINI_BAR),
+            opacity = prefs.widgetOpacity
+        )
+    }
+    val todayBst = AcademicScheduleLogic.todayBst()
+    val liveClass = uiState.todayHighlight.currentClass
+    val nextClass = uiState.todayHighlight.nextClass
+
+    val statusText: String
+    val statusBg: Color
+    val statusFg: Color
+    val primaryText: String
+    val secondaryText: String
+    val countdownText: String?
+
+    when {
+        liveClass != null -> {
+            val endMs = AcademicScheduleLogic.classEndEpochMs(liveClass, todayBst)
+            val remMs = endMs?.let { (it - System.currentTimeMillis()).coerceAtLeast(0L) }
+            statusText = "LIVE"
+            statusBg = colors.brandTeal
+            statusFg = Color.White
+            primaryText = liveClass.subjectName
+            secondaryText = remMs?.let { AcademicScheduleLogic.formatRemainingLabelBn(it) }
+                ?: AcademicScheduleLogic.formatTimeRange(liveClass.startTime, liveClass.endTime)
+            countdownText = "24:15"
+        }
+        nextClass != null -> {
+            val startMs = AcademicScheduleLogic.classStartEpochMs(nextClass, todayBst)
+            val remMs = startMs?.let { (it - System.currentTimeMillis()).coerceAtLeast(0L) }
+            statusText = "NEXT"
+            statusBg = colors.brandTealTint
+            statusFg = colors.brandTealText
+            primaryText = nextClass.subjectName
+            secondaryText = remMs?.let { AcademicScheduleLogic.formatStartsInLabelBn(it) }
+                ?: AcademicScheduleLogic.formatShortTime(nextClass.startTime)
+            countdownText = "18:00"
+        }
+        uiState.todayHolidayStatus.isClosedDay -> {
+            val nextScheduled = AcademicScheduleLogic.findNextScheduledClass(uiState.routines, uiState.holidays, todayBst)
+            statusText = "OFF"
+            statusBg = colors.pillBg
+            statusFg = colors.textSecondary
+            primaryText = uiState.todayHolidayStatus.homeClosureReason.ifBlank { "আজ ছুটির দিন" }
+            secondaryText = nextScheduled?.let { (d, _) ->
+                AcademicScheduleLogic.formatHolidayResumeCountdownBn(todayBst, d)
+            } ?: "আজ নিয়মিত ক্লাস নেই"
+            countdownText = null
+        }
+        else -> {
+            statusText = "LIVE"
+            statusBg = colors.brandTeal
+            statusFg = Color.White
+            primaryText = "Classical Mechanics"
+            secondaryText = "২৪ মিনিট বাকি"
+            countdownText = "24:00"
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.outerBg)
+            .border(1.dp, colors.outerBorder, RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 9.dp)
+            .testTag("preview_mini_bar_widget"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF0A1428)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ahc_logo_square),
+                contentDescription = "AHC Physics",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        PreviewPillBadge(
+            text = statusText,
+            bgColor = statusBg,
+            textColor = statusFg,
+            fontSizeSp = 8f
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = primaryText,
+                color = colors.textPrimary,
+                fontFamily = previewFont(primaryText),
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = secondaryText,
+                color = colors.textSecondary,
+                fontFamily = previewFont(secondaryText),
+                fontSize = 8.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (countdownText != null) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.brandTealTint)
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = countdownText,
+                    color = colors.brandTealText,
+                    fontFamily = com.example.ui.theme.JetBrainsMono,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }

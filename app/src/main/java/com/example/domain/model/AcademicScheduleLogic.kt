@@ -28,6 +28,18 @@ data class ExamCountdown(
 
 object AcademicScheduleLogic {
 
+    /**
+     * Canonical Bangladesh Standard Time (Asia/Dhaka, UTC+6) zone used across
+     * all routine, exam, holiday, calendar, and home-screen widget logic.
+     */
+    val BST_ZONE: ZoneId = ZoneId.of("Asia/Dhaka")
+
+    fun todayBst(now: Instant = Instant.now()): LocalDate =
+        now.atZone(BST_ZONE).toLocalDate()
+
+    fun nowTimeBst(now: Instant = Instant.now()): LocalTime =
+        now.atZone(BST_ZONE).toLocalTime()
+
     private val timeFormatters = listOf(
         DateTimeFormatter.ofPattern("HH:mm"),
         DateTimeFormatter.ofPattern("HH:mm:ss"),
@@ -103,7 +115,7 @@ object AcademicScheduleLogic {
         DayOfWeek.FRIDAY -> "শুক্রবার"
     }
 
-    fun nextDateForDay(day: DayOfWeek, today: LocalDate = LocalDate.now()): LocalDate {
+    fun nextDateForDay(day: DayOfWeek, today: LocalDate = todayBst()): LocalDate {
         val diff = (day.value - today.dayOfWeek.value + 7) % 7
         return today.plusDays(diff.toLong())
     }
@@ -150,7 +162,7 @@ object AcademicScheduleLogic {
         val parsedDate = runCatching { LocalDate.parse(dateStr.take(10)) }.getOrNull() ?: return dateStr
         val parsedTime = startTime?.let { parseLocalTime(it) } ?: LocalTime.of(9, 0)
         return LocalDateTime.of(parsedDate, parsedTime)
-            .atZone(ZoneId.of("Asia/Dhaka"))
+            .atZone(BST_ZONE)
             .toInstant()
             .toString()
     }
@@ -166,7 +178,7 @@ object AcademicScheduleLogic {
 
     fun resolveTodayHighlight(
         routinesForDay: List<ClassRoutine>,
-        now: LocalTime = LocalTime.now()
+        now: LocalTime = nowTimeBst()
     ): ClassScheduleHighlight {
         val sorted = routinesForDay.sortedWith(
             compareBy<ClassRoutine>(
@@ -196,22 +208,22 @@ object AcademicScheduleLogic {
         runCatching { return Instant.parse(trimmed) }
         runCatching { return OffsetDateTime.parse(trimmed).toInstant() }
         runCatching {
-            return LocalDateTime.parse(trimmed).atZone(ZoneId.systemDefault()).toInstant()
+            return LocalDateTime.parse(trimmed).atZone(BST_ZONE).toInstant()
         }
         runCatching {
-            return LocalDate.parse(trimmed).atStartOfDay(ZoneId.systemDefault()).toInstant()
+            return LocalDate.parse(trimmed).atStartOfDay(BST_ZONE).toInstant()
         }
         return null
     }
 
     fun formatDisplayDate(iso: String): String {
         val instant = parseInstant(iso) ?: return iso.take(10)
-        return instant.atZone(ZoneId.systemDefault()).toLocalDate().format(displayDateFormatter)
+        return instant.atZone(BST_ZONE).toLocalDate().format(displayDateFormatter)
     }
 
     fun formatBengaliDate(iso: String): String {
         val instant = parseInstant(iso)
-        val date = instant?.atZone(ZoneId.systemDefault())?.toLocalDate()
+        val date = instant?.atZone(BST_ZONE)?.toLocalDate()
             ?: runCatching { LocalDate.parse(iso.trim().take(10)) }.getOrNull()
             ?: return toBengaliDigits(iso.take(10))
         return formatBengaliFullDate(date)
@@ -220,7 +232,7 @@ object AcademicScheduleLogic {
     fun formatSyncTimestamp(epochMs: Long): String {
         if (epochMs <= 0L) return "Not synced yet • এখনো সিঙ্ক হয়নি"
         return Instant.ofEpochMilli(epochMs)
-            .atZone(ZoneId.systemDefault())
+            .atZone(BST_ZONE)
             .format(syncTimeFormatter)
     }
 
@@ -251,7 +263,7 @@ object AcademicScheduleLogic {
             hoursRemaining = hours,
             minutesRemaining = minutes,
             isPast = isPast,
-            formattedDate = target.atZone(ZoneId.systemDefault()).toLocalDate().format(displayDateFormatter)
+            formattedDate = target.atZone(BST_ZONE).toLocalDate().format(displayDateFormatter)
         )
     }
 
@@ -274,12 +286,33 @@ object AcademicScheduleLogic {
         return if (trimmed.startsWith("https://", ignoreCase = true)) trimmed else null
     }
 
+    /**
+     * Validates that an APK download URL uses HTTPS and points to ahcphysics.pro.bd
+     * or official GitHub release hosts so tampered manifest links cannot redirect downloads.
+     */
+    fun isTrustedApkDownloadUrl(raw: String?): Boolean {
+        val safe = safeHttpsUrlOrNull(raw) ?: return false
+        val host = runCatching { java.net.URI(safe).host?.lowercase().orEmpty() }.getOrDefault("")
+        if (host.isBlank()) return false
+        return host == "ahcphysics.pro.bd" ||
+            host.endsWith(".ahcphysics.pro.bd") ||
+            host == "github.com" ||
+            host.endsWith(".github.com") ||
+            host == "githubusercontent.com" ||
+            host.endsWith(".githubusercontent.com")
+    }
+
+    fun safeTrustedApkUrlOrNull(raw: String?): String? {
+        val safe = safeHttpsUrlOrNull(raw) ?: return null
+        return if (isTrustedApkDownloadUrl(safe)) safe else null
+    }
+
     fun containsBengaliScript(text: String): Boolean =
         text.any { it in '\u0980'..'\u09FF' }
 
     fun computeLiveClassProgressFraction(
         routine: ClassRoutine,
-        now: LocalTime = LocalTime.now()
+        now: LocalTime = nowTimeBst()
     ): Float? {
         val start = parseLocalTime(routine.startTime) ?: return null
         val end = parseLocalTime(routine.endTime) ?: start.plusMinutes(45)
@@ -289,6 +322,56 @@ object AcademicScheduleLogic {
         val elapsedMinutes = Duration.between(start, now).toMinutes().toFloat()
         return (elapsedMinutes / totalMinutes).coerceIn(0.05f, 0.98f)
     }
+
+    /**
+     * Exact epoch millis when a class ends on [dateBst] in Asia/Dhaka (BST),
+     * falling back to +45 minutes when endTime is missing.
+     */
+    fun classEndEpochMs(routine: ClassRoutine, dateBst: LocalDate = todayBst()): Long? {
+        val start = parseLocalTime(routine.startTime) ?: return null
+        val end = parseLocalTime(routine.endTime) ?: start.plusMinutes(45)
+        if (!end.isAfter(start)) return null
+        return dateBst.atTime(end).atZone(BST_ZONE).toInstant().toEpochMilli()
+    }
+
+    /**
+     * Exact epoch millis when a class starts on [dateBst] in Asia/Dhaka (BST).
+     */
+    fun classStartEpochMs(routine: ClassRoutine, dateBst: LocalDate = todayBst()): Long? {
+        val start = parseLocalTime(routine.startTime) ?: return null
+        return dateBst.atTime(start).atZone(BST_ZONE).toInstant().toEpochMilli()
+    }
+
+    /**
+     * Formats a duration in milliseconds into crisp Bengali countdown text
+     * (e.g., "১২ মিনিট", "১ ঘ. ১৫ মি.", "১ মিনিটের কম").
+     */
+    fun formatCountdownDurationBn(remainingMs: Long): String {
+        if (remainingMs <= 0L) return "০ মিনিট"
+        val totalMinutes = ((remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+        val hours = totalMinutes / 60L
+        val mins = totalMinutes % 60L
+        return when {
+            hours > 0L && mins > 0L ->
+                "${toBengaliDigits(hours.toString())} ঘ. ${toBengaliDigits(mins.toString())} মি."
+            hours > 0L ->
+                "${toBengaliDigits(hours.toString())} ঘণ্টা"
+            else ->
+                "${toBengaliDigits(mins.toString())} মিনিট"
+        }
+    }
+
+    /**
+     * Formats remaining time for a live class/exam in Bengali ("১২ মিনিট বাকি").
+     */
+    fun formatRemainingLabelBn(remainingMs: Long): String =
+        "${formatCountdownDurationBn(remainingMs)} বাকি"
+
+    /**
+     * Formats time until an upcoming class/exam today in Bengali ("১৮ মিনিটে শুরু").
+     */
+    fun formatStartsInLabelBn(remainingMs: Long): String =
+        "${formatCountdownDurationBn(remainingMs)} পর শুরু"
 
     fun cleanTeacherDisplayName(raw: String): String {
         val trimmed = raw.trim()
@@ -319,8 +402,8 @@ object AcademicScheduleLogic {
     fun findNextScheduledClass(
         allYearRoutines: List<ClassRoutine>,
         holidays: List<AcademicHoliday>,
-        fromDate: LocalDate = LocalDate.now(),
-        now: LocalTime = LocalTime.now()
+        fromDate: LocalDate = todayBst(),
+        now: LocalTime = nowTimeBst()
     ): Pair<LocalDate, ClassRoutine>? {
         if (allYearRoutines.isEmpty()) return null
         for (offset in 0L..7L) {
@@ -346,7 +429,7 @@ object AcademicScheduleLogic {
     fun isExamWeekActive(
         examSubjects: List<ExamSubjectItem>,
         exams: List<ExamInfo>,
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = todayBst()
     ): Boolean {
         val horizon = today.plusDays(7)
         val hasNearSubject = examSubjects.any { sub ->
@@ -355,7 +438,7 @@ object AcademicScheduleLogic {
         }
         if (hasNearSubject) return true
         return exams.any { ex ->
-            val d = parseInstant(ex.examDateIso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+            val d = parseInstant(ex.examDateIso)?.atZone(BST_ZONE)?.toLocalDate()
                 ?: runCatching { LocalDate.parse(ex.examDateIso.trim().take(10)) }.getOrNull()
             d != null && !d.isBefore(today) && !d.isAfter(horizon)
         }
@@ -369,6 +452,47 @@ object AcademicScheduleLogic {
             diffMin < 60L -> "${diffMin}m ago"
             diffMin < 24L * 60L -> "${diffMin / 60L}h ago"
             else -> "${diffMin / (24L * 60L)}d ago"
+        }
+    }
+
+    /**
+     * Bengali cache age label (e.g., "২ ঘণ্টা আগে সিঙ্ক", "১৫ মিনিট আগে সিঙ্ক", "ক্যাশড").
+     */
+    fun formatCacheAgeLabelBn(lastSyncEpochMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+        if (lastSyncEpochMs <= 0L) return "ক্যাশড"
+        val diffMin = ((nowMs - lastSyncEpochMs).coerceAtLeast(0L)) / 60_000L
+        return when {
+            diffMin < 1L -> "এইমাত্র সিঙ্ক"
+            diffMin < 60L -> "${toBengaliDigits(diffMin.toString())} মিনিট আগে সিঙ্ক"
+            diffMin < 24L * 60L -> "${toBengaliDigits((diffMin / 60L).toString())} ঘণ্টা আগে সিঙ্ক"
+            else -> "${toBengaliDigits((diffMin / (24L * 60L)).toString())} দিন আগে সিঙ্ক"
+        }
+    }
+
+    /**
+     * Clear Bengali offline status badge (e.g., "অফলাইন · ২ ঘণ্টা আগে সিঙ্ক").
+     */
+    fun formatOfflineStatusBadgeBn(lastSyncEpochMs: Long, nowMs: Long = System.currentTimeMillis()): String =
+        "অফলাইন · ${formatCacheAgeLabelBn(lastSyncEpochMs, nowMs)}"
+
+    /**
+     * Bengali holiday/weekend countdown showing when regular classes resume
+     * (e.g., "ক্লাস শুরু রবিবারে · ১ দিন বাকি", "ক্লাস শুরু সোমবারে · ৩ দিন বাকি").
+     */
+    fun formatHolidayResumeCountdownBn(fromDate: LocalDate, nextClassDate: LocalDate): String {
+        val dayBnLocative = when (nextClassDate.dayOfWeek) {
+            DayOfWeek.SATURDAY -> "শনিবারে"
+            DayOfWeek.SUNDAY -> "রবিবারে"
+            DayOfWeek.MONDAY -> "সোমবারে"
+            DayOfWeek.TUESDAY -> "মঙ্গলবারে"
+            DayOfWeek.WEDNESDAY -> "বুধবারে"
+            DayOfWeek.THURSDAY -> "বৃহস্পতিবারে"
+            DayOfWeek.FRIDAY -> "শুক্রবারে"
+        }
+        val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(fromDate, nextClassDate).coerceAtLeast(0L)
+        return when (daysDiff) {
+            0L -> "ক্লাস শুরু আজই"
+            else -> "ক্লাস শুরু $dayBnLocative · ${toBengaliDigits(daysDiff.toString())} দিন বাকি"
         }
     }
 }

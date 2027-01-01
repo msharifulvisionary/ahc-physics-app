@@ -58,7 +58,7 @@ class NoticeWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetDataLoader.loadSnapshot(context)
+        val snapshot = WidgetDataLoader.loadSnapshot(context, com.example.domain.model.WidgetType.NOTICE)
         provideContent {
             @Suppress("UNUSED_VARIABLE")
             val revision = currentState<Preferences>()[WidgetDataLoader.REVISION_KEY]
@@ -170,7 +170,7 @@ class NoticeWidget : GlanceAppWidget() {
             AcademicScheduleLogic.formatBengaliDate(notice.publishedAt)
         } else {
             AcademicScheduleLogic.parseInstant(notice.publishedAt)
-                ?.atZone(ZoneId.systemDefault())?.toLocalDate()
+                ?.atZone(AcademicScheduleLogic.BST_ZONE)?.toLocalDate()
                 ?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US))
                 ?: AcademicScheduleLogic.formatDisplayDate(notice.publishedAt)
         }
