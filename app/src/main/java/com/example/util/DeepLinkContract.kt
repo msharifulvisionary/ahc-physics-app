@@ -46,6 +46,8 @@ object DeepLinkContract {
     const val ROUTE_PRACTICAL_INFO = "practical_info"
     const val ROUTE_QUESTION_PAPERS = "question_papers"
     const val ROUTE_BLOOD_SEARCH = "blood_search"
+    const val ROUTE_SEARCH = "search"
+    const val ROUTE_OFFLINE_DOWNLOADS = "offline_downloads"
 
     // Compatibility route for Home Screen widgets
     const val ROUTE_STUDY = ROUTE_EXAM
@@ -70,7 +72,9 @@ object DeepLinkContract {
         ROUTE_STAFF,
         ROUTE_PRACTICAL_INFO,
         ROUTE_QUESTION_PAPERS,
-        ROUTE_BLOOD_SEARCH
+        ROUTE_BLOOD_SEARCH,
+        ROUTE_SEARCH,
+        ROUTE_OFFLINE_DOWNLOADS
     )
 
     fun noticeDetailRoute(noticeId: String): String =
@@ -447,6 +451,20 @@ object ExternalLinks {
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
             dm.enqueue(request)
+            if (resolvedMime == "application/pdf" || isPdfUrl(rawUrl)) {
+                val appCtx = context.applicationContext
+                val lowerTitle = title.lowercase()
+                val category = when {
+                    lowerTitle.contains("question") || lowerTitle.contains("প্রশ্ন") -> OfflineDocCategory.QUESTION
+                    lowerTitle.contains("note") || lowerTitle.contains("নোট") || lowerTitle.contains("sheet") -> OfflineDocCategory.NOTE
+                    else -> OfflineDocCategory.BOOK
+                }
+                Thread {
+                    kotlinx.coroutines.runBlocking {
+                        OfflineDownloadRepository.saveFromUrl(appCtx, safeUrl, title, category)
+                    }
+                }.apply { isDaemon = true; start() }
+            }
             Toast.makeText(
                 context,
                 "Downloading $fileName",

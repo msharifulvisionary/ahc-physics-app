@@ -1,10 +1,15 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,26 +17,34 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AddBox
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,13 +55,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,55 +74,41 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import kotlinx.coroutines.launch
-import com.example.domain.model.WidgetType
-import com.example.ui.components.MiniClassBarWidgetPreview
-import com.example.widget.LiveClassNotificationManager
-import com.example.widget.MiniClassBarWidgetReceiver
-import com.example.widget.WidgetRealtimeAlarmScheduler
-import com.example.widget.WidgetUpdater
-import com.example.ui.components.AcademicDialogActionRow
-import com.example.ui.components.AcademicStyledDialog
-import com.example.ui.theme.AcademicTeal
-import com.example.ui.theme.UrgentCrimsonTint
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
-import com.example.data.remote.AppEndpoints
 import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.AcademicYear
 import com.example.domain.model.UpdateCheckResult
 import com.example.domain.model.UserPreferences
 import com.example.domain.model.WidgetThemeMode
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.domain.model.WidgetType
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Storage
+import com.example.ui.components.AppIconPickerContent
+import com.example.ui.components.AppUpdateCardContent
 import com.example.ui.components.CalendarWidgetPreview
 import com.example.ui.components.CombinedWidgetPreview
 import com.example.ui.components.MidnightHeaderBanner
+import com.example.ui.components.MiniClassBarWidgetPreview
 import com.example.ui.components.NoticeWidgetPreview
+import com.example.ui.components.NotificationFiltersCardContent
+import com.example.ui.components.RemindersAndDndCardContent
 import com.example.ui.components.RoutineWidgetPreview
+import com.example.ui.components.SettingsBackupCardContent
+import com.example.ui.components.StorageAndCacheCardContent
 import com.example.ui.components.StudyWidgetPreview
 import com.example.ui.components.SyncStatusChip
+import com.example.util.OfflineDownloadRepository
 import com.example.ui.theme.AcademicCyan
 import com.example.ui.theme.AcademicNavy
 import com.example.ui.theme.AcademicNavyTint
+import com.example.ui.theme.AcademicTeal
 import com.example.ui.theme.AcademicTealDeep
 import com.example.ui.theme.AcademicTealTint
 import com.example.ui.theme.AnekBanglaFont
@@ -120,13 +122,18 @@ import com.example.ui.theme.SlateCanvas
 import com.example.ui.theme.UrgentCrimson
 import com.example.ui.theme.bilingualText
 import com.example.ui.viewmodel.AppUiState
-import com.example.util.ExternalLinks
+import com.example.util.AppIconStyle
 import com.example.widget.CalendarWidgetReceiver
 import com.example.widget.CombinedWidgetReceiver
+import com.example.widget.LiveClassNotificationManager
+import com.example.widget.MiniClassBarWidgetReceiver
 import com.example.widget.NoticeWidgetReceiver
 import com.example.widget.RoutineWidgetReceiver
 import com.example.widget.StudyWidgetReceiver
+import com.example.widget.WidgetRealtimeAlarmScheduler
 import com.example.widget.WidgetThemeEngine
+import com.example.widget.WidgetUpdater
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -144,6 +151,20 @@ fun SettingsScreen(
     onToggleLiveClassNotification: (Boolean) -> Unit = {},
     onToggleAutoExamMode: (Boolean) -> Unit = {},
     onSelectWidgetThemeOverride: (WidgetType, WidgetThemeMode?) -> Unit = { _, _ -> },
+    onSelectAppIcon: (AppIconStyle) -> Unit = {},
+    onToggleNotifyUrgent: (Boolean) -> Unit = {},
+    onToggleNotifyGeneral: (Boolean) -> Unit = {},
+    onToggleNotifyExam: (Boolean) -> Unit = {},
+    onToggleNotifyBlood: (Boolean) -> Unit = {},
+    onSelectClassReminderMinutes: (Int) -> Unit = {},
+    onToggleExamReminder3h: (Boolean) -> Unit = {},
+    onToggleExamReminder1d: (Boolean) -> Unit = {},
+    onToggleAutoDnd: (Boolean) -> Unit = {},
+    onSelectAutoDndMode: (String) -> Unit = {},
+    onClearAppCache: () -> Unit = {},
+    onOpenOfflineDownloads: () -> Unit = {},
+    onExportBackup: (android.net.Uri) -> Unit = {},
+    onImportBackup: (android.net.Uri) -> Unit = {},
     onSyncNow: () -> Unit,
     onPinWidget: (Class<*>, String) -> Unit,
     onCheckUpdates: () -> Unit,
@@ -179,6 +200,10 @@ fun SettingsScreen(
         }
     }
 
+    val activeAppIcon = remember(prefs.appIconStyleCode) {
+        AppIconStyle.fromCode(prefs.appIconStyleCode)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -190,13 +215,14 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .widthIn(max = 840.dp)
                 .testTag("settings_lazy_column"),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
+            // Header
+            item(key = "settings_header") {
                 MidnightHeaderBanner(
                     titleEn = "Settings",
-                    titleBn = "সেটিংস, উইজেট ও আপডেট",
+                    titleBn = "সেটিংস ও উইজেট",
                     trailing = {
                         SyncStatusChip(
                             metadata = uiState.syncMetadata,
@@ -213,12 +239,15 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "${prefs.academicYear.shortLabel} • ${prefs.academicSession}",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = AnekBanglaFont),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontSize = 11.5.sp
+                                ),
                                 color = Color.White
                             )
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                                 color = SkyHighlight
                             )
                         }
@@ -227,24 +256,27 @@ fun SettingsScreen(
             }
 
             // 1. Academic Profile
-            item {
+            item(key = "settings_profile") {
                 SettingsCard(
                     icon = Icons.Rounded.School,
                     iconTint = AcademicNavy,
                     title = "Academic Profile • শিক্ষাবর্ষ"
                 ) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Academic Year",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FrauncesFont,
+                            fontSize = 10.5.sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         AcademicYear.entries.forEach { year ->
                             val selected = prefs.academicYear == year
@@ -264,25 +296,31 @@ fun SettingsScreen(
                                 label = {
                                     Text(
                                         text = year.shortLabel,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont)
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = AnekBanglaFont,
+                                            fontSize = 11.sp
+                                        )
                                     )
                                 },
                                 modifier = Modifier.testTag("settings_year_${year.code}")
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Session",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FrauncesFont,
+                            fontSize = 10.5.sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         UserPreferences.AVAILABLE_SESSIONS.forEach { session ->
                             val selected = prefs.academicSession == session
@@ -299,7 +337,12 @@ fun SettingsScreen(
                                     selected = selected,
                                     borderColor = SlateBorder
                                 ),
-                                label = { Text(session, style = MaterialTheme.typography.labelSmall) },
+                                label = {
+                                    Text(
+                                        text = session,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp)
+                                    )
+                                },
                                 modifier = Modifier.testTag("settings_session_$session")
                             )
                         }
@@ -307,102 +350,127 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Home Screen Widgets (lazily composed per widget for smooth scrolling)
-            item(key = "widgets_header") {
+            // 2. App Icon Switcher
+            item(key = "settings_app_icon") {
                 SettingsCard(
+                    icon = Icons.Rounded.Apps,
+                    iconTint = AcademicTealDeep,
+                    title = "App Icon • অ্যাপ আইকন"
+                ) {
+                    AppIconPickerContent(
+                        activeStyle = activeAppIcon,
+                        onApplyIcon = onSelectAppIcon
+                    )
+                }
+            }
+
+            // 3. Home Screen Widgets Section Header
+            item(key = "widgets_header") {
+                SettingsSectionHeader(
                     icon = Icons.Rounded.Widgets,
                     iconTint = AcademicTealDeep,
                     title = "Home Screen Widgets • হোম স্ক্রিন উইজেট"
-                ) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "স্ক্রল করে প্রতিটি উইজেটের প্রিভিউ দেখে হোম স্ক্রিনে পিন করুন।",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
+
             item(key = "widget_preview_routine") {
-                WidgetPreviewLazyCard {
-                    WidgetPinRow(
-                        icon = Icons.Rounded.CalendarMonth,
-                        iconBg = AcademicNavy,
-                        title = "Routine Widget",
-                        subtitle = "রুটিন উইজেট · ৫×৩ (ফুল প্রস্থ · অর্ধেক দৈর্ঘ্য)",
-                        onPin = { onPinWidget(RoutineWidgetReceiver::class.java, "AHC Class Routine") },
-                        testTag = "pin_routine_widget"
-                    )
+                WidgetPreviewLazyCard(
+                    icon = Icons.Rounded.CalendarMonth,
+                    iconBg = AcademicNavy,
+                    title = "Routine Widget",
+                    subtitleBn = "রুটিন উইজেট",
+                    sizeBadge = "৫×৩",
+                    onPin = { onPinWidget(RoutineWidgetReceiver::class.java, "AHC Class Routine") },
+                    pinTestTag = "pin_routine_widget",
+                    previewMinWidth = 340.dp,
+                    previewMaxHeight = 360.dp
+                ) {
                     RoutineWidgetPreview(uiState = uiState)
                 }
             }
+
             item(key = "widget_preview_notice") {
-                WidgetPreviewLazyCard {
-                    WidgetPinRow(
-                        icon = Icons.Rounded.Campaign,
-                        iconBg = AcademicTealDeep,
-                        title = "Notice Widget",
-                        subtitle = "নোটিশ উইজেট · ৫×৩ (ফুল প্রস্থ · অর্ধেক দৈর্ঘ্য)",
-                        onPin = { onPinWidget(NoticeWidgetReceiver::class.java, "AHC Notices") },
-                        testTag = "pin_notice_widget"
-                    )
+                WidgetPreviewLazyCard(
+                    icon = Icons.Rounded.Campaign,
+                    iconBg = AcademicTealDeep,
+                    title = "Notice Widget",
+                    subtitleBn = "নোটিশ উইজেট",
+                    sizeBadge = "৫×৩",
+                    onPin = { onPinWidget(NoticeWidgetReceiver::class.java, "AHC Notices") },
+                    pinTestTag = "pin_notice_widget",
+                    previewMinWidth = 340.dp,
+                    previewMaxHeight = 360.dp
+                ) {
                     NoticeWidgetPreview(uiState = uiState)
                 }
             }
+
             item(key = "widget_preview_study") {
-                WidgetPreviewLazyCard {
-                    WidgetPinRow(
-                        icon = Icons.Rounded.School,
-                        iconBg = PracticalIndigo,
-                        title = "Exam & Study Widget",
-                        subtitle = "পরীক্ষা উইজেট · ৫×৩ (ফুল প্রস্থ · অর্ধেক দৈর্ঘ্য)",
-                        onPin = { onPinWidget(StudyWidgetReceiver::class.java, "AHC Study & Exams") },
-                        testTag = "pin_study_widget"
-                    )
+                WidgetPreviewLazyCard(
+                    icon = Icons.Rounded.School,
+                    iconBg = PracticalIndigo,
+                    title = "Exam & Study Widget",
+                    subtitleBn = "পরীক্ষা উইজেট",
+                    sizeBadge = "৫×৩",
+                    onPin = { onPinWidget(StudyWidgetReceiver::class.java, "AHC Study & Exams") },
+                    pinTestTag = "pin_study_widget",
+                    previewMinWidth = 340.dp,
+                    previewMaxHeight = 380.dp
+                ) {
                     StudyWidgetPreview(uiState = uiState)
                 }
             }
+
             item(key = "widget_preview_combined") {
-                WidgetPreviewLazyCard {
-                    WidgetPinRow(
-                        icon = Icons.Rounded.Dashboard,
-                        iconBg = AcademicCyan,
-                        title = "Combined Hub Widget",
-                        subtitle = "সমন্বিত উইজেট · ৫×৩ (ফুল প্রস্থ · অর্ধেক দৈর্ঘ্য)",
-                        onPin = { onPinWidget(CombinedWidgetReceiver::class.java, "AHC Academic Hub") },
-                        testTag = "pin_combined_widget"
-                    )
+                WidgetPreviewLazyCard(
+                    icon = Icons.Rounded.Dashboard,
+                    iconBg = AcademicCyan,
+                    title = "Combined Hub Widget",
+                    subtitleBn = "মাস্টার হাব উইজেট",
+                    sizeBadge = "৫×৩",
+                    onPin = { onPinWidget(CombinedWidgetReceiver::class.java, "AHC Academic Hub") },
+                    pinTestTag = "pin_combined_widget",
+                    previewMinWidth = 340.dp,
+                    previewMaxHeight = 400.dp
+                ) {
                     CombinedWidgetPreview(uiState = uiState)
                 }
             }
+
             item(key = "widget_preview_calendar") {
-                WidgetPreviewLazyCard {
-                    WidgetPinRow(
-                        icon = Icons.Rounded.CalendarMonth,
-                        iconBg = PracticalIndigo,
-                        title = "Academic Calendar Widget",
-                        subtitle = "একাডেমিক ক্যালেন্ডার · ৫×৪ (ফুল প্রস্থ · অর্ধেক+১)",
-                        onPin = { onPinWidget(CalendarWidgetReceiver::class.java, "AHC Academic Calendar") },
-                        testTag = "pin_calendar_widget"
-                    )
+                WidgetPreviewLazyCard(
+                    icon = Icons.Rounded.CalendarMonth,
+                    iconBg = PracticalIndigo,
+                    title = "Academic Calendar Widget",
+                    subtitleBn = "একাডেমিক ক্যালেন্ডার",
+                    sizeBadge = "৫×৪",
+                    onPin = { onPinWidget(CalendarWidgetReceiver::class.java, "AHC Academic Calendar") },
+                    pinTestTag = "pin_calendar_widget",
+                    previewMinWidth = 344.dp,
+                    previewMaxHeight = 440.dp
+                ) {
                     CalendarWidgetPreview(uiState = uiState)
                 }
             }
+
             item(key = "widget_preview_mini_bar") {
-                WidgetPreviewLazyCard {
-                    WidgetPinRow(
-                        icon = Icons.Rounded.ViewAgenda,
-                        iconBg = AcademicNavy,
-                        title = "Mini Live Class Bar",
-                        subtitle = "মিনি লাইভ ক্লাস বার · ৪×১ (এক লাইনের কমপ্যাক্ট)",
-                        onPin = { onPinWidget(MiniClassBarWidgetReceiver::class.java, "AHC Live Class Bar") },
-                        testTag = "pin_mini_bar_widget"
-                    )
+                WidgetPreviewLazyCard(
+                    icon = Icons.Rounded.ViewAgenda,
+                    iconBg = AcademicNavy,
+                    title = "Mini Live Class Bar",
+                    subtitleBn = "মিনি লাইভ ক্লাস বার",
+                    sizeBadge = "৪×১",
+                    onPin = { onPinWidget(MiniClassBarWidgetReceiver::class.java, "AHC Live Class Bar") },
+                    pinTestTag = "pin_mini_bar_widget",
+                    previewMinWidth = 320.dp,
+                    previewMaxHeight = 110.dp
+                ) {
                     MiniClassBarWidgetPreview(uiState = uiState)
                 }
             }
 
-            // 2b. Widget Appearance (Theme & Opacity)
-            item {
+            // 4. Widget Appearance
+            item(key = "settings_widget_appearance") {
                 SettingsCard(
                     icon = Icons.Rounded.Palette,
                     iconTint = AcademicTealDeep,
@@ -410,16 +478,19 @@ fun SettingsScreen(
                 ) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Widget Theme",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont),
+                        text = "Global Theme",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FrauncesFont,
+                            fontSize = 10.5.sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         WidgetThemeMode.entries.forEach { mode ->
                             val selected = prefs.widgetTheme == mode
@@ -440,43 +511,50 @@ fun SettingsScreen(
                                 leadingIcon = {
                                     Box(
                                         modifier = Modifier
-                                            .size(12.dp)
-                                            .background(swatch, shape = androidx.compose.foundation.shape.CircleShape)
+                                            .size(10.dp)
+                                            .background(swatch, shape = CircleShape)
                                     )
                                 },
                                 label = {
                                     Text(
                                         text = mode.labelEn,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FrauncesFont)
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FrauncesFont,
+                                            fontSize = 10.5.sp
+                                        )
                                     )
                                 },
                                 modifier = Modifier.testTag("widget_theme_chip_${mode.code}")
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Widget Opacity",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont),
+                            text = "Opacity",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FrauncesFont,
+                                fontSize = 10.5.sp
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = "${(prefs.widgetOpacity * 100).toInt()}%",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMono,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp
                             ),
                             color = AcademicTealDeep
                         )
                     }
                     Slider(
                         value = prefs.widgetOpacity,
-                        onValueChange = { onChangeWidgetOpacity(it) },
+                        onValueChange = onChangeWidgetOpacity,
                         valueRange = 0.40f..1.0f,
                         colors = SliderDefaults.colors(
                             thumbColor = AcademicTealDeep,
@@ -487,7 +565,7 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(color = SlateBorder)
                     SettingsToggleRow(
-                        title = "Compact Widget Layout",
+                        title = "Compact Layout",
                         subtitle = "সংক্ষিপ্ত উইজেট ভিউ",
                         checked = prefs.compactWidgetMode,
                         onCheckedChange = onToggleCompactWidgets,
@@ -495,8 +573,8 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(color = SlateBorder)
                     SettingsToggleRow(
-                        title = "Auto Exam Mode (Master Hub)",
-                        subtitle = "পরীক্ষার সপ্তাহে মাস্টার হাবে এক্সাম কাউন্টডাউন সবার উপরে দেখাবে",
+                        title = "Auto Exam Mode",
+                        subtitle = "পরীক্ষার সপ্তাহে মাস্টার হাবে এক্সাম কাউন্টডাউন",
                         checked = prefs.autoExamModeEnabled,
                         onCheckedChange = onToggleAutoExamMode,
                         testTag = "toggle_auto_exam_mode"
@@ -504,22 +582,23 @@ fun SettingsScreen(
                 }
             }
 
-            // 2c. Per-Widget Theme Override
-            item {
+            // 5. Per-Widget Theme Override
+            item(key = "settings_per_widget_theme") {
                 SettingsCard(
                     icon = Icons.Rounded.Widgets,
                     iconTint = AcademicNavy,
-                    title = "Per-Widget Theme • আলাদা উইজেট থিম"
+                    title = "Per-Widget Theme • আলাদা থিম"
                 ) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         WidgetType.entries.forEach { wType ->
                             val isSelected = selectedOverrideWidget == wType
+                            val hasOverride = prefs.widgetThemeOverrides.containsKey(wType)
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { selectedOverrideWidget = wType },
@@ -529,23 +608,25 @@ fun SettingsScreen(
                                     containerColor = CardSurface
                                 ),
                                 label = {
-                                    val hasOverride = prefs.widgetThemeOverrides.containsKey(wType)
                                     Text(
                                         text = if (hasOverride) "${wType.labelBn} • কাস্টম" else wType.labelBn,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont)
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = AnekBanglaFont,
+                                            fontSize = 10.5.sp
+                                        )
                                     )
                                 },
                                 modifier = Modifier.testTag("per_widget_select_${wType.key}")
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     val activeOverride = prefs.widgetThemeOverrides[selectedOverrideWidget]
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         FilterChip(
                             selected = activeOverride == null,
@@ -557,8 +638,11 @@ fun SettingsScreen(
                             ),
                             label = {
                                 Text(
-                                    text = "Global ডিফল্ট",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont)
+                                    text = "ডিফল্ট",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AnekBanglaFont,
+                                        fontSize = 10.5.sp
+                                    )
                                 )
                             },
                             modifier = Modifier.testTag("per_widget_theme_global")
@@ -577,14 +661,17 @@ fun SettingsScreen(
                                 leadingIcon = {
                                     Box(
                                         modifier = Modifier
-                                            .size(10.dp)
-                                            .background(swatch, shape = androidx.compose.foundation.shape.CircleShape)
+                                            .size(9.dp)
+                                            .background(swatch, shape = CircleShape)
                                     )
                                 },
                                 label = {
                                     Text(
                                         text = mode.labelEn,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FrauncesFont)
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FrauncesFont,
+                                            fontSize = 10.5.sp
+                                        )
                                     )
                                 },
                                 modifier = Modifier.testTag("per_widget_theme_${mode.code}")
@@ -594,17 +681,17 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Routine & Notice Preferences
-            item {
+            // 6. Display Preferences
+            item(key = "settings_display") {
                 SettingsCard(
                     icon = Icons.Rounded.Tune,
                     iconTint = PracticalIndigo,
-                    title = "Display Preferences • প্রদর্শন"
+                    title = "Display • প্রদর্শন"
                 ) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     SettingsToggleRow(
                         title = "Separate Theory & Practical",
-                        subtitle = "তত্ত্বীয় ও ব্যবহারিক আলাদা দেখান",
+                        subtitle = "তত্ত্বীয় ও ব্যবহারিক আলাদা",
                         checked = prefs.showPracticalSeparately,
                         onCheckedChange = onTogglePracticalSeparately,
                         testTag = "toggle_practical_separate"
@@ -619,7 +706,7 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(color = SlateBorder)
                     SettingsToggleRow(
-                        title = "Important Notices First in Widget",
+                        title = "Important Notices First",
                         subtitle = "উইজেটে জরুরি নোটিশ আগে",
                         checked = prefs.importantNoticesOnly,
                         onCheckedChange = onToggleImportantOnly,
@@ -628,20 +715,20 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Synchronization
-            item {
+            // 7. Background Sync
+            item(key = "settings_sync") {
                 SettingsCard(
                     icon = Icons.Rounded.Sync,
                     iconTint = AcademicCyan,
                     title = "Background Sync • সিঙ্ক"
                 ) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Last sync: ${AcademicScheduleLogic.formatSyncTimestamp(uiState.syncMetadata.lastSuccessEpochMs)}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                         color = AcademicTealDeep
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     SettingsToggleRow(
                         title = "Automatic Sync",
                         subtitle = "স্বয়ংক্রিয় ব্যাকগ্রাউন্ড সিঙ্ক",
@@ -654,12 +741,12 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "Interval:",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             UserPreferences.SYNC_INTERVAL_OPTIONS.forEach { hrs ->
@@ -672,13 +759,18 @@ fun SettingsScreen(
                                         selectedLabelColor = Color.White,
                                         containerColor = CardSurface
                                     ),
-                                    label = { Text("${hrs}h") },
+                                    label = {
+                                        Text(
+                                            text = "${hrs}h",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp)
+                                        )
+                                    },
                                     modifier = Modifier.testTag("sync_interval_${hrs}h")
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = onSyncNow,
                         enabled = !uiState.isSyncing,
@@ -689,35 +781,30 @@ fun SettingsScreen(
                     ) {
                         if (uiState.isSyncing) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(15.dp),
                                 strokeWidth = 2.dp,
                                 color = Color.White
                             )
                         } else {
-                            Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(bilingualText("Sync Now • এখনই সিঙ্ক"))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = bilingualText("Sync Now • এখনই সিঙ্ক"),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp)
+                        )
                     }
                 }
             }
 
-            // 4b. Realtime Offline Widget & Battery Optimization Guide
-            item {
+            // 8. Realtime & Battery
+            item(key = "settings_realtime") {
                 SettingsCard(
                     icon = Icons.Rounded.Schedule,
                     iconTint = AcademicTealDeep,
-                    title = "Realtime Widget • রিয়েলটাইম ও ব্যাটারি"
+                    title = "Realtime & Battery • রিয়েলটাইম"
                 ) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "ইন্টারনেট না থাকলেও ক্লাস ও পরীক্ষার শুরু, শেষ এবং রাত ১২:০১-এ (BST) উইজেট নিজে থেকেই আপডেট হবে।",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Next Scheduled Alarm Chip
+                    Spacer(modifier = Modifier.height(6.dp))
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = AcademicTealTint,
@@ -727,20 +814,21 @@ fun SettingsScreen(
                             .testTag("realtime_next_alarm_banner")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Schedule,
                                 contentDescription = null,
                                 tint = AcademicTealDeep,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "পরবর্তী অটো আপডেট: ${realtimeStatus.nextTriggerLabelBn}",
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                text = "পরবর্তী আপডেট: ${realtimeStatus.nextTriggerLabelBn}",
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = AnekBanglaFont,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 ),
                                 color = AcademicNavy
@@ -748,14 +836,10 @@ fun SettingsScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = SlateBorder)
                     Spacer(modifier = Modifier.height(4.dp))
-
-                    // Live Class Ongoing Notification Toggle (auto-dismisses when class ends)
                     SettingsToggleRow(
                         title = "Live Class Notification",
-                        subtitle = "ক্লাস/পরীক্ষা চলাকালীন লকস্ক্রিন ও নোটিফিকেশন বারে বাকি সময় দেখাবে, শেষ হলে অটো চলে যাবে",
+                        subtitle = "চলমান ক্লাসের বাকি সময় নোটিফিকেশনে দেখাবে",
                         checked = prefs.liveClassNotificationEnabled,
                         onCheckedChange = { wantEnabled ->
                             if (wantEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -772,27 +856,29 @@ fun SettingsScreen(
                     if (notifPermissionDeniedHint) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier.padding(bottom = 6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.NotificationsActive,
                                 contentDescription = null,
                                 tint = UrgentCrimson,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "লাইভ নোটিফিকেশনের জন্য Notification পারমিশন অনুমতি দিন।",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                                text = "Notification পারমিশন অনুমতি দিন।",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontSize = 10.5.sp
+                                ),
                                 color = UrgentCrimson
                             )
                         }
                     }
 
                     HorizontalDivider(color = SlateBorder)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(7.dp))
 
-                    // Status 1: Battery Optimization
                     RealtimeStatusRow(
                         icon = if (realtimeStatus.isIgnoringBatteryOptimizations) {
                             Icons.Rounded.CheckCircle
@@ -800,19 +886,18 @@ fun SettingsScreen(
                             Icons.Rounded.BatteryChargingFull
                         },
                         iconTint = if (realtimeStatus.isIgnoringBatteryOptimizations) AcademicTealDeep else UrgentCrimson,
-                        title = "Battery Optimization",
+                        title = "Battery",
                         subtitle = if (realtimeStatus.isIgnoringBatteryOptimizations) {
-                            "অনিয়ন্ত্রিত (Unrestricted) — ব্যাকগ্রাউন্ডে নিরাপদ"
+                            "Unrestricted • নিরাপদ"
                         } else {
-                            "সীমাবদ্ধ (Optimized) — উইজেট থেমে যেতে পারে"
+                            "Optimized • সীমাবদ্ধ"
                         },
                         isPositive = realtimeStatus.isIgnoringBatteryOptimizations,
                         testTag = "realtime_battery_status_row"
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // Status 2: Exact Alarm Permission (Android 12+)
                     RealtimeStatusRow(
                         icon = if (realtimeStatus.canScheduleExactAlarms) {
                             Icons.Rounded.CheckCircle
@@ -820,19 +905,18 @@ fun SettingsScreen(
                             Icons.Rounded.Schedule
                         },
                         iconTint = if (realtimeStatus.canScheduleExactAlarms) AcademicTealDeep else PracticalIndigo,
-                        title = "Exact Class Alarm",
+                        title = "Exact Alarm",
                         subtitle = if (realtimeStatus.canScheduleExactAlarms) {
-                            "সক্রিয় — ঠিক সময়মতো NEXT থেকে LIVE হবে"
+                            "সক্রিয়"
                         } else {
-                            "উইন্ডো মোড (সেফ ফলব্যাক) — প্রায় ১ মিনিট ব্যবধান"
+                            "উইন্ডো মোড (ফলব্যাক)"
                         },
                         isPositive = realtimeStatus.canScheduleExactAlarms,
                         testTag = "realtime_exact_alarm_status_row"
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    // Primary one-tap button to allow unrestricted background execution
                     Button(
                         onClick = { WidgetRealtimeAlarmScheduler.openBatteryOptimizationSettings(context) },
                         colors = ButtonDefaults.buttonColors(containerColor = AcademicTealDeep),
@@ -843,20 +927,23 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Rounded.BatteryChargingFull,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "উইজেট রিয়েলটাইম রাখতে এলাউ করুন",
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = AnekBanglaFont)
+                            text = "রিয়েলটাইম রাখতে এলাউ করুন",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 11.5.sp
+                            )
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (!realtimeStatus.canScheduleExactAlarms) {
                             OutlinedButton(
@@ -867,7 +954,10 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = "Exact Alarm",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FrauncesFont)
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FrauncesFont,
+                                        fontSize = 11.sp
+                                    )
                                 )
                             }
                         }
@@ -890,47 +980,108 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = "অ্যালার্ম রিসেট",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AnekBanglaFont)
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontSize = 11.sp
+                                )
                             )
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Subtle OEM note for Xiaomi, Realme, OPPO, Vivo, Samsung
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = BorderStroke(0.8.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Xiaomi/Redmi, Realme, OPPO, Vivo বা Samsung ফোনে Settings → Apps → AHC Physics → Battery থেকে \"Unrestricted\" এবং প্রয়োজনে \"Autostart\" চালু রাখুন।",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = AnekBanglaFont,
-                                lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(10.dp)
-                        )
                     }
                 }
             }
 
-            // 5. App Info, Updates & Website
-            item {
+            // 8b. Notifications Filter
+            item(key = "settings_notification_filters") {
+                SettingsCard(
+                    icon = Icons.Rounded.Notifications,
+                    iconTint = AcademicTealDeep,
+                    title = "Notifications • নোটিফিকেশন ফিল্টার"
+                ) {
+                    NotificationFiltersCardContent(
+                        prefs = prefs,
+                        onToggleUrgentNotices = onToggleNotifyUrgent,
+                        onToggleGeneralNotices = onToggleNotifyGeneral,
+                        onToggleExamUpdates = onToggleNotifyExam,
+                        onToggleBloodRequests = onToggleNotifyBlood
+                    )
+                }
+            }
+
+            // 8c. Class & Exam Reminders + Auto Silent/Vibrate (DND)
+            item(key = "settings_reminders_dnd") {
+                SettingsCard(
+                    icon = Icons.Rounded.NotificationsActive,
+                    iconTint = PracticalIndigo,
+                    title = "Reminders & Auto-DND • রিমাইন্ডার"
+                ) {
+                    RemindersAndDndCardContent(
+                        prefs = prefs,
+                        onSelectClassReminderMinutes = onSelectClassReminderMinutes,
+                        onToggleExamReminder3h = onToggleExamReminder3h,
+                        onToggleExamReminder1d = onToggleExamReminder1d,
+                        onToggleAutoDnd = onToggleAutoDnd,
+                        onSelectAutoDndMode = onSelectAutoDndMode
+                    )
+                }
+            }
+
+            // 8d. Cache & Offline Storage Manager
+            item(key = "settings_storage_cache") {
+                var storageStats by remember {
+                    mutableStateOf(OfflineDownloadRepository.getStorageStats(context))
+                }
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    storageStats = OfflineDownloadRepository.getStorageStats(context)
+                }
+                SettingsCard(
+                    icon = Icons.Rounded.Storage,
+                    iconTint = AcademicCyan,
+                    title = "Storage & Offline • স্টোরেজ ও ক্যাশ"
+                ) {
+                    StorageAndCacheCardContent(
+                        stats = storageStats,
+                        onClearCache = {
+                            scope.launch {
+                                onClearAppCache()
+                                kotlinx.coroutines.delay(200L)
+                                storageStats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    OfflineDownloadRepository.getStorageStats(context)
+                                }
+                            }
+                        },
+                        onOpenOfflineDownloads = onOpenOfflineDownloads
+                    )
+                }
+            }
+
+            // 8e. Settings Backup & Restore
+            item(key = "settings_backup_restore") {
+                SettingsCard(
+                    icon = Icons.Rounded.Backup,
+                    iconTint = AcademicNavy,
+                    title = "Backup & Restore • ব্যাকআপ"
+                ) {
+                    SettingsBackupCardContent(
+                        onExportBackup = onExportBackup,
+                        onImportBackup = onImportBackup
+                    )
+                }
+            }
+
+            // 9. App & Updates
+            item(key = "settings_updates") {
                 SettingsCard(
                     icon = Icons.Rounded.SystemUpdate,
                     iconTint = AcademicNavy,
                     title = "App & Updates • আপডেট"
                 ) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    com.example.ui.components.AppUpdateCardContent(
+                    Spacer(modifier = Modifier.height(6.dp))
+                    AppUpdateCardContent(
                         updateCheckResult = uiState.updateCheckResult,
                         autoUpdateCheckEnabled = uiState.autoUpdateCheckEnabled,
                         lastUpdateCheckEpochMs = uiState.lastUpdateCheckEpochMs,
@@ -949,8 +1100,55 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsSectionHeader(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(AcademicNavyTint),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = bilingualText(title),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = AcademicNavy
+        )
+    }
+}
+
+@Composable
 private fun WidgetPreviewLazyCard(
-    content: @Composable () -> Unit
+    icon: ImageVector,
+    iconBg: Color,
+    title: String,
+    subtitleBn: String,
+    sizeBadge: String,
+    onPin: () -> Unit,
+    pinTestTag: String,
+    previewMinWidth: Dp,
+    previewMaxHeight: Dp,
+    previewContent: @Composable () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -959,8 +1157,82 @@ private fun WidgetPreviewLazyCard(
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            content()
+        Column(modifier = Modifier.padding(11.dp)) {
+            WidgetPinRow(
+                icon = icon,
+                iconBg = iconBg,
+                title = title,
+                subtitleBn = subtitleBn,
+                sizeBadge = sizeBadge,
+                onPin = onPin,
+                testTag = pinTestTag
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            WidgetPreviewViewport(
+                minContentWidth = previewMinWidth,
+                maxContentHeight = previewMaxHeight,
+                content = previewContent
+            )
+        }
+    }
+}
+
+@Composable
+private fun WidgetPreviewViewport(
+    minContentWidth: Dp,
+    maxContentHeight: Dp,
+    content: @Composable () -> Unit
+) {
+    val hScroll = rememberScrollState()
+    val vScroll = rememberScrollState()
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFFF1F5F9),
+        border = BorderStroke(0.8.dp, SlateBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(6.dp)
+            ) {
+                val targetWidth = maxOf(maxWidth, minContentWidth)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxContentHeight)
+                        .verticalScroll(vScroll)
+                        .horizontalScroll(hScroll)
+                ) {
+                    Box(modifier = Modifier.width(targetWidth)) {
+                        content()
+                    }
+                }
+            }
+
+            if (hScroll.maxValue > 0) {
+                val fraction = (hScroll.value.toFloat() / hScroll.maxValue.toFloat()).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(SlateBorder)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.38f + fraction * 0.62f)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(AcademicTealDeep.copy(alpha = 0.55f))
+                    )
+                }
+            }
         }
     }
 }
@@ -974,17 +1246,17 @@ private fun SettingsCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = CardSurface,
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, SlateBorder)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(25.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .background(AcademicNavyTint),
                     contentAlignment = Alignment.Center
                 ) {
@@ -992,13 +1264,16 @@ private fun SettingsCard(
                         imageVector = icon,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(9.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = bilingualText(title),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = AcademicNavy
                 )
             }
@@ -1018,19 +1293,32 @@ private fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp)
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FrauncesFont),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FrauncesFont,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 16.sp
+                ),
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontSize = 10.5.sp,
+                    lineHeight = 14.sp
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -1047,20 +1335,19 @@ private fun WidgetPinRow(
     icon: ImageVector,
     iconBg: Color,
     title: String,
-    subtitle: String,
+    subtitleBn: String,
+    sizeBadge: String,
     onPin: () -> Unit,
     testTag: String
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 9.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(iconBg),
             contentAlignment = Alignment.Center
         ) {
@@ -1068,25 +1355,56 @@ private fun WidgetPinRow(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FrauncesFont),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                modifier = Modifier.size(15.dp)
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = FrauncesFont,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 15.5.sp
+                ),
+                color = AcademicNavy
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = subtitleBn,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AnekBanglaFont,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    shape = RoundedCornerShape(5.dp),
+                    color = AcademicNavyTint
+                ) {
+                    Text(
+                        text = sizeBadge,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 12.sp
+                        ),
+                        color = AcademicNavy,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.width(6.dp))
         FilledTonalButton(
             onClick = onPin,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = AcademicTealTint,
                 contentColor = AcademicTealDeep
@@ -1096,10 +1414,17 @@ private fun WidgetPinRow(
             Icon(
                 imageVector = Icons.Rounded.AddBox,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("Add")
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = "Add",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FrauncesFont,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
         }
     }
 }
@@ -1123,21 +1448,25 @@ private fun RealtimeStatusRow(
             imageVector = icon,
             contentDescription = null,
             tint = iconTint,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelLarge.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FrauncesFont,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AnekBanglaFont),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = AnekBanglaFont,
+                    fontSize = 10.5.sp
+                ),
                 color = if (isPositive) AcademicTealDeep else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

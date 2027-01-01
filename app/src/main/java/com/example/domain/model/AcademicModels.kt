@@ -370,15 +370,28 @@ data class UserPreferences(
     val widgetOpacity: Float = 0.96f,
     val liveClassNotificationEnabled: Boolean = false,
     val autoExamModeEnabled: Boolean = true,
-    val widgetThemeOverrides: Map<WidgetType, WidgetThemeMode> = emptyMap()
+    val widgetThemeOverrides: Map<WidgetType, WidgetThemeMode> = emptyMap(),
+    val appIconStyleCode: String = "default",
+    val notifyUrgentNotices: Boolean = true,
+    val notifyGeneralNotices: Boolean = true,
+    val notifyExamUpdates: Boolean = true,
+    val notifyBloodRequests: Boolean = true,
+    val classReminderMinutes: Int = 0,
+    val examReminder3hEnabled: Boolean = false,
+    val examReminder1dEnabled: Boolean = false,
+    val autoDndEnabled: Boolean = false,
+    val autoDndMode: String = DND_MODE_VIBRATE
 ) {
     fun themeFor(widgetType: WidgetType): WidgetThemeMode =
         widgetThemeOverrides[widgetType] ?: widgetTheme
 
     companion object {
         const val DEFAULT_SESSION = "2024-25"
+        const val DND_MODE_VIBRATE = "vibrate"
+        const val DND_MODE_SILENT = "silent"
         val AVAILABLE_SESSIONS = listOf("2025-26", "2024-25", "2023-24", "2022-23", "2021-22", "2020-21", "All")
         val SYNC_INTERVAL_OPTIONS = listOf(2, 6, 12, 24)
+        val CLASS_REMINDER_OPTIONS = listOf(0, 5, 10, 15)
     }
 }
 

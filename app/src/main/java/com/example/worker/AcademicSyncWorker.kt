@@ -13,10 +13,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.AHCPhysicsApplication
+import com.example.data.local.toDomain
 import com.example.domain.model.SyncOutcome
 import com.example.domain.model.UpdateCheckResult
 import com.example.util.AppUpdateNotificationManager
 import com.example.widget.WidgetUpdater
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 class AcademicSyncWorker(
@@ -31,6 +33,18 @@ class AcademicSyncWorker(
         return when (val outcome = app.container.academicRepository.syncAll()) {
             is SyncOutcome.Success -> {
                 WidgetUpdater.updateAllWidgets(applicationContext, rescheduleAlarm = true)
+                runCatching {
+                    val prefs = app.container.preferencesRepository.getSnapshot()
+                    val dao = com.example.data.local.AppDatabase.getInstance(applicationContext).academicDao()
+                    com.example.util.AcademicAlertNotificationManager.notifyNewItemsAfterSync(
+                        context = applicationContext,
+                        prefs = prefs,
+                        notices = dao.getLatestNoticesSnapshot(30).map { it.toDomain() },
+                        exams = dao.getExamsSnapshot().map { it.toDomain() },
+                        bloodCampaigns = dao.observeBloodCampaigns().first().map { it.toDomain() }
+                    )
+                }
+                runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(applicationContext) }
                 checkForUpdatesInBackground(app)
                 Result.success()
             }

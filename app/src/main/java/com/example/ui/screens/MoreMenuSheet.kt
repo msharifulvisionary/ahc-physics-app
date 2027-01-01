@@ -43,6 +43,8 @@ import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -191,6 +193,22 @@ private val moreMenuOptions = listOf(
         icon = Icons.Rounded.Bloodtype,
         accentBg = BloodCrimson,
         tintBg = BloodCrimsonSoft
+    ),
+    MoreMenuOption(
+        route = DeepLinkContract.ROUTE_OFFLINE_DOWNLOADS,
+        titleEn = "Offline",
+        titleBn = "অফলাইন ফাইল",
+        icon = Icons.Rounded.DownloadDone,
+        accentBg = AcademicTealDeep,
+        tintBg = Color(0xFFE6F7F7)
+    ),
+    MoreMenuOption(
+        route = DeepLinkContract.ROUTE_SEARCH,
+        titleEn = "Search",
+        titleBn = "দ্রুত সার্চ",
+        icon = Icons.Rounded.Search,
+        accentBg = AcademicNavy,
+        tintBg = Color(0xFFEFF4FF)
     )
 )
 

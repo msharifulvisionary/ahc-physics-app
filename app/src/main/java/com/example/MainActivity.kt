@@ -113,6 +113,7 @@ import com.example.ui.screens.NewsDetailScreen
 import com.example.ui.screens.NewsUpdatesScreen
 import com.example.ui.screens.NoticeDetailScreen
 import com.example.ui.screens.NoticesScreen
+import com.example.ui.screens.OfflineDownloadsScreen
 import com.example.ui.screens.PdfBooksScreen
 import com.example.ui.screens.RoutineScreen
 import com.example.ui.screens.SettingsScreen
@@ -122,6 +123,7 @@ import com.example.ui.screens.StaffScreen
 import com.example.ui.screens.SubjectIndexScreen
 import com.example.ui.screens.SyllabusScreen
 import com.example.ui.screens.TeachersScreen
+import com.example.ui.screens.UniversalSearchScreen
 import com.example.ui.theme.AHCPhysicsTheme
 import com.example.ui.theme.AcademicNavy
 import com.example.ui.theme.AcademicTeal
@@ -494,7 +496,8 @@ private fun AHCPhysicsAppShell(
                                 onNavigateMore = { moreSheetVisible = true },
                                 onNavigateSettings = { navigateToTab(DeepLinkContract.ROUTE_SETTINGS) },
                                 onOpenInAppLink = openAttachmentViewer,
-                                onOpenVideoLink = openVideoViewer
+                                onOpenVideoLink = openVideoViewer,
+                                onNavigateSearch = { navigateToMoreModule(DeepLinkContract.ROUTE_SEARCH) }
                             )
                         }
                         composable(DeepLinkContract.ROUTE_ROUTINE) {
@@ -548,6 +551,20 @@ private fun AHCPhysicsAppShell(
                                 onToggleLiveClassNotification = viewModel::setLiveClassNotificationEnabled,
                                 onToggleAutoExamMode = viewModel::setAutoExamModeEnabled,
                                 onSelectWidgetThemeOverride = viewModel::setWidgetThemeOverride,
+                                onSelectAppIcon = viewModel::setAppIconStyle,
+                                onToggleNotifyUrgent = viewModel::setNotifyUrgentNotices,
+                                onToggleNotifyGeneral = viewModel::setNotifyGeneralNotices,
+                                onToggleNotifyExam = viewModel::setNotifyExamUpdates,
+                                onToggleNotifyBlood = viewModel::setNotifyBloodRequests,
+                                onSelectClassReminderMinutes = viewModel::setClassReminderMinutes,
+                                onToggleExamReminder3h = viewModel::setExamReminder3hEnabled,
+                                onToggleExamReminder1d = viewModel::setExamReminder1dEnabled,
+                                onToggleAutoDnd = viewModel::setAutoDndEnabled,
+                                onSelectAutoDndMode = viewModel::setAutoDndMode,
+                                onClearAppCache = viewModel::clearAppCache,
+                                onOpenOfflineDownloads = { navigateToMoreModule(DeepLinkContract.ROUTE_OFFLINE_DOWNLOADS) },
+                                onExportBackup = viewModel::exportSettingsBackup,
+                                onImportBackup = viewModel::importSettingsBackup,
                                 onSyncNow = viewModel::triggerManualSync,
                                 onPinWidget = viewModel::requestPinWidget,
                                 onCheckUpdates = viewModel::checkForUpdates,
@@ -664,6 +681,27 @@ private fun AHCPhysicsAppShell(
                                 onBack = { navController.popBackStack() },
                                 onSyncNow = viewModel::triggerManualSync,
                                 onOpenInAppLink = openAttachmentViewer
+                            )
+                        }
+                        composable(DeepLinkContract.ROUTE_SEARCH) {
+                            UniversalSearchScreen(
+                                uiState = uiState,
+                                onBack = { navController.popBackStack() },
+                                onNavigateRoute = { route ->
+                                    if (route in DeepLinkContract.moreChildRoutes) {
+                                        navigateToMoreModule(route)
+                                    } else {
+                                        navigateToTab(route)
+                                    }
+                                },
+                                onNavigateNotice = { notice ->
+                                    navController.navigate(DeepLinkContract.noticeDetailRoute(notice.id))
+                                }
+                            )
+                        }
+                        composable(DeepLinkContract.ROUTE_OFFLINE_DOWNLOADS) {
+                            OfflineDownloadsScreen(
+                                onBack = { navController.popBackStack() }
                             )
                         }
                         composable(

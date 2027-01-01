@@ -112,6 +112,7 @@ fun MidnightHeaderBanner(
     titleBn: String,
     modifier: Modifier = Modifier,
     showLogo: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     footerContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
@@ -155,6 +156,10 @@ fun MidnightHeaderBanner(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
+                    if (leading != null) {
+                        leading()
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
                     if (showLogo) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),

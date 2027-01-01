@@ -53,6 +53,8 @@ import com.example.domain.model.AppUpdateDownloadState
 import com.example.domain.model.UpdateCheckResult
 import com.example.domain.model.UserPreferences
 import com.example.domain.model.WidgetThemeMode
+import com.example.util.AppIconManager
+import com.example.util.AppIconStyle
 import com.example.util.AppUpdateDownloadManager
 import com.example.util.AppUpdateNotificationManager
 import com.example.widget.WidgetUpdater
@@ -644,6 +646,108 @@ class AppViewModel(
         viewModelScope.launch {
             preferencesRepository.setWidgetThemeOverride(type, theme)
             WidgetUpdater.updateAllWidgets(getApplication(), rescheduleAlarm = false)
+        }
+    }
+
+    fun setAppIconStyle(style: AppIconStyle) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            preferencesRepository.setAppIconStyle(style.code)
+            val updated = AppIconManager.applyAppIcon(context, style)
+            _lastToastMessage.value = if (updated) {
+                "আইকন সেভ হয়েছে: ${style.labelBn} (লঞ্চারে আপডেট হতে কয়েক সেকেন্ড লাগতে পারে)"
+            } else {
+                "আইকন পরিবর্তন করা যায়নি"
+            }
+        }
+    }
+
+    fun setNotifyUrgentNotices(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setNotifyUrgentNotices(enabled) }
+    }
+
+    fun setNotifyGeneralNotices(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setNotifyGeneralNotices(enabled) }
+    }
+
+    fun setNotifyExamUpdates(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setNotifyExamUpdates(enabled) }
+    }
+
+    fun setNotifyBloodRequests(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setNotifyBloodRequests(enabled) }
+    }
+
+    fun setClassReminderMinutes(minutes: Int) {
+        viewModelScope.launch {
+            preferencesRepository.setClassReminderMinutes(minutes)
+            runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(getApplication()) }
+        }
+    }
+
+    fun setExamReminder3hEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setExamReminder3hEnabled(enabled)
+            runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(getApplication()) }
+        }
+    }
+
+    fun setExamReminder1dEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setExamReminder1dEnabled(enabled)
+            runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(getApplication()) }
+        }
+    }
+
+    fun setAutoDndEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setAutoDndEnabled(enabled)
+            runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(getApplication()) }
+        }
+    }
+
+    fun setAutoDndMode(mode: String) {
+        viewModelScope.launch {
+            preferencesRepository.setAutoDndMode(mode)
+            runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(getApplication()) }
+        }
+    }
+
+    fun exportSettingsBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val prefs = preferencesRepository.getSnapshot()
+            val result = com.example.util.SettingsBackupManager.writeBackupToUri(getApplication(), uri, prefs)
+            _lastToastMessage.value = if (result.isSuccess) {
+                "সেটিংস ব্যাকআপ সংরক্ষণ করা হয়েছে"
+            } else {
+                "ব্যাকআপ সেভ করা যায়নি"
+            }
+        }
+    }
+
+    fun importSettingsBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val result = com.example.util.SettingsBackupManager.readBackupFromUri(context, uri)
+            result.onSuccess { restored ->
+                preferencesRepository.applyRestoredPreferences(restored)
+                AppIconManager.applyAppIcon(context, AppIconStyle.fromCode(restored.appIconStyleCode))
+                SyncScheduler.schedulePeriodicSync(context, restored.autoSyncEnabled, restored.syncIntervalHours)
+                runCatching { WidgetUpdater.updateAllWidgets(context, rescheduleAlarm = true) }
+                runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(context) }
+                _lastToastMessage.value = "সেটিংস সফলভাবে রিস্টোর হয়েছে"
+            }.onFailure {
+                _lastToastMessage.value = "অবৈধ বা নষ্ট ব্যাকআপ ফাইল"
+            }
+        }
+    }
+
+    fun clearAppCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
+            val freed = com.example.util.OfflineDownloadRepository.clearAppCache(context)
+            val label = com.example.util.OfflineDownloadRepository.formatBytes(freed)
+            _lastToastMessage.value = "ক্যাশ পরিষ্কার হয়েছে ($label মুক্ত)"
         }
     }
 

@@ -39,6 +39,16 @@ class PreferencesRepository(private val context: Context) {
         val LIVE_CLASS_NOTIFICATION_ENABLED = booleanPreferencesKey("live_class_notification_enabled")
         val AUTO_EXAM_MODE_ENABLED = booleanPreferencesKey("auto_exam_mode_enabled")
         val MARQUEE_DURATION_SEC = intPreferencesKey("marquee_duration_sec")
+        val APP_ICON_STYLE = stringPreferencesKey("app_icon_style")
+        val NOTIFY_URGENT_NOTICES = booleanPreferencesKey("notify_urgent_notices")
+        val NOTIFY_GENERAL_NOTICES = booleanPreferencesKey("notify_general_notices")
+        val NOTIFY_EXAM_UPDATES = booleanPreferencesKey("notify_exam_updates")
+        val NOTIFY_BLOOD_REQUESTS = booleanPreferencesKey("notify_blood_requests")
+        val CLASS_REMINDER_MINUTES = intPreferencesKey("class_reminder_minutes")
+        val EXAM_REMINDER_3H = booleanPreferencesKey("exam_reminder_3h")
+        val EXAM_REMINDER_1D = booleanPreferencesKey("exam_reminder_1d")
+        val AUTO_DND_ENABLED = booleanPreferencesKey("auto_dnd_enabled")
+        val AUTO_DND_MODE = stringPreferencesKey("auto_dnd_mode")
 
         fun widgetThemeOverrideKey(type: WidgetType) =
             stringPreferencesKey("widget_theme_override_${type.key}")
@@ -88,7 +98,21 @@ class PreferencesRepository(private val context: Context) {
                         put(type, WidgetThemeMode.fromCode(raw))
                     }
                 }
-            }
+            },
+            appIconStyleCode = prefs[Keys.APP_ICON_STYLE] ?: "default",
+            notifyUrgentNotices = prefs[Keys.NOTIFY_URGENT_NOTICES] ?: true,
+            notifyGeneralNotices = prefs[Keys.NOTIFY_GENERAL_NOTICES] ?: true,
+            notifyExamUpdates = prefs[Keys.NOTIFY_EXAM_UPDATES] ?: true,
+            notifyBloodRequests = prefs[Keys.NOTIFY_BLOOD_REQUESTS] ?: true,
+            classReminderMinutes = (prefs[Keys.CLASS_REMINDER_MINUTES] ?: 0).let {
+                if (it in UserPreferences.CLASS_REMINDER_OPTIONS) it else 0
+            },
+            examReminder3hEnabled = prefs[Keys.EXAM_REMINDER_3H] ?: false,
+            examReminder1dEnabled = prefs[Keys.EXAM_REMINDER_1D] ?: false,
+            autoDndEnabled = prefs[Keys.AUTO_DND_ENABLED] ?: false,
+            autoDndMode = prefs[Keys.AUTO_DND_MODE]?.takeIf {
+                it == UserPreferences.DND_MODE_VIBRATE || it == UserPreferences.DND_MODE_SILENT
+            } ?: UserPreferences.DND_MODE_VIBRATE
         )
     }
 
@@ -231,6 +255,87 @@ class PreferencesRepository(private val context: Context) {
                 prefs.remove(key)
             } else {
                 prefs[key] = theme.code
+            }
+        }
+    }
+
+    suspend fun setAppIconStyle(styleCode: String) {
+        context.ahcPreferencesDataStore.edit {
+            it[Keys.APP_ICON_STYLE] = styleCode
+        }
+    }
+
+    suspend fun setNotifyUrgentNotices(enabled: Boolean) {
+        context.ahcPreferencesDataStore.edit { it[Keys.NOTIFY_URGENT_NOTICES] = enabled }
+    }
+
+    suspend fun setNotifyGeneralNotices(enabled: Boolean) {
+        context.ahcPreferencesDataStore.edit { it[Keys.NOTIFY_GENERAL_NOTICES] = enabled }
+    }
+
+    suspend fun setNotifyExamUpdates(enabled: Boolean) {
+        context.ahcPreferencesDataStore.edit { it[Keys.NOTIFY_EXAM_UPDATES] = enabled }
+    }
+
+    suspend fun setNotifyBloodRequests(enabled: Boolean) {
+        context.ahcPreferencesDataStore.edit { it[Keys.NOTIFY_BLOOD_REQUESTS] = enabled }
+    }
+
+    suspend fun setClassReminderMinutes(minutes: Int) {
+        val safe = if (minutes in UserPreferences.CLASS_REMINDER_OPTIONS) minutes else 0
+        context.ahcPreferencesDataStore.edit { it[Keys.CLASS_REMINDER_MINUTES] = safe }
+    }
+
+    suspend fun setExamReminder3hEnabled(enabled: Boolean) {
+        context.ahcPreferencesDataStore.edit { it[Keys.EXAM_REMINDER_3H] = enabled }
+    }
+
+    suspend fun setExamReminder1dEnabled(enabled: Boolean) {
+        context.ahcPreferencesDataStore.edit { it[Keys.EXAM_REMINDER_1D] = enabled }
+    }
+
+    suspend fun setAutoDndEnabled(enabled: Boolean) {
+        context.ahcPreferencesDataStore.edit { it[Keys.AUTO_DND_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoDndMode(mode: String) {
+        val safe = if (mode == UserPreferences.DND_MODE_SILENT) {
+            UserPreferences.DND_MODE_SILENT
+        } else {
+            UserPreferences.DND_MODE_VIBRATE
+        }
+        context.ahcPreferencesDataStore.edit { it[Keys.AUTO_DND_MODE] = safe }
+    }
+
+    suspend fun applyRestoredPreferences(restored: UserPreferences) {
+        context.ahcPreferencesDataStore.edit { prefs ->
+            prefs[Keys.ACADEMIC_YEAR] = restored.academicYear.code
+            prefs[Keys.ACADEMIC_SESSION] = restored.academicSession
+            prefs[Keys.SHOW_PRACTICAL_SEPARATELY] = restored.showPracticalSeparately
+            prefs[Keys.SHOW_TEACHER_AND_ROOM] = restored.showTeacherAndRoom
+            prefs[Keys.IMPORTANT_NOTICES_ONLY] = restored.importantNoticesOnly
+            prefs[Keys.AUTO_SYNC_ENABLED] = restored.autoSyncEnabled
+            prefs[Keys.SYNC_INTERVAL_HOURS] = restored.syncIntervalHours
+            prefs[Keys.COMPACT_WIDGET_MODE] = restored.compactWidgetMode
+            prefs[Keys.WIDGET_THEME_MODE] = restored.widgetTheme.code
+            prefs[Keys.WIDGET_OPACITY] = restored.widgetOpacity.coerceIn(0.40f, 1.0f).toDouble()
+            prefs[Keys.LIVE_CLASS_NOTIFICATION_ENABLED] = restored.liveClassNotificationEnabled
+            prefs[Keys.AUTO_EXAM_MODE_ENABLED] = restored.autoExamModeEnabled
+            prefs[Keys.APP_ICON_STYLE] = restored.appIconStyleCode
+            prefs[Keys.NOTIFY_URGENT_NOTICES] = restored.notifyUrgentNotices
+            prefs[Keys.NOTIFY_GENERAL_NOTICES] = restored.notifyGeneralNotices
+            prefs[Keys.NOTIFY_EXAM_UPDATES] = restored.notifyExamUpdates
+            prefs[Keys.NOTIFY_BLOOD_REQUESTS] = restored.notifyBloodRequests
+            prefs[Keys.CLASS_REMINDER_MINUTES] = restored.classReminderMinutes
+            prefs[Keys.EXAM_REMINDER_3H] = restored.examReminder3hEnabled
+            prefs[Keys.EXAM_REMINDER_1D] = restored.examReminder1dEnabled
+            prefs[Keys.AUTO_DND_ENABLED] = restored.autoDndEnabled
+            prefs[Keys.AUTO_DND_MODE] = restored.autoDndMode
+
+            WidgetType.entries.forEach { type ->
+                val key = Keys.widgetThemeOverrideKey(type)
+                val override = restored.widgetThemeOverrides[type]
+                if (override == null) prefs.remove(key) else prefs[key] = override.code
             }
         }
     }

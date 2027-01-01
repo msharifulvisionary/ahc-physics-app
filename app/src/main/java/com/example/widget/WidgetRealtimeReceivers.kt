@@ -74,8 +74,10 @@ class WidgetSystemEventReceiver : BroadcastReceiver() {
                     forceResetOffsets = forceResetOffsets,
                     rescheduleAlarm = true
                 )
+                runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(appContext) }
             } catch (_: Throwable) {
                 runCatching { WidgetRealtimeAlarmScheduler.scheduleNext(appContext) }
+                runCatching { com.example.util.ClassExamAutomationManager.rescheduleAll(appContext) }
             } finally {
                 pendingResult.finish()
             }

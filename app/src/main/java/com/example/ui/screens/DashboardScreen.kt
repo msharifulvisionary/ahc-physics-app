@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
@@ -166,7 +167,8 @@ fun DashboardScreen(
     onNavigateStaff: () -> Unit = {},
     onCalendarMonthChanged: (Int, Int) -> Unit = { _, _ -> },
     onRefreshWeather: () -> Unit = {},
-    onOpenVideoLink: (String, String) -> Unit = onOpenInAppLink
+    onOpenVideoLink: (String, String) -> Unit = onOpenInAppLink,
+    onNavigateSearch: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val todayDate = LocalDate.now()
@@ -238,6 +240,46 @@ fun DashboardScreen(
                         )
                     }
                 )
+            }
+
+            // 1b. Quick Universal Search Bar
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = CardSurface,
+                    border = BorderStroke(1.dp, SlateBorder),
+                    shadowElevation = 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateSearch() }
+                        .testTag("dashboard_quick_search_bar")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search",
+                            tint = AcademicTealDeep,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "নোটিশ, শিক্ষক, রুটিন, প্রশ্নপত্র বা বই খুঁজুন...",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 12.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             // 2. Live Updates Ticker ("আপডেট" strip matching website Marquee)

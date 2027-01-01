@@ -1699,4 +1699,224 @@ class PopulatedScreensRobolectricTest {
     composeRule.onNodeWithTag("check_updates_button").assertIsDisplayed()
     composeRule.onNodeWithTag("update_inplace_hint").assertIsDisplayed()
   }
+
+  @Test
+  fun appIconSwitcherRendersAllFiveOptionsAndUpdatesSelection() {
+    val styles = com.example.util.AppIconStyle.entries
+    org.junit.Assert.assertEquals(5, styles.size)
+    org.junit.Assert.assertEquals(5, styles.map { it.code }.distinct().size)
+    org.junit.Assert.assertEquals(5, styles.map { it.aliasClassName }.distinct().size)
+    org.junit.Assert.assertEquals(
+      com.example.util.AppIconStyle.TEAL_LAB,
+      com.example.util.AppIconStyle.fromCode("teal_lab")
+    )
+    org.junit.Assert.assertEquals(
+      com.example.util.AppIconStyle.DEFAULT,
+      com.example.util.AppIconStyle.fromCode("unknown")
+    )
+
+    val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    assertTrue(com.example.util.AppIconManager.applyAppIcon(context, com.example.util.AppIconStyle.QUANTUM_INDIGO))
+    org.junit.Assert.assertEquals(
+      com.example.util.AppIconStyle.QUANTUM_INDIGO,
+      com.example.util.AppIconManager.getActiveAppIcon(context)
+    )
+    assertTrue(com.example.util.AppIconManager.applyAppIcon(context, com.example.util.AppIconStyle.DEFAULT))
+
+    var appliedStyle: com.example.util.AppIconStyle? = null
+    val uiState = com.example.ui.viewmodel.AppUiState(
+      preferences = com.example.domain.model.UserPreferences(appIconStyleCode = "default")
+    )
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.screens.SettingsScreen(
+          uiState = uiState,
+          onSelectYear = {},
+          onSelectSession = {},
+          onTogglePracticalSeparately = {},
+          onToggleTeacherAndRoom = {},
+          onToggleImportantOnly = {},
+          onToggleAutoSync = {},
+          onSelectSyncInterval = {},
+          onToggleCompactWidgets = {},
+          onSelectAppIcon = { appliedStyle = it },
+          onSyncNow = {},
+          onPinWidget = { _, _ -> },
+          onCheckUpdates = {}
+        )
+      }
+    }
+
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("settings_app_icon_card"))
+    composeRule.onNodeWithTag("settings_app_icon_card").assertIsDisplayed()
+    styles.forEach { style ->
+      composeRule.onNodeWithTag("app_icon_option_${style.code}").assertExists()
+    }
+    composeRule.onNodeWithTag("app_icon_option_teal_lab").performScrollTo().performClick()
+    composeRule.onNodeWithTag("apply_app_icon_button").performClick()
+    org.junit.Assert.assertEquals(com.example.util.AppIconStyle.TEAL_LAB, appliedStyle)
+
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("pin_calendar_widget"))
+    composeRule.onNodeWithText("Academic Calendar Widget").assertIsDisplayed()
+  }
+
+  @Test
+  fun newFeaturesBackupRemindersDndSearchAndSettingsWork() {
+    // 1. Settings Backup & Restore round-trip
+    val originalPrefs = com.example.domain.model.UserPreferences(
+      academicYear = com.example.domain.model.AcademicYear.SECOND,
+      academicSession = "2023-24",
+      appIconStyleCode = "quantum_indigo",
+      notifyUrgentNotices = true,
+      notifyGeneralNotices = false,
+      notifyExamUpdates = true,
+      notifyBloodRequests = false,
+      classReminderMinutes = 10,
+      examReminder3hEnabled = true,
+      examReminder1dEnabled = true,
+      autoDndEnabled = true,
+      autoDndMode = com.example.domain.model.UserPreferences.DND_MODE_SILENT
+    )
+    val json = com.example.util.SettingsBackupManager.exportToJson(originalPrefs)
+    val restored = com.example.util.SettingsBackupManager.importFromJson(json).getOrThrow()
+    org.junit.Assert.assertEquals(originalPrefs.academicYear, restored.academicYear)
+    org.junit.Assert.assertEquals(originalPrefs.academicSession, restored.academicSession)
+    org.junit.Assert.assertEquals(originalPrefs.appIconStyleCode, restored.appIconStyleCode)
+    org.junit.Assert.assertEquals(false, restored.notifyGeneralNotices)
+    org.junit.Assert.assertEquals(false, restored.notifyBloodRequests)
+    org.junit.Assert.assertEquals(10, restored.classReminderMinutes)
+    assertTrue(restored.examReminder3hEnabled)
+    assertTrue(restored.examReminder1dEnabled)
+    assertTrue(restored.autoDndEnabled)
+    org.junit.Assert.assertEquals(
+      com.example.domain.model.UserPreferences.DND_MODE_SILENT,
+      restored.autoDndMode
+    )
+    assertTrue(com.example.util.SettingsBackupManager.importFromJson("{}").isFailure)
+
+    // 2. Class reminder & Auto-DND planners (Sunday 09:00 BST = 03:00 UTC)
+    val sunday0900Bst = java.time.LocalDate.of(2027, 1, 3)
+      .atTime(9, 0)
+      .atZone(com.example.domain.model.AcademicScheduleLogic.BST_ZONE)
+      .toInstant()
+    val routines = listOf(
+      com.example.domain.model.ClassRoutine(
+        id = "r_sun",
+        academicYear = "2nd",
+        session = "2023-24",
+        dayOfWeek = java.time.DayOfWeek.SUNDAY.value,
+        subjectName = "Optics",
+        subjectCode = "222701",
+        teacherName = "Dr. Rahman",
+        roomNumber = "302",
+        startTime = "10:00",
+        endTime = "10:45",
+        classType = com.example.domain.model.ClassType.THEORY,
+        updatedAt = ""
+      )
+    )
+    val nextRem = com.example.util.ClassExamAutomationManager.computeNextReminder(
+      nowInstant = sunday0900Bst,
+      allRoutines = routines,
+      holidays = emptyList(),
+      examSubjects = emptyList(),
+      prefs = originalPrefs
+    )
+    org.junit.Assert.assertNotNull(nextRem)
+    assertTrue(nextRem!!.title.contains("Optics"))
+
+    val (insideBefore, transitionStart) = com.example.util.ClassExamAutomationManager.computeNextDndTransition(
+      nowInstant = sunday0900Bst,
+      allRoutines = routines,
+      holidays = emptyList(),
+      prefs = originalPrefs
+    )
+    org.junit.Assert.assertFalse(insideBefore)
+    org.junit.Assert.assertNotNull(transitionStart)
+    assertTrue(transitionStart!!.enterQuietMode)
+
+    val sunday1010Bst = java.time.LocalDate.of(2027, 1, 3)
+      .atTime(10, 10)
+      .atZone(com.example.domain.model.AcademicScheduleLogic.BST_ZONE)
+      .toInstant()
+    val (insideDuring, transitionEnd) = com.example.util.ClassExamAutomationManager.computeNextDndTransition(
+      nowInstant = sunday1010Bst,
+      allRoutines = routines,
+      holidays = emptyList(),
+      prefs = originalPrefs
+    )
+    assertTrue(insideDuring)
+    org.junit.Assert.assertNotNull(transitionEnd)
+    org.junit.Assert.assertFalse(transitionEnd!!.enterQuietMode)
+
+    // 3. Universal Search filtering
+    val searchState = com.example.ui.viewmodel.AppUiState(
+      notices = listOf(
+        com.example.domain.model.Notice("n1", "Optics Viva Notice", "Room 302", "", com.example.domain.model.NoticeCategory.IMPORTANT, "2027-01-03", "", "")
+      ),
+      teachers = listOf(
+        com.example.domain.model.TeacherItem("t1", "Dr. Rahman", "Professor")
+      ),
+      routines = routines
+    )
+    val allHits = com.example.ui.screens.buildUniversalSearchResults(
+      searchState,
+      emptyList(),
+      "Optics",
+      com.example.ui.screens.SearchScope.ALL
+    )
+    org.junit.Assert.assertEquals(2, allHits.size)
+    val teacherHits = com.example.ui.screens.buildUniversalSearchResults(
+      searchState,
+      emptyList(),
+      "Rahman",
+      com.example.ui.screens.SearchScope.TEACHERS
+    )
+    org.junit.Assert.assertEquals(1, teacherHits.size)
+
+    // 4. Offline cache formatting & clear
+    org.junit.Assert.assertEquals("2.0 MB", com.example.util.OfflineDownloadRepository.formatBytes(2L * 1024L * 1024L))
+    val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    val stats = com.example.util.OfflineDownloadRepository.getStorageStats(ctx)
+    assertTrue(stats.totalBytes >= 0L)
+
+    // 5. SettingsScreen renders all new cards cleanly
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.screens.SettingsScreen(
+          uiState = com.example.ui.viewmodel.AppUiState(preferences = originalPrefs),
+          onSelectYear = {},
+          onSelectSession = {},
+          onTogglePracticalSeparately = {},
+          onToggleTeacherAndRoom = {},
+          onToggleImportantOnly = {},
+          onToggleAutoSync = {},
+          onSelectSyncInterval = {},
+          onToggleCompactWidgets = {},
+          onSyncNow = {},
+          onPinWidget = { _, _ -> },
+          onCheckUpdates = {}
+        )
+      }
+    }
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("toggle_notify_urgent"))
+    composeRule.onNodeWithTag("toggle_notify_urgent").assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("reminder_class_10"))
+    composeRule.onNodeWithTag("reminder_class_10").assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("toggle_auto_dnd"))
+    composeRule.onNodeWithTag("toggle_auto_dnd").assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("clear_cache_button"))
+    composeRule.onNodeWithTag("clear_cache_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_lazy_column")
+      .performScrollToNode(hasTestTag("backup_export_button"))
+    composeRule.onNodeWithTag("backup_export_button").assertIsDisplayed()
+  }
 }
+
+
