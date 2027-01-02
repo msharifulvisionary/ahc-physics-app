@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Base64
 import com.example.data.local.AcademicDao
 import com.example.data.local.StudentChapterNoteEntity
@@ -12,6 +13,9 @@ import com.example.data.remote.BdLoginRequestDto
 import com.example.data.remote.BdRegisterRequestDto
 import com.example.data.remote.BdSessionTokenRequestDto
 import com.example.data.remote.BdUpdateProfileRequestDto
+import com.example.data.remote.CloudinaryConfig
+import com.example.data.remote.CloudinaryUploadResult
+import com.example.data.remote.CloudinaryUploadService
 import com.example.data.remote.SupabaseApiService
 import com.example.data.remote.SupabaseConfig
 import com.example.domain.model.AcademicYear
@@ -21,6 +25,9 @@ import com.example.domain.model.StudentProfile
 import com.example.domain.model.StudyTargetPlan
 import com.example.domain.model.TopicProgressRecord
 import com.example.domain.model.TopicProgressStatus
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -61,12 +68,30 @@ class StudentPortalRepository(
     private val supabaseConfig: SupabaseConfig,
     private val supabaseApi: SupabaseApiService?
 ) {
-    private val prefs = context.applicationContext.getSharedPreferences(
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(
         "bd_student_portal_session",
         Context.MODE_PRIVATE
     )
 
     private val activeStudentIdFlow = MutableStateFlow(prefs.getString(KEY_ACTIVE_STUDENT_ID, null))
+
+    fun getCloudinaryConfig(): CloudinaryConfig {
+        val buildDefault = CloudinaryConfig.fromBuildConfig()
+        val savedCloud = prefs.getString(KEY_CLOUDINARY_CLOUD_NAME, "").orEmpty().trim()
+        val savedPreset = prefs.getString(KEY_CLOUDINARY_UPLOAD_PRESET, "").orEmpty().trim()
+        return CloudinaryConfig(
+            cloudName = savedCloud.ifBlank { buildDefault.cloudName },
+            uploadPreset = savedPreset.ifBlank { buildDefault.uploadPreset }
+        )
+    }
+
+    fun saveCloudinaryConfig(cloudName: String, uploadPreset: String) {
+        prefs.edit()
+            .putString(KEY_CLOUDINARY_CLOUD_NAME, cloudName.trim())
+            .putString(KEY_CLOUDINARY_UPLOAD_PRESET, uploadPreset.trim())
+            .apply()
+    }
 
     private fun readSessionToken(): String = prefs.getString(KEY_SESSION_TOKEN, "").orEmpty()
 
@@ -389,6 +414,73 @@ class StudentPortalRepository(
         StudentAuthOutcome.Success(updated.toDomain(), cloudSynced)
     }
 
+    suspend fun updateAvatarUrl(rawUrl: String): StudentAuthOutcome = withContext(Dispatchers.IO) {
+        val studentId = activeStudentIdFlow.value
+            ?: return@withContext StudentAuthOutcome.Error("কোনো সক্রিয় অ্যাকাউন্ট নেই")
+        val existing = dao.getStudentAccountById(studentId)
+            ?: return@withContext StudentAuthOutcome.Error("প্রোফাইল পাওয়া যায়নি")
+
+        val clean = rawUrl.trim()
+        if (clean.isNotEmpty() &&
+            !CloudinaryUploadService.isValidImageUrl(clean) &&
+            !clean.startsWith("file://")
+        ) {
+            return@withContext StudentAuthOutcome.Error("সঠিক https:// ছবির লিংক দিন")
+        }
+        val updated = existing.copy(avatarUrl = clean)
+        dao.upsertStudentAccount(updated)
+        StudentAuthOutcome.Success(updated.toDomain(), existing.isCloudSynced)
+    }
+
+    suspend fun uploadAndSaveAvatarBitmap(bitmap: Bitmap): StudentAuthOutcome = withContext(Dispatchers.IO) {
+        val studentId = activeStudentIdFlow.value
+            ?: return@withContext StudentAuthOutcome.Error("কোনো সক্রিয় অ্যাকাউন্ট নেই")
+        val existing = dao.getStudentAccountById(studentId)
+            ?: return@withContext StudentAuthOutcome.Error("প্রোফাইল পাওয়া যায়নি")
+
+        val jpegBytes = ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            out.toByteArray()
+        }
+
+        // Save local copy immediately so profile avatar displays offline and instantaneously
+        val avatarDir = File(appContext.filesDir, "student_avatars").apply { mkdirs() }
+        val localFile = File(avatarDir, "avatar_${studentId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}_${System.currentTimeMillis()}.jpg")
+        // Remove previous avatar files for this student
+        avatarDir.listFiles()?.forEach { f ->
+            if (f.name.startsWith("avatar_${studentId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}_")) {
+                f.delete()
+            }
+        }
+        runCatching {
+            FileOutputStream(localFile).use { it.write(jpegBytes) }
+        }
+        val localUriString = "file://${localFile.absolutePath}"
+
+        val config = getCloudinaryConfig()
+        if (config.isConfigured) {
+            when (val upload = CloudinaryUploadService.uploadAvatarJpeg(jpegBytes, config)) {
+                is CloudinaryUploadResult.Success -> {
+                    val updated = existing.copy(avatarUrl = upload.secureUrl)
+                    dao.upsertStudentAccount(updated)
+                    return@withContext StudentAuthOutcome.Success(updated.toDomain(), isCloudSynced = true)
+                }
+                is CloudinaryUploadResult.Error -> {
+                    // Persist local copy so the user's crop isn't lost, and report Cloudinary error
+                    val updated = existing.copy(avatarUrl = localUriString)
+                    dao.upsertStudentAccount(updated)
+                    return@withContext StudentAuthOutcome.Error(
+                        "ছবি লোকালে সেভ হয়েছে, তবে Cloudinary আপলোড হয়নি: ${upload.message}"
+                    )
+                }
+            }
+        }
+
+        val updated = existing.copy(avatarUrl = localUriString)
+        dao.upsertStudentAccount(updated)
+        StudentAuthOutcome.Success(updated.toDomain(), isCloudSynced = false)
+    }
+
     suspend fun setTopicStatus(
         topicKey: String,
         subjectId: String,
@@ -692,6 +784,7 @@ class StudentPortalRepository(
     }.getOrNull()
 
     private fun JSONObject.toAccountEntity(isCloudSynced: Boolean): StudentLocalAccountEntity {
+        val rawAvatar = optString("avatar_url", "").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
         return StudentLocalAccountEntity(
             id = optString("id", UUID.randomUUID().toString()),
             fullName = optString("full_name", ""),
@@ -703,7 +796,8 @@ class StudentPortalRepository(
             passwordHash = "",
             passwordSalt = "",
             createdAt = optString("created_at", ""),
-            isCloudSynced = isCloudSynced
+            isCloudSynced = isCloudSynced,
+            avatarUrl = rawAvatar
         )
     }
 
@@ -716,7 +810,8 @@ class StudentPortalRepository(
         registrationNumber = registrationNumber,
         username = username,
         createdAt = createdAt,
-        isCloudSynced = isCloudSynced
+        isCloudSynced = isCloudSynced,
+        avatarUrl = avatarUrl
     )
 
     private fun StudentTargetEntity.toDomain(): StudyTargetPlan = StudyTargetPlan(
@@ -752,5 +847,7 @@ class StudentPortalRepository(
     companion object {
         private const val KEY_ACTIVE_STUDENT_ID = "active_student_id"
         private const val KEY_SESSION_TOKEN = "active_session_token"
+        private const val KEY_CLOUDINARY_CLOUD_NAME = "cloudinary_cloud_name"
+        private const val KEY_CLOUDINARY_UPLOAD_PRESET = "cloudinary_upload_preset"
     }
 }

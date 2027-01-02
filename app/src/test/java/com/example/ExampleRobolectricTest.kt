@@ -1801,11 +1801,11 @@ class PopulatedScreensRobolectricTest {
   }
 
   @Test
-  fun appIconSwitcherRendersAllFiveOptionsAndUpdatesSelection() {
+  fun appIconSwitcherRendersAllTenOptionsAndUpdatesSelection() {
     val styles = com.example.util.AppIconStyle.entries
-    org.junit.Assert.assertEquals(5, styles.size)
-    org.junit.Assert.assertEquals(5, styles.map { it.code }.distinct().size)
-    org.junit.Assert.assertEquals(5, styles.map { it.aliasClassName }.distinct().size)
+    org.junit.Assert.assertEquals(10, styles.size)
+    org.junit.Assert.assertEquals(10, styles.map { it.code }.distinct().size)
+    org.junit.Assert.assertEquals(10, styles.map { it.aliasClassName }.distinct().size)
     org.junit.Assert.assertEquals(
       com.example.util.AppIconStyle.TEAL_LAB,
       com.example.util.AppIconStyle.fromCode("teal_lab")
@@ -2183,6 +2183,46 @@ class PopulatedScreensRobolectricTest {
     composeRule.onNodeWithTag("portal_dashboard_lazy_column")
       .performScrollToNode(hasTestTag("portal_logout_button"))
     composeRule.onNodeWithTag("portal_logout_button").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("portal_dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("portal_tab_settings"))
+    composeRule.onNodeWithTag("portal_tab_settings").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("portal_dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("portal_pick_avatar_button"))
+    composeRule.onNodeWithTag("portal_pick_avatar_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("portal_avatar_url_button").assertIsDisplayed()
+  }
+
+  @Test
+  fun cloudinaryUrlValidationAndAvatarCropProduceSquareBitmap() {
+    assertTrue(
+      com.example.data.remote.CloudinaryUploadService.isValidImageUrl(
+        "https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg"
+      )
+    )
+    org.junit.Assert.assertFalse(
+      com.example.data.remote.CloudinaryUploadService.isValidImageUrl("http://insecure.example.com/a.jpg")
+    )
+    org.junit.Assert.assertFalse(
+      com.example.data.remote.CloudinaryUploadService.isValidImageUrl("not a url")
+    )
+
+    val source = android.graphics.Bitmap.createBitmap(400, 300, android.graphics.Bitmap.Config.ARGB_8888)
+    val cropped = com.example.ui.components.cropBitmapFromTransform(
+      source = source,
+      viewportPx = 500f,
+      cropDiameterPx = 400f,
+      zoom = 1.5f,
+      offsetX = 12f,
+      offsetY = -8f,
+      rotationDegrees = 90,
+      outputSizePx = 256
+    )
+    org.junit.Assert.assertEquals(256, cropped.width)
+    org.junit.Assert.assertEquals(256, cropped.height)
+    cropped.recycle()
+    source.recycle()
   }
 }
 

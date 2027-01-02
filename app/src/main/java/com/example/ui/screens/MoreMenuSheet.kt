@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -58,6 +57,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,6 +77,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.StudentProfile
@@ -229,6 +233,21 @@ fun MoreMenuFloatingOverlay(
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
 
+    val scrollState = rememberScrollState()
+    val routePositions = remember { mutableStateMapOf<String, Int>() }
+
+    LaunchedEffect(visible, activeRoute) {
+        if (visible && !activeRoute.isNullOrBlank()) {
+            // Wait one frame for layout measurements inside AnimatedVisibility
+            kotlinx.coroutines.delay(90L)
+            val targetY = routePositions[activeRoute]
+            if (targetY != null) {
+                val padded = (targetY - 120).coerceAtLeast(0)
+                scrollState.animateScrollTo(padded)
+            }
+        }
+    }
+
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
@@ -238,7 +257,7 @@ fun MoreMenuFloatingOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(NavyAbyss.copy(alpha = 0.48f))
+                .background(NavyAbyss.copy(alpha = 0.46f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -254,9 +273,8 @@ fun MoreMenuFloatingOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(top = 12.dp, start = 10.dp, end = 10.dp, bottom = 6.dp)
-                    .widthIn(max = 520.dp)
+                    .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 0.dp)
+                    .widthIn(max = 500.dp)
                     .fillMaxWidth()
             ) {
                 Column(
@@ -272,27 +290,27 @@ fun MoreMenuFloatingOverlay(
                             shape = CircleShape,
                             color = Color.White,
                             border = BorderStroke(1.dp, SlateBorder),
-                            shadowElevation = 8.dp,
-                            modifier = Modifier.size(42.dp)
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = stringResource(R.string.cd_close),
                                     tint = NavyAbyss,
-                                    modifier = Modifier.size(21.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     Surface(
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
                         color = Color(0xFFF4F6FA),
                         border = BorderStroke(1.dp, SlateBorder),
-                        shadowElevation = 16.dp,
+                        shadowElevation = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(
@@ -305,26 +323,36 @@ fun MoreMenuFloatingOverlay(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 13.dp, vertical = 13.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .verticalScroll(scrollState)
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // 1. Hero Campus + Student / Brand Identity Card
+                            // 1. Compact Hero Campus + Student / Brand Identity Card
                             MoreHeroProfileCard(
                                 studentProfile = studentProfile,
                                 preferences = preferences,
-                                onClick = { onSelectRoute(DeepLinkContract.ROUTE_STUDENT_PORTAL) }
+                                onClick = { onSelectRoute(DeepLinkContract.ROUTE_STUDENT_PORTAL) },
+                                modifier = Modifier.onGloballyPositioned { coords ->
+                                    routePositions[DeepLinkContract.ROUTE_STUDENT_PORTAL] =
+                                        coords.positionInParent().y.toInt()
+                                }
                             )
 
                             // 2. Featured 2-Column Split Cards (Settings & Exam)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { coords ->
+                                        val rowY = coords.positionInParent().y.toInt()
+                                        routePositions[DeepLinkContract.ROUTE_SETTINGS] = rowY
+                                        routePositions[DeepLinkContract.ROUTE_EXAM] = rowY
+                                    },
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 MoreFeaturedWhiteCard(
                                     title = "সেটিংস",
                                     subtitle = "উইজেট, আইকন ও অ্যাপ",
-                                    badgeText = if (hasUpdateBadge) "আপডেট আছে" else "সেটআপ ও থিম",
+                                    badgeText = if (hasUpdateBadge) "আপডেট আছে" else "সেটআপ",
                                     badgeHighlighted = hasUpdateBadge,
                                     icon = Icons.Rounded.Settings,
                                     selected = activeRoute == DeepLinkContract.ROUTE_SETTINGS,
@@ -337,7 +365,7 @@ fun MoreMenuFloatingOverlay(
                                     title = "পরীক্ষা",
                                     subtitle = "রুটিন ও আসন বিন্যাস",
                                     pillText = if (examCount > 0) {
-                                        "${AcademicScheduleLogic.toBengaliDigits(examCount.toString())}টি বিষয়"
+                                        "${AcademicScheduleLogic.toBengaliDigits(examCount.toString())}টি"
                                     } else {
                                         "সূচি"
                                     },
@@ -352,8 +380,14 @@ fun MoreMenuFloatingOverlay(
 
                             // 3. Highlight Horizontal Cards Row (Syllabus & News)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { coords ->
+                                        val rowY = coords.positionInParent().y.toInt()
+                                        routePositions[DeepLinkContract.ROUTE_SYLLABUS] = rowY
+                                        routePositions[DeepLinkContract.ROUTE_UPDATES] = rowY
+                                    },
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 MoreHighlightHorizontalCard(
                                     title = "সিলেবাস",
@@ -387,11 +421,20 @@ fun MoreMenuFloatingOverlay(
                                 )
                             }
 
-                            // 4. Clean 2-Column Centered-Icon Card Grid (12 modules in 6 balanced rows)
+                            // 4. Compact 2-Column Centered-Icon Card Grid (12 modules in 6 balanced rows)
                             moreGridOptions.chunked(2).forEach { pair ->
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onGloballyPositioned { coords ->
+                                            val rowY = coords.positionInParent().y.toInt()
+                                            pair.forEach { opt ->
+                                                if (opt.route != DeepLinkContract.ROUTE_STUDENT_PORTAL) {
+                                                    routePositions[opt.route] = rowY
+                                                }
+                                            }
+                                        },
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     pair.forEach { option ->
                                         MoreCenteredGridCard(
@@ -420,7 +463,8 @@ fun MoreMenuFloatingOverlay(
 private fun MoreHeroProfileCard(
     studentProfile: StudentProfile?,
     preferences: UserPreferences,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val displayTitle = studentProfile?.fullName?.takeIf { it.isNotBlank() }?.uppercase()
         ?: "AHC PHYSICS PORTAL"
@@ -430,6 +474,7 @@ private fun MoreHeroProfileCard(
     } else {
         "${preferences.academicYear.shortLabel} • ${preferences.academicSession} • লগইন"
     }
+    val avatarUrl = studentProfile?.avatarUrl?.trim().orEmpty()
     val initials = remember(studentProfile?.fullName) {
         studentProfile?.fullName
             ?.trim()
@@ -443,21 +488,21 @@ private fun MoreHeroProfileCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = CardSurface,
         border = BorderStroke(1.dp, SlateBorder),
-        shadowElevation = 2.dp,
-        modifier = Modifier
+        shadowElevation = 1.dp,
+        modifier = modifier
             .fillMaxWidth()
             .testTag("more_hero_portal_card")
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Top Campus Cover Strip with Brand Pill
+                // Compact Top Campus Cover Strip with Brand Pill
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(94.dp)
+                        .height(72.dp)
                 ) {
                     Image(
                         painter = painterResource(R.drawable.img_campus_banner),
@@ -480,30 +525,30 @@ private fun MoreHeroProfileCard(
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = Color.White,
-                        shadowElevation = 4.dp,
+                        shadowElevation = 3.dp,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(10.dp)
+                            .padding(8.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp)
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.ic_ahc_logo_square),
                                 contentDescription = stringResource(R.string.cd_app_logo),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(18.dp)
+                                    .size(15.dp)
                                     .clip(CircleShape)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = "AHC PHYSICS",
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FrauncesFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     letterSpacing = 0.4.sp
                                 ),
                                 color = NavyAbyss
@@ -512,50 +557,49 @@ private fun MoreHeroProfileCard(
                     }
                 }
 
-                // Bottom White Identity Area
+                // Compact Bottom White Identity Area
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, top = 34.dp, bottom = 14.dp),
+                        .padding(start = 12.dp, end = 12.dp, top = 26.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = displayTitle,
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = FrauncesFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                                fontSize = 14.5.sp
                             ),
                             color = NavyAbyss,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = displaySub,
-                            style = MaterialTheme.typography.labelMedium.copy(
+                            style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMono,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 11.5.sp
+                                fontSize = 10.5.sp
                             ),
                             color = InkMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = CircleShape,
                         color = AcademicNavy,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = "Open student portal",
                                 tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -566,42 +610,57 @@ private fun MoreHeroProfileCard(
             Surface(
                 shape = CircleShape,
                 color = Color.White,
-                border = BorderStroke(3.dp, Color.White),
-                shadowElevation = 5.dp,
+                border = BorderStroke(2.5.dp, Color.White),
+                shadowElevation = 4.dp,
                 modifier = Modifier
-                    .padding(start = 14.dp, top = 58.dp)
-                    .size(62.dp)
+                    .padding(start = 12.dp, top = 44.dp)
+                    .size(50.dp)
             ) {
-                if (initials.isNotBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(AcademicNavy, AcademicTealDeep)
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = initials,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FrauncesFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp
-                            ),
-                            color = Color.White
+                when {
+                    avatarUrl.isNotBlank() -> {
+                        AsyncImage(
+                            model = avatarUrl,
+                            contentDescription = studentProfile?.fullName ?: "Student profile photo",
+                            contentScale = ContentScale.Crop,
+                            error = painterResource(R.drawable.img_ahc_logo),
+                            placeholder = painterResource(R.drawable.img_ahc_logo),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
                         )
                     }
-                } else {
-                    Image(
-                        painter = painterResource(R.drawable.img_ahc_logo),
-                        contentDescription = stringResource(R.string.cd_app_logo),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                    )
+                    initials.isNotBlank() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(AcademicNavy, AcademicTealDeep)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = initials,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = FrauncesFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
+                    }
+                    else -> {
+                        Image(
+                            painter = painterResource(R.drawable.img_ahc_logo),
+                            contentDescription = stringResource(R.string.cd_app_logo),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                        )
+                    }
                 }
             }
         }
@@ -621,19 +680,20 @@ private fun MoreFeaturedWhiteCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(15.dp),
         color = if (selected) AcademicTealTint else CardSurface,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) AcademicTeal else SlateBorder
         ),
         shadowElevation = 1.dp,
-        modifier = modifier.heightIn(min = 104.dp)
+        modifier = modifier.heightIn(min = 82.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -642,16 +702,16 @@ private fun MoreFeaturedWhiteCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = Color(0xFFEDF1F7),
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = title,
                             tint = AcademicNavy,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -665,21 +725,21 @@ private fun MoreFeaturedWhiteCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AnekBanglaFont,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.sp
+                                fontSize = 9.5.sp
                             ),
                             color = AcademicTealDeep,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 } else {
                     Text(
                         text = badgeText,
-                        style = MaterialTheme.typography.labelMedium.copy(
+                        style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = AnekBanglaFont,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
+                            fontSize = 10.sp
                         ),
                         color = AcademicNavy,
                         maxLines = 1,
@@ -688,15 +748,15 @@ private fun MoreFeaturedWhiteCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = AnekBanglaFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 14.sp
                     ),
                     color = NavyAbyss,
                     maxLines = 1,
@@ -707,7 +767,7 @@ private fun MoreFeaturedWhiteCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = AnekBanglaFont,
                         fontWeight = FontWeight.Normal,
-                        fontSize = 11.sp
+                        fontSize = 10.sp
                     ),
                     color = InkMuted,
                     maxLines = 1,
@@ -731,19 +791,19 @@ private fun MoreFeaturedWarmCard(
     val warmAccent = Color(0xFF9F2B00)
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(15.dp),
         color = Color(0xFFFFEFE6),
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) AcademicTeal else Color(0xFFF3C8B5)
         ),
         shadowElevation = 1.dp,
-        modifier = modifier.heightIn(min = 104.dp)
+        modifier = modifier.heightIn(min = 82.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -752,16 +812,16 @@ private fun MoreFeaturedWarmCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = warmAccent,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = title,
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -774,25 +834,25 @@ private fun MoreFeaturedWarmCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = AnekBanglaFont,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 10.5.sp
+                            fontSize = 10.sp
                         ),
                         color = warmAccent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = AnekBanglaFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 14.sp
                     ),
                     color = Color(0xFF631900),
                     maxLines = 1,
@@ -803,7 +863,7 @@ private fun MoreFeaturedWarmCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = AnekBanglaFont,
                         fontWeight = FontWeight.Normal,
-                        fontSize = 11.sp
+                        fontSize = 10.sp
                     ),
                     color = Color(0xFF8C3B1E),
                     maxLines = 1,
@@ -830,42 +890,42 @@ private fun MoreHighlightHorizontalCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = containerColor,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) AcademicTeal else borderColor
         ),
-        modifier = modifier.heightIn(min = 68.dp)
+        modifier = modifier.heightIn(min = 54.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 11.dp, vertical = 11.dp),
+                .padding(horizontal = 9.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = iconBoxColor,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(32.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(9.dp))
+            Spacer(modifier = Modifier.width(7.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = AnekBanglaFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp
+                        fontSize = 12.5.sp
                     ),
                     color = titleColor,
                     maxLines = 1,
@@ -876,7 +936,7 @@ private fun MoreHighlightHorizontalCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = AnekBanglaFont,
                         fontWeight = FontWeight.Normal,
-                        fontSize = 10.5.sp
+                        fontSize = 9.5.sp
                     ),
                     color = subtitleColor,
                     maxLines = 1,
@@ -896,47 +956,47 @@ private fun MoreCenteredGridCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = if (selected) AcademicTealTint else CardSurface,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
+            width = if (selected) 1.8.dp else 1.dp,
             color = if (selected) AcademicTeal else SlateBorder
         ),
-        shadowElevation = 1.dp,
+        shadowElevation = if (selected) 2.dp else 0.5.dp,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .heightIn(min = 84.dp)
+            .heightIn(min = 66.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Surface(
                 shape = CircleShape,
                 color = if (selected) option.accentBg else option.tintBg,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(32.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = option.icon,
                         contentDescription = option.titleEn,
                         tint = if (selected) Color.White else option.accentBg,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(7.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = option.titleBn,
-                style = MaterialTheme.typography.labelLarge.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = AnekBanglaFont,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    fontSize = 11.5.sp
                 ),
-                color = NavyAbyss,
+                color = if (selected) AcademicTealDeep else NavyAbyss,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center

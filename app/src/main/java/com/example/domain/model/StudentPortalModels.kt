@@ -44,7 +44,8 @@ data class StudentProfile(
     val registrationNumber: String,
     val username: String,
     val createdAt: String = "",
-    val isCloudSynced: Boolean = false
+    val isCloudSynced: Boolean = false,
+    val avatarUrl: String = ""
 )
 
 data class TopicProgressRecord(

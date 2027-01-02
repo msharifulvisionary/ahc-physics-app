@@ -19,13 +19,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.graphics.Bitmap
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -97,11 +102,14 @@ fun StudentPortalScreen(
     onSaveChapterNote: (String, String) -> Unit,
     onSaveTarget: (StudyTargetPlan) -> Unit,
     onSyncPortal: () -> Unit,
+    onUploadCroppedAvatar: (Bitmap) -> Unit = {},
+    onUpdateAvatarUrl: (String) -> Unit = {},
+    onSaveCloudinaryConfig: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Dashboard, 1 = Syllabus, 2 = Target & Profile
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Dashboard, 1 = Syllabus, 2 = Target, 3 = Settings/Profile
     var focusedSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uiState.portalStatusMessage) {
@@ -191,11 +199,11 @@ fun StudentPortalScreen(
                             overallPercent = uiState.analytics.overallPercent,
                             hasPendingSync = uiState.hasPendingSync,
                             isSyncing = uiState.isPortalSyncing,
-                            onEditProfile = { selectedTab = 2 }
+                            onEditProfile = { selectedTab = 3 }
                         )
                     }
 
-                    // 3 Portal Section Tabs
+                    // 4 Portal Section Tabs: Dashboard, Syllabus, Target, Settings/Profile
                     item {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -207,7 +215,7 @@ fun StudentPortalScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 PortalSectionTabPill(
                                     icon = Icons.Rounded.Dashboard,
@@ -226,11 +234,19 @@ fun StudentPortalScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 PortalSectionTabPill(
-                                    icon = Icons.Rounded.AccountCircle,
-                                    label = "টার্গেট ও প্রোফাইল",
+                                    icon = Icons.Rounded.Flag,
+                                    label = "টার্গেট",
                                     selected = selectedTab == 2,
                                     onClick = { selectedTab = 2 },
                                     testTag = "portal_tab_target",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PortalSectionTabPill(
+                                    icon = Icons.Rounded.Settings,
+                                    label = "সেটিংস",
+                                    selected = selectedTab == 3,
+                                    onClick = { selectedTab = 3 },
+                                    testTag = "portal_tab_settings",
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -292,13 +308,27 @@ fun StudentPortalScreen(
                                 )
                             }
                         }
-                        else -> {
+                        2 -> {
                             item {
                                 StudentTargetAndProfileContent(
                                     profile = profile,
                                     targetPlan = uiState.targetPlan,
                                     upcomingExams = uiState.upcomingExams,
                                     onSaveTarget = onSaveTarget,
+                                    onUpdateProfile = onUpdateProfile,
+                                    onLogout = onLogout
+                                )
+                            }
+                        }
+                        else -> {
+                            item {
+                                StudentPortalProfileSettingsTab(
+                                    profile = profile,
+                                    cloudinaryConfig = uiState.cloudinaryConfig,
+                                    isAvatarUploading = uiState.isAvatarUploading,
+                                    onUploadCroppedAvatar = onUploadCroppedAvatar,
+                                    onUpdateAvatarUrl = onUpdateAvatarUrl,
+                                    onSaveCloudinaryConfig = onSaveCloudinaryConfig,
                                     onUpdateProfile = onUpdateProfile,
                                     onLogout = onLogout
                                 )
@@ -356,16 +386,27 @@ private fun StudentVirtualIdHeaderCard(
                     border = BorderStroke(1.5.dp, SkyHighlight.copy(alpha = 0.55f)),
                     modifier = Modifier.size(52.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = initials,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FrauncesFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            ),
-                            color = Color.White
+                    if (profile.avatarUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = profile.avatarUrl,
+                            contentDescription = profile.fullName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
                         )
+                    } else {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = initials,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = FrauncesFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
                     }
                 }
 
@@ -461,7 +502,7 @@ private fun PortalSectionTabPill(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 9.dp),
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -469,15 +510,15 @@ private fun PortalSectionTabPill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) Color.White else InkMuted,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            Spacer(modifier = Modifier.width(3.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = AnekBanglaFont,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp
+                    fontSize = 11.sp
                 ),
                 color = if (selected) Color.White else InkMuted,
                 maxLines = 1,

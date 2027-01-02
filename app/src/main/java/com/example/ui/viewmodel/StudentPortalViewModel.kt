@@ -18,6 +18,8 @@ import com.example.domain.model.StudentPortalLogic
 import com.example.domain.model.StudentProfile
 import com.example.domain.model.StudyTargetPlan
 import com.example.domain.model.TopicProgressStatus
+import android.graphics.Bitmap
+import com.example.data.remote.CloudinaryConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,11 +37,13 @@ data class StudentPortalUiState(
     val upcomingExams: List<ExamInfo> = emptyList(),
     val chapterNotes: Map<String, String> = emptyMap(),
     val isAuthLoading: Boolean = false,
+    val isAvatarUploading: Boolean = false,
     val authErrorMessage: String? = null,
     val portalStatusMessage: String? = null,
     val isPortalSyncing: Boolean = false,
     val hasPendingSync: Boolean = false,
-    val isSyllabusLoaded: Boolean = false
+    val isSyllabusLoaded: Boolean = false,
+    val cloudinaryConfig: CloudinaryConfig = CloudinaryConfig("", "")
 )
 
 class StudentPortalViewModel(
@@ -50,22 +54,32 @@ class StudentPortalViewModel(
 ) : AndroidViewModel(application) {
 
     private val _isAuthLoading = MutableStateFlow(false)
+    private val _isAvatarUploading = MutableStateFlow(false)
     private val _authErrorMessage = MutableStateFlow<String?>(null)
     private val _portalStatusMessage = MutableStateFlow<String?>(null)
     private val _isPortalSyncing = MutableStateFlow(false)
+    private val _cloudinaryConfig = MutableStateFlow(portalRepository.getCloudinaryConfig())
 
     val uiState: StateFlow<StudentPortalUiState> = combine(
         portalRepository.observeSessionState(),
         academicRepository.observeSyllabusSubjects(),
         academicRepository.observeExams(),
-        combine(_isAuthLoading, _authErrorMessage, _portalStatusMessage, _isPortalSyncing) { a, b, c, d ->
-            listOf(a, b, c, d)
-        }
-    ) { session: StudentPortalSessionState, syllabusSubjects, exams, flags ->
+        combine(
+            _isAuthLoading,
+            _authErrorMessage,
+            _portalStatusMessage,
+            _isPortalSyncing,
+            _isAvatarUploading
+        ) { a, b, c, d, e ->
+            listOf(a, b, c, d, e)
+        },
+        _cloudinaryConfig
+    ) { session: StudentPortalSessionState, syllabusSubjects, exams, flags, cloudinaryCfg ->
         val authLoading = flags[0] as Boolean
         val authError = flags[1] as String?
         val statusMsg = flags[2] as String?
         val portalSyncing = flags[3] as Boolean
+        val avatarUploading = flags[4] as Boolean
         val profile = session.profile
         val analytics = if (profile != null) {
             StudentPortalLogic.computeAnalytics(
@@ -96,11 +110,13 @@ class StudentPortalViewModel(
             upcomingExams = yearExams,
             chapterNotes = session.chapterNotes,
             isAuthLoading = authLoading,
+            isAvatarUploading = avatarUploading,
             authErrorMessage = authError,
             portalStatusMessage = statusMsg,
             isPortalSyncing = portalSyncing,
             hasPendingSync = session.hasPendingSync,
-            isSyllabusLoaded = syllabusSubjects.isNotEmpty()
+            isSyllabusLoaded = syllabusSubjects.isNotEmpty(),
+            cloudinaryConfig = cloudinaryCfg
         )
     }
         .flowOn(Dispatchers.Default)
@@ -217,6 +233,49 @@ class StudentPortalViewModel(
             }
             _isAuthLoading.value = false
         }
+    }
+
+    fun uploadCroppedAvatar(bitmap: Bitmap) {
+        if (_isAvatarUploading.value) return
+        viewModelScope.launch {
+            _isAvatarUploading.value = true
+            when (val outcome = portalRepository.uploadAndSaveAvatarBitmap(bitmap)) {
+                is StudentAuthOutcome.Success -> {
+                    _portalStatusMessage.value = if (outcome.isCloudSynced) {
+                        "প্রোফাইল ছবি Cloudinary-তে আপলোড হয়েছে"
+                    } else {
+                        "প্রোফাইল ছবি ডিভাইসে সেভ হয়েছে"
+                    }
+                }
+                is StudentAuthOutcome.Error -> {
+                    _portalStatusMessage.value = outcome.message
+                }
+            }
+            _isAvatarUploading.value = false
+        }
+    }
+
+    fun updateAvatarUrl(url: String) {
+        viewModelScope.launch {
+            when (val outcome = portalRepository.updateAvatarUrl(url)) {
+                is StudentAuthOutcome.Success -> {
+                    _portalStatusMessage.value = if (url.isBlank()) {
+                        "প্রোফাইল ছবি মুছে ফেলা হয়েছে"
+                    } else {
+                        "প্রোফাইল ছবির লিংক সেভ হয়েছে"
+                    }
+                }
+                is StudentAuthOutcome.Error -> {
+                    _portalStatusMessage.value = outcome.message
+                }
+            }
+        }
+    }
+
+    fun saveCloudinaryConfig(cloudName: String, uploadPreset: String) {
+        portalRepository.saveCloudinaryConfig(cloudName, uploadPreset)
+        _cloudinaryConfig.value = portalRepository.getCloudinaryConfig()
+        _portalStatusMessage.value = "Cloudinary সেটিংস সংরক্ষণ করা হয়েছে"
     }
 
     fun setTopicStatus(

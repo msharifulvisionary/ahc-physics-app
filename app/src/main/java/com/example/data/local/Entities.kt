@@ -422,7 +422,8 @@ data class StudentLocalAccountEntity(
     val passwordHash: String = "",
     val passwordSalt: String = "",
     val createdAt: String = "",
-    val isCloudSynced: Boolean = false
+    val isCloudSynced: Boolean = false,
+    val avatarUrl: String = ""
 )
 
 @Entity(tableName = "bd_student_targets")

@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.example.BuildConfig
 import com.example.R
@@ -312,15 +313,32 @@ fun DashboardScreen(
                         Surface(
                             shape = CircleShape,
                             color = AcademicTealTint,
-                            modifier = Modifier.size(36.dp)
+                            border = if (!studentProfile?.avatarUrl.isNullOrBlank()) {
+                                BorderStroke(1.2.dp, AcademicTeal)
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.size(38.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AccountCircle,
-                                    contentDescription = "Student Portal",
-                                    tint = AcademicTealDeep,
-                                    modifier = Modifier.size(21.dp)
+                            val avatarUrl = studentProfile?.avatarUrl.orEmpty()
+                            if (avatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = avatarUrl,
+                                    contentDescription = studentProfile?.fullName ?: "Student profile photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
                                 )
+                            } else {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountCircle,
+                                        contentDescription = "Student Portal",
+                                        tint = AcademicTealDeep,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {

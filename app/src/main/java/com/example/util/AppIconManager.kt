@@ -19,7 +19,7 @@ enum class AppIconStyle(
         labelEn = "Classic",
         labelBn = "মূল নীল",
         aliasClassName = "com.example.LauncherDefault",
-        previewRes = R.drawable.ic_ahc_logo_square,
+        previewRes = R.drawable.ic_app_icon_default,
         badgeColorHex = 0xFF0F172A
     ),
     TEAL_LAB(
@@ -53,6 +53,46 @@ enum class AppIconStyle(
         aliasClassName = "com.example.LauncherEmeraldBoard",
         previewRes = R.drawable.ic_app_icon_emerald_board,
         badgeColorHex = 0xFF112B1E
+    ),
+    MIDNIGHT_CRIMSON(
+        code = "midnight_crimson",
+        labelEn = "Crimson",
+        labelBn = "ক্রিমসন",
+        aliasClassName = "com.example.LauncherMidnightCrimson",
+        previewRes = R.drawable.ic_app_icon_midnight_crimson,
+        badgeColorHex = 0xFF240B14
+    ),
+    SLATE_GOLD(
+        code = "slate_gold",
+        labelEn = "Royal Gold",
+        labelBn = "গোল্ড স্লেট",
+        aliasClassName = "com.example.LauncherSlateGold",
+        previewRes = R.drawable.ic_app_icon_slate_gold,
+        badgeColorHex = 0xFF151821
+    ),
+    OCEAN_CYAN(
+        code = "ocean_cyan",
+        labelEn = "Ocean",
+        labelBn = "ওশান সায়ান",
+        aliasClassName = "com.example.LauncherOceanCyan",
+        previewRes = R.drawable.ic_app_icon_ocean_cyan,
+        badgeColorHex = 0xFF071E2E
+    ),
+    DEEP_VIOLET(
+        code = "deep_violet",
+        labelEn = "Nebula",
+        labelBn = "নেবুলা বেগুনি",
+        aliasClassName = "com.example.LauncherDeepViolet",
+        previewRes = R.drawable.ic_app_icon_deep_violet,
+        badgeColorHex = 0xFF1A0F2E
+    ),
+    OBSIDIAN_MONO(
+        code = "obsidian_mono",
+        labelEn = "Mono",
+        labelBn = "মনো ডার্ক",
+        aliasClassName = "com.example.LauncherObsidianMono",
+        previewRes = R.drawable.ic_app_icon_obsidian_mono,
+        badgeColorHex = 0xFF111318
     );
 
     companion object {

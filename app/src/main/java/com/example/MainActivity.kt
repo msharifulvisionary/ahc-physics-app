@@ -18,6 +18,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -424,6 +425,7 @@ private fun AHCPhysicsAppShell(
                         currentRoute = currentRoute,
                         moreSheetVisible = moreSheetVisible,
                         hasUpdateBadge = hasUpdateBadge,
+                        studentAvatarUrl = portalUiState.profile?.avatarUrl.orEmpty(),
                         onSelectDestination = { dest ->
                             if (dest.isMoreTrigger) {
                                 moreSheetVisible = !moreSheetVisible
@@ -441,6 +443,7 @@ private fun AHCPhysicsAppShell(
                     .padding(innerPadding)
             ) {
                 if (showChrome && useRail) {
+                    val railAvatarUrl = portalUiState.profile?.avatarUrl.orEmpty()
                     NavigationRail(
                         containerColor = NavyAbyss,
                         modifier = Modifier.statusBarsPadding()
@@ -469,10 +472,26 @@ private fun AHCPhysicsAppShell(
                                 ),
                                 icon = {
                                     Box(contentAlignment = Alignment.TopEnd) {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes)
-                                        )
+                                        if (dest.route == DeepLinkContract.ROUTE_STUDENT_PORTAL && railAvatarUrl.isNotBlank()) {
+                                            coil.compose.AsyncImage(
+                                                model = railAvatarUrl,
+                                                contentDescription = stringResource(dest.labelRes),
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(CircleShape)
+                                                    .border(
+                                                        width = if (selected) 1.5.dp else 1.dp,
+                                                        color = if (selected) SkyHighlight else Color.White.copy(alpha = 0.6f),
+                                                        shape = CircleShape
+                                                    )
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = stringResource(dest.labelRes)
+                                            )
+                                        }
                                         if (hasUpdateBadge && dest.isMoreTrigger) {
                                             Box(
                                                 modifier = Modifier
@@ -758,7 +777,10 @@ private fun AHCPhysicsAppShell(
                                 onBulkSetChapterCompleted = studentPortalViewModel::setChapterAllCompleted,
                                 onSaveChapterNote = studentPortalViewModel::saveChapterNote,
                                 onSaveTarget = studentPortalViewModel::updateStudyTarget,
-                                onSyncPortal = studentPortalViewModel::syncPortalAndSyllabus
+                                onSyncPortal = studentPortalViewModel::syncPortalAndSyllabus,
+                                onUploadCroppedAvatar = studentPortalViewModel::uploadCroppedAvatar,
+                                onUpdateAvatarUrl = studentPortalViewModel::updateAvatarUrl,
+                                onSaveCloudinaryConfig = studentPortalViewModel::saveCloudinaryConfig
                             )
                         }
                         composable(
@@ -859,6 +881,7 @@ private fun AhcFloatingBottomBar(
     currentRoute: String?,
     moreSheetVisible: Boolean,
     hasUpdateBadge: Boolean = false,
+    studentAvatarUrl: String = "",
     onSelectDestination: (NavDestination) -> Unit
 ) {
     Box(
@@ -936,14 +959,32 @@ private fun AhcFloatingBottomBar(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Box(contentAlignment = Alignment.TopCenter) {
-                                Icon(
-                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = stringResource(dest.labelRes),
-                                    tint = iconTint,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .scale(iconScale)
-                                )
+                                if (dest.route == DeepLinkContract.ROUTE_STUDENT_PORTAL && studentAvatarUrl.isNotBlank()) {
+                                    coil.compose.AsyncImage(
+                                        model = studentAvatarUrl,
+                                        contentDescription = stringResource(dest.labelRes),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(21.dp)
+                                            .scale(iconScale)
+                                            .clip(CircleShape)
+                                            .border(
+                                                width = if (selected) 1.5.dp else 1.dp,
+                                                color = if (selected) SkyHighlight else Color.White.copy(alpha = 0.55f),
+                                                shape = CircleShape
+                                            )
+                                            .testTag("bottom_nav_student_avatar")
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = stringResource(dest.labelRes),
+                                        tint = iconTint,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .scale(iconScale)
+                                    )
+                                }
                                 if (dest.isMoreTrigger && currentRoute in DeepLinkContract.moreChildRoutes && !moreSheetVisible && !hasUpdateBadge) {
                                     Box(
                                         modifier = Modifier
