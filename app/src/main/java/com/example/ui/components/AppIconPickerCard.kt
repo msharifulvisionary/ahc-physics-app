@@ -120,8 +120,10 @@ fun AppIconPickerContent(
                             Image(
                                 painter = painterResource(id = style.previewRes),
                                 contentDescription = style.labelEn,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(4.5.dp)
                             )
                         }
 

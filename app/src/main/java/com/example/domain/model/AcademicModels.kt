@@ -340,7 +340,7 @@ enum class WidgetThemeMode(
 
     companion object {
         fun fromCode(code: String?): WidgetThemeMode =
-            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: MIDNIGHT_NAVY
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: LAVENDER_PAPER
     }
 }
 
@@ -366,7 +366,7 @@ data class UserPreferences(
     val autoSyncEnabled: Boolean = true,
     val syncIntervalHours: Int = 2,
     val compactWidgetMode: Boolean = false,
-    val widgetTheme: WidgetThemeMode = WidgetThemeMode.MIDNIGHT_NAVY,
+    val widgetTheme: WidgetThemeMode = WidgetThemeMode.LAVENDER_PAPER,
     val widgetOpacity: Float = 0.96f,
     val liveClassNotificationEnabled: Boolean = false,
     val autoExamModeEnabled: Boolean = true,
@@ -422,7 +422,9 @@ sealed class AppUpdateDownloadState {
         val downloadId: Long,
         val fileName: String,
         val versionName: String,
-        val sha256Status: Sha256Status = Sha256Status.NOT_PROVIDED
+        val sha256Status: Sha256Status = Sha256Status.NOT_PROVIDED,
+        val localApkPath: String = "",
+        val targetVersionCode: Int = 0
     ) : AppUpdateDownloadState()
     data class Failed(
         val message: String,

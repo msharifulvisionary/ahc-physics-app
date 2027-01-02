@@ -1,6 +1,11 @@
 package com.example.data.remote
 
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Url
@@ -199,6 +204,25 @@ interface SupabaseApiService {
         @Query("order") order: String = "created_at.desc",
         @Query("limit") limit: Int = SupabaseSchemaConfig.LIMIT_BLOOD_DONATIONS
     ): List<BloodDonationRowDto>
+
+    // App-only Student Portal RPCs (bd_* isolated Supabase functions)
+    @POST("rpc/bd_register_student")
+    suspend fun bdRegisterStudent(@Body body: BdRegisterRequestDto): Response<ResponseBody>
+
+    @POST("rpc/bd_login_student")
+    suspend fun bdLoginStudent(@Body body: BdLoginRequestDto): Response<ResponseBody>
+
+    @POST("rpc/bd_logout_student")
+    suspend fun bdLogoutStudent(@Body body: BdSessionTokenRequestDto): Response<ResponseBody>
+
+    @POST("rpc/bd_update_student_profile")
+    suspend fun bdUpdateStudentProfile(@Body body: BdUpdateProfileRequestDto): Response<ResponseBody>
+
+    @POST("rpc/bd_fetch_student_portal_data")
+    suspend fun bdFetchStudentPortalData(@Body body: BdSessionTokenRequestDto): Response<ResponseBody>
+
+    @POST("rpc/bd_sync_student_portal_data")
+    suspend fun bdSyncStudentPortalData(@Body body: RequestBody): Response<ResponseBody>
 }
 
 interface UpdateCheckApiService {

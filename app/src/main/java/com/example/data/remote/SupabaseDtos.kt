@@ -480,6 +480,41 @@ data class BloodDonationRowDto(
     @Json(name = "created_at") val createdAt: String? = null
 )
 
+// Student Portal RPC DTOs (App-only bd_* Supabase schema)
+@JsonClass(generateAdapter = true)
+data class BdRegisterRequestDto(
+    @Json(name = "p_full_name") val fullName: String,
+    @Json(name = "p_academic_session") val academicSession: String,
+    @Json(name = "p_academic_year") val academicYear: String,
+    @Json(name = "p_roll_number") val rollNumber: String,
+    @Json(name = "p_registration_number") val registrationNumber: String,
+    @Json(name = "p_username") val username: String,
+    @Json(name = "p_password") val password: String,
+    @Json(name = "p_device_label") val deviceLabel: String = "android"
+)
+
+@JsonClass(generateAdapter = true)
+data class BdLoginRequestDto(
+    @Json(name = "p_identifier") val identifier: String,
+    @Json(name = "p_password") val password: String,
+    @Json(name = "p_device_label") val deviceLabel: String = "android"
+)
+
+@JsonClass(generateAdapter = true)
+data class BdSessionTokenRequestDto(
+    @Json(name = "p_session_token") val sessionToken: String
+)
+
+@JsonClass(generateAdapter = true)
+data class BdUpdateProfileRequestDto(
+    @Json(name = "p_session_token") val sessionToken: String,
+    @Json(name = "p_full_name") val fullName: String,
+    @Json(name = "p_academic_session") val academicSession: String,
+    @Json(name = "p_academic_year") val academicYear: String,
+    @Json(name = "p_roll_number") val rollNumber: String,
+    @Json(name = "p_registration_number") val registrationNumber: String
+)
+
 
 
 

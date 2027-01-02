@@ -307,6 +307,40 @@ object AcademicScheduleLogic {
         return if (isTrustedApkDownloadUrl(safe)) safe else null
     }
 
+    fun compareSemanticVersions(v1: String, v2: String): Int {
+        fun parseParts(raw: String): List<Int> =
+            raw.trim()
+                .removePrefix("v")
+                .removePrefix("V")
+                .substringBefore("-")
+                .split(".")
+                .mapNotNull { it.trim().toIntOrNull() }
+                .ifEmpty { listOf(0) }
+
+        val p1 = parseParts(v1)
+        val p2 = parseParts(v2)
+        val maxLen = maxOf(p1.size, p2.size)
+        for (i in 0 until maxLen) {
+            val a = p1.getOrElse(i) { 0 }
+            val b = p2.getOrElse(i) { 0 }
+            if (a != b) return a.compareTo(b)
+        }
+        return 0
+    }
+
+    fun isNewerAppVersion(
+        currentVersionCode: Int,
+        currentVersionName: String,
+        latestVersionCode: Int,
+        latestVersionName: String
+    ): Boolean {
+        if (latestVersionCode <= 0) return false
+        if (latestVersionCode > currentVersionCode) return true
+        if (latestVersionCode < currentVersionCode) return false
+        if (latestVersionName.isBlank() || currentVersionName.isBlank()) return false
+        return compareSemanticVersions(latestVersionName, currentVersionName) > 0
+    }
+
     fun containsBengaliScript(text: String): Boolean =
         text.any { it in '\u0980'..'\u09FF' }
 

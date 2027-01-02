@@ -508,4 +508,89 @@ interface AcademicDao {
         clearBloodDonations()
         if (items.isNotEmpty()) insertBloodDonations(items)
     }
+
+    // Student Portal (App-only bd_* tables)
+    @Query("SELECT * FROM bd_student_accounts WHERE id = :studentId LIMIT 1")
+    fun observeStudentAccountById(studentId: String): Flow<StudentLocalAccountEntity?>
+
+    @Query("SELECT * FROM bd_student_accounts WHERE id = :studentId LIMIT 1")
+    suspend fun getStudentAccountById(studentId: String): StudentLocalAccountEntity?
+
+    @Query("SELECT * FROM bd_student_accounts WHERE lower(username) = lower(:identifier) OR rollNumber = :identifier LIMIT 1")
+    suspend fun findStudentAccountByIdentifier(identifier: String): StudentLocalAccountEntity?
+
+    @Query("SELECT * FROM bd_student_accounts WHERE lower(username) = lower(:username) LIMIT 1")
+    suspend fun findStudentByUsername(username: String): StudentLocalAccountEntity?
+
+    @Query("SELECT * FROM bd_student_accounts WHERE academicSession = :session AND rollNumber = :roll LIMIT 1")
+    suspend fun findStudentBySessionAndRoll(session: String, roll: String): StudentLocalAccountEntity?
+
+    @Query("SELECT * FROM bd_student_accounts WHERE registrationNumber = :regNo LIMIT 1")
+    suspend fun findStudentByRegistration(regNo: String): StudentLocalAccountEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudentAccount(account: StudentLocalAccountEntity)
+
+    @Query("SELECT * FROM bd_student_targets WHERE studentId = :studentId LIMIT 1")
+    fun observeStudentTarget(studentId: String): Flow<StudentTargetEntity?>
+
+    @Query("SELECT * FROM bd_student_targets WHERE studentId = :studentId LIMIT 1")
+    suspend fun getStudentTargetSnapshot(studentId: String): StudentTargetEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudentTarget(target: StudentTargetEntity)
+
+    @Query("SELECT * FROM bd_student_topic_progress WHERE studentId = :studentId")
+    fun observeTopicProgress(studentId: String): Flow<List<StudentTopicProgressEntity>>
+
+    @Query("SELECT * FROM bd_student_topic_progress WHERE studentId = :studentId")
+    suspend fun getTopicProgressSnapshot(studentId: String): List<StudentTopicProgressEntity>
+
+    @Query("SELECT * FROM bd_student_topic_progress WHERE rowKey = :rowKey LIMIT 1")
+    suspend fun getTopicProgressByRowKey(rowKey: String): StudentTopicProgressEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTopicProgress(item: StudentTopicProgressEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTopicProgressList(items: List<StudentTopicProgressEntity>)
+
+    @Query("SELECT * FROM bd_student_chapter_notes WHERE studentId = :studentId")
+    fun observeChapterNotes(studentId: String): Flow<List<StudentChapterNoteEntity>>
+
+    @Query("SELECT * FROM bd_student_chapter_notes WHERE studentId = :studentId")
+    suspend fun getChapterNotesSnapshot(studentId: String): List<StudentChapterNoteEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertChapterNote(item: StudentChapterNoteEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertChapterNotes(items: List<StudentChapterNoteEntity>)
+
+    @Query("SELECT * FROM bd_student_study_logs WHERE studentId = :studentId ORDER BY dateIso ASC")
+    fun observeStudyLogs(studentId: String): Flow<List<StudentStudyLogEntity>>
+
+    @Query("SELECT * FROM bd_student_study_logs WHERE studentId = :studentId ORDER BY dateIso ASC")
+    suspend fun getStudyLogsSnapshot(studentId: String): List<StudentStudyLogEntity>
+
+    @Query("SELECT * FROM bd_student_study_logs WHERE rowKey = :rowKey LIMIT 1")
+    suspend fun getStudyLogByRowKey(rowKey: String): StudentStudyLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudyLog(item: StudentStudyLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudyLogs(items: List<StudentStudyLogEntity>)
+
+    @Query("UPDATE bd_student_topic_progress SET pendingSync = 0 WHERE studentId = :studentId")
+    suspend fun markTopicProgressSynced(studentId: String)
+
+    @Query("UPDATE bd_student_chapter_notes SET pendingSync = 0 WHERE studentId = :studentId")
+    suspend fun markChapterNotesSynced(studentId: String)
+
+    @Query("UPDATE bd_student_targets SET pendingSync = 0 WHERE studentId = :studentId")
+    suspend fun markTargetSynced(studentId: String)
+
+    @Query("UPDATE bd_student_study_logs SET pendingSync = 0 WHERE studentId = :studentId")
+    suspend fun markStudyLogsSynced(studentId: String)
 }

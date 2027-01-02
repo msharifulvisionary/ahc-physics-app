@@ -1,5 +1,6 @@
 package com.example.widget
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -53,10 +54,15 @@ class AcademicQuickTileService : TileService() {
                 )
                 runCatching { startActivityAndCollapse(pendingIntent) }
             } else {
-                @Suppress("DEPRECATION")
-                runCatching { startActivityAndCollapse(launchIntent) }
+                launchLegacyActivityAndCollapse(launchIntent)
             }
         }
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun launchLegacyActivityAndCollapse(intent: Intent) {
+        runCatching { startActivityAndCollapse(intent) }
     }
 
     override fun onDestroy() {

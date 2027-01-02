@@ -236,8 +236,20 @@ object AcademicAlertNotificationManager {
                 .setContentIntent(pi)
                 .build()
 
-            NotificationManagerCompat.from(context).notify(notificationId, notification)
-            true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return false
+            }
+            try {
+                NotificationManagerCompat.from(context).notify(notificationId, notification)
+                true
+            } catch (_: SecurityException) {
+                false
+            }
         }.getOrDefault(false)
     }
 }

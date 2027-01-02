@@ -48,6 +48,7 @@ object DeepLinkContract {
     const val ROUTE_BLOOD_SEARCH = "blood_search"
     const val ROUTE_SEARCH = "search"
     const val ROUTE_OFFLINE_DOWNLOADS = "offline_downloads"
+    const val ROUTE_STUDENT_PORTAL = "student_portal"
 
     // Compatibility route for Home Screen widgets
     const val ROUTE_STUDY = ROUTE_EXAM
@@ -61,6 +62,7 @@ object DeepLinkContract {
     const val ROUTE_ATTACHMENT_VIEWER_PATTERN = "attachment_viewer?url={url}&title={title}&video={video}"
 
     val moreChildRoutes: Set<String> = setOf(
+        ROUTE_SETTINGS,
         ROUTE_EXAM,
         ROUTE_UPDATES,
         ROUTE_MATERIALS,

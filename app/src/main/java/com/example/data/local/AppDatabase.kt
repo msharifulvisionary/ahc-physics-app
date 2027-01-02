@@ -36,9 +36,14 @@ import androidx.room.RoomDatabase
         BloodDonorEntity::class,
         BloodBannerSlideEntity::class,
         BloodCampaignEntity::class,
-        BloodDonationEntity::class
+        BloodDonationEntity::class,
+        StudentLocalAccountEntity::class,
+        StudentTargetEntity::class,
+        StudentTopicProgressEntity::class,
+        StudentChapterNoteEntity::class,
+        StudentStudyLogEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

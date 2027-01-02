@@ -758,7 +758,7 @@ fun NewsDetailScreen(
 ) {
     val context = LocalContext.current
     var zoomImageUrl by remember { mutableStateOf<String?>(null) }
-    var readerFontSizeSp by rememberSaveable { mutableFloatStateOf(15.5f) }
+    var readerFontSizeSp by rememberSaveable { mutableFloatStateOf(14f) }
 
     zoomImageUrl?.let { url ->
         FullScreenImageViewerDialog(
@@ -823,22 +823,34 @@ fun NewsDetailScreen(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                // Sleek Zoom Control Pill
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = NewsVioletTint.copy(alpha = 0.55f),
-                    border = BorderStroke(0.8.dp, NewsViolet.copy(alpha = 0.2f))
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { readerFontSizeSp = (readerFontSizeSp - 1.5f).coerceAtLeast(12.5f) },
-                            modifier = Modifier.testTag("news_font_decrease")
+                // Sleek Compact Zoom Control Pill (keeps 48.dp touch targets via minimumInteractiveComponentSize)
+                Box(contentAlignment = Alignment.Center) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = NewsVioletTint.copy(alpha = 0.55f),
+                        border = BorderStroke(0.8.dp, NewsViolet.copy(alpha = 0.22f)),
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(vertical = 10.dp)
+                    ) {}
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable { readerFontSizeSp = (readerFontSizeSp - 1f).coerceAtLeast(11f) }
+                                .testTag("news_font_decrease")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ZoomOut,
                                 contentDescription = "ফন্ট ছোট করুন",
                                 tint = NewsVioletInk,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                         Text(
@@ -846,19 +858,25 @@ fun NewsDetailScreen(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AnekBanglaFont,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp
+                                fontSize = 11.sp
                             ),
-                            color = NewsVioletInk
+                            color = NewsVioletInk,
+                            modifier = Modifier.padding(horizontal = 2.dp)
                         )
-                        IconButton(
-                            onClick = { readerFontSizeSp = (readerFontSizeSp + 1.5f).coerceAtMost(24f) },
-                            modifier = Modifier.testTag("news_font_increase")
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable { readerFontSizeSp = (readerFontSizeSp + 1f).coerceAtMost(24f) }
+                                .testTag("news_font_increase")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ZoomIn,
                                 contentDescription = "ফন্ট বড় করুন",
                                 tint = NewsVioletInk,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }

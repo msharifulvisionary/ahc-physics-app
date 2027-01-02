@@ -366,7 +366,7 @@ object SettingsBackupManager {
             autoSyncEnabled = obj.optBoolean("autoSyncEnabled", true),
             syncIntervalHours = safeInterval,
             compactWidgetMode = obj.optBoolean("compactWidgetMode", false),
-            widgetTheme = WidgetThemeMode.fromCode(obj.optString("widgetTheme", WidgetThemeMode.MIDNIGHT_NAVY.code)),
+            widgetTheme = WidgetThemeMode.fromCode(obj.optString("widgetTheme", WidgetThemeMode.LAVENDER_PAPER.code)),
             widgetOpacity = obj.optDouble("widgetOpacity", 0.96).toFloat().coerceIn(0.40f, 1.0f),
             liveClassNotificationEnabled = obj.optBoolean("liveClassNotificationEnabled", false),
             autoExamModeEnabled = obj.optBoolean("autoExamModeEnabled", true),

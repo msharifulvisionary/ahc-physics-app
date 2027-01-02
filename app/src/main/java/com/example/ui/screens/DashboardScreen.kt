@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -103,6 +104,7 @@ import com.example.domain.model.HeroSlide
 import com.example.domain.model.HolidayScheduleLogic
 import com.example.domain.model.Notice
 import com.example.domain.model.ScrollingUpdate
+import com.example.domain.model.StudentProfile
 import com.example.domain.model.StudyNote
 import com.example.domain.model.SyncStatus
 import com.example.domain.model.WeatherConditionKind
@@ -168,7 +170,10 @@ fun DashboardScreen(
     onCalendarMonthChanged: (Int, Int) -> Unit = { _, _ -> },
     onRefreshWeather: () -> Unit = {},
     onOpenVideoLink: (String, String) -> Unit = onOpenInAppLink,
-    onNavigateSearch: () -> Unit = {}
+    onNavigateSearch: () -> Unit = {},
+    studentProfile: StudentProfile? = null,
+    studentOverallPercent: Float = 0f,
+    onNavigateStudentPortal: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val todayDate = LocalDate.now()
@@ -221,7 +226,8 @@ fun DashboardScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 840.dp),
+                .widthIn(max = 840.dp)
+                .testTag("dashboard_lazy_column"),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -278,6 +284,91 @@ fun DashboardScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+
+            // 1c. Compact Student Portal Quick Access Banner
+            item {
+                val pct = (studentOverallPercent * 100f).roundToInt()
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = CardSurface,
+                    border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.35f)),
+                    shadowElevation = 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .clickable { onNavigateStudentPortal() }
+                        .testTag("dashboard_student_portal_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = AcademicTealTint,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccountCircle,
+                                    contentDescription = "Student Portal",
+                                    tint = AcademicTealDeep,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (studentProfile != null) {
+                                    studentProfile.fullName
+                                } else {
+                                    "স্টুডেন্ট পোর্টাল ও সিলেবাস ট্র্যাকার"
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                ),
+                                color = AcademicNavy,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (studentProfile != null) {
+                                    "রোল: ${studentProfile.rollNumber} • ${studentProfile.academicYear.labelBn} • সিলেবাস সম্পন্ন: $pct%"
+                                } else {
+                                    "লগইন বা রেজিস্ট্রেশন করে নিজের সিলেবাস ও টার্গেট ট্র্যাক করুন"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontSize = 11.5.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = AcademicNavy
+                        ) {
+                            Text(
+                                text = if (studentProfile != null) "ড্যাশবোর্ড" else "প্রবেশ করুন",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AnekBanglaFont,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                ),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }

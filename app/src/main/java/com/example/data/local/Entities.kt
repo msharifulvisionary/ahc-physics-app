@@ -410,6 +410,66 @@ data class BloodDonationEntity(
     val createdAt: String
 )
 
+@Entity(tableName = "bd_student_accounts")
+data class StudentLocalAccountEntity(
+    @PrimaryKey val id: String,
+    val fullName: String,
+    val academicSession: String,
+    val academicYear: String,
+    val rollNumber: String,
+    val registrationNumber: String,
+    val username: String,
+    val passwordHash: String = "",
+    val passwordSalt: String = "",
+    val createdAt: String = "",
+    val isCloudSynced: Boolean = false
+)
+
+@Entity(tableName = "bd_student_targets")
+data class StudentTargetEntity(
+    @PrimaryKey val studentId: String,
+    val targetExamDateIso: String = "",
+    val targetExamTitle: String = "",
+    val dailyTopicGoal: Int = 3,
+    val weeklyChapterGoal: Int = 2,
+    val reminderEnabled: Boolean = false,
+    val reminderTime: String = "20:00",
+    val pendingSync: Boolean = false
+)
+
+@Entity(tableName = "bd_student_topic_progress")
+data class StudentTopicProgressEntity(
+    @PrimaryKey val rowKey: String,
+    val studentId: String,
+    val topicKey: String,
+    val subjectId: String,
+    val chapterIndex: Int,
+    val topicIndex: Int,
+    val status: String,
+    val completedDateIso: String = "",
+    val pendingSync: Boolean = false
+)
+
+@Entity(tableName = "bd_student_chapter_notes")
+data class StudentChapterNoteEntity(
+    @PrimaryKey val rowKey: String,
+    val studentId: String,
+    val chapterKey: String,
+    val noteText: String,
+    val updatedAtEpochMs: Long = 0L,
+    val pendingSync: Boolean = false
+)
+
+@Entity(tableName = "bd_student_study_logs")
+data class StudentStudyLogEntity(
+    @PrimaryKey val rowKey: String,
+    val studentId: String,
+    val dateIso: String,
+    val topicsCompleted: Int = 0,
+    val minutesStudied: Int = 0,
+    val pendingSync: Boolean = false
+)
+
 // Mappers
 fun ClassRoutineEntity.toDomain(): ClassRoutine = ClassRoutine(
     id = id,

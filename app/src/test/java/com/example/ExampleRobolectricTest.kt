@@ -46,25 +46,39 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("routine_default_year_option_masters").assertIsDisplayed()
     composeTestRule.onNodeWithTag("routine_settings_save_button").performClick()
 
-    // Navigate Routine -> Notices -> More -> Teachers -> Home -> Routine -> Notices
+    // Navigate Routine -> Notices -> Login -> More (Settings) -> Home -> Quick More -> Teachers -> Home
     composeTestRule.onNodeWithTag("nav_tab_notices").assertIsDisplayed().performClick()
     composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("nav_tab_login").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("portal_auth_tab_login").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_more").assertIsDisplayed().performClick()
     composeTestRule.mainClock.advanceTimeBy(400L)
     composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("more_sheet_close_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("more_hero_portal_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("more_tile_settings").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("settings_lazy_column").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_home").assertIsDisplayed().performClick()
+    composeTestRule.mainClock.advanceTimeBy(300L)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("home_summary_weather_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("quick_more_tile"))
+    composeTestRule.onNodeWithTag("quick_more_tile").assertIsDisplayed().performClick()
+    composeTestRule.mainClock.advanceTimeBy(400L)
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("more_tile_exam").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("more_tile_syllabus").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("more_tile_updates").assertIsDisplayed()
     composeTestRule.onNodeWithTag("more_tile_teachers").performScrollTo().assertIsDisplayed().performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("nav_tab_home").assertIsDisplayed().performClick()
+    composeTestRule.mainClock.advanceTimeBy(300L)
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("home_summary_weather_card").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_routine").assertIsDisplayed().performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("routine_settings_button").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_notices").assertIsDisplayed().performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("nav_tab_home").assertIsDisplayed().performClick()
-    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("home_summary_weather_card"))
     composeTestRule.onNodeWithTag("home_summary_weather_card").assertIsDisplayed()
   }
 }
@@ -1251,15 +1265,15 @@ class PopulatedScreensRobolectricTest {
   }
 
   @Test
-  fun `midnight navy default theme and exam widget timeline and date switcher work`() {
-    // 1. Default widget theme must be MIDNIGHT_NAVY
+  fun `lavender paper default theme and exam widget timeline and date switcher work`() {
+    // 1. Default widget theme must be LAVENDER_PAPER
     assertTrue(
-      "Default UserPreferences.widgetTheme must be MIDNIGHT_NAVY",
-      com.example.domain.model.UserPreferences().widgetTheme == com.example.domain.model.WidgetThemeMode.MIDNIGHT_NAVY
+      "Default UserPreferences.widgetTheme must be LAVENDER_PAPER",
+      com.example.domain.model.UserPreferences().widgetTheme == com.example.domain.model.WidgetThemeMode.LAVENDER_PAPER
     )
     assertTrue(
-      "Fallback WidgetThemeMode.fromCode must return MIDNIGHT_NAVY",
-      com.example.domain.model.WidgetThemeMode.fromCode("unknown") == com.example.domain.model.WidgetThemeMode.MIDNIGHT_NAVY
+      "Fallback WidgetThemeMode.fromCode must return LAVENDER_PAPER",
+      com.example.domain.model.WidgetThemeMode.fromCode("unknown") == com.example.domain.model.WidgetThemeMode.LAVENDER_PAPER
     )
     assertTrue(
       "Default background sync interval must be 2 hours",
@@ -1666,16 +1680,66 @@ class PopulatedScreensRobolectricTest {
     org.junit.Assert.assertFalse(copy.expandedText.contains("🚀"))
     assertTrue(copy.expandedText.contains("uninstall"))
 
-    // 4. Settings update card renders controls cleanly
+    // 4. Semantic & versionCode comparison prevents false update alerts
+    org.junit.Assert.assertFalse(
+      com.example.domain.model.AcademicScheduleLogic.isNewerAppVersion(
+        currentVersionCode = 4,
+        currentVersionName = "1.0.3",
+        latestVersionCode = 4,
+        latestVersionName = "1.0.3"
+      )
+    )
+    org.junit.Assert.assertFalse(
+      com.example.domain.model.AcademicScheduleLogic.isNewerAppVersion(
+        currentVersionCode = 4,
+        currentVersionName = "1.0.3",
+        latestVersionCode = 3,
+        latestVersionName = "1.0.2"
+      )
+    )
+    assertTrue(
+      com.example.domain.model.AcademicScheduleLogic.isNewerAppVersion(
+        currentVersionCode = 4,
+        currentVersionName = "1.0.3",
+        latestVersionCode = 5,
+        latestVersionName = "1.0.4"
+      )
+    )
+    assertTrue(
+      com.example.domain.model.AcademicScheduleLogic.isNewerAppVersion(
+        currentVersionCode = 4,
+        currentVersionName = "1.0.3",
+        latestVersionCode = 4,
+        latestVersionName = "1.0.4"
+      )
+    )
+
+    // 5. FileProvider install APK intent uses ACTION_VIEW + archive MIME + read grant
+    val appCtx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    val apkUpdatesDir = java.io.File(appCtx.filesDir, "apk_updates").apply { mkdirs() }
+    val dummyApk = java.io.File(apkUpdatesDir, "ahc-physics-1.0.4.apk").apply {
+      writeBytes(ByteArray(2048) { 0x50 })
+    }
+    val installIntent = com.example.util.AppUpdateDownloadManager.createInstallApkIntent(appCtx, dummyApk.absolutePath)
+    org.junit.Assert.assertNotNull(installIntent)
+    org.junit.Assert.assertEquals(android.content.Intent.ACTION_VIEW, installIntent!!.action)
+    org.junit.Assert.assertEquals("application/vnd.android.package-archive", installIntent.type)
+    assertTrue((installIntent.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+    dummyApk.delete()
+
+    // 6. Settings update card renders controls cleanly, shows success banner, and omits GitHub Release notes link
     val uiState = com.example.ui.viewmodel.AppUiState(
       updateCheckResult = update,
       autoUpdateCheckEnabled = true,
       lastUpdateCheckEpochMs = update.checkedAtEpochMs,
+      justUpdatedToVersion = "1.0.3",
       updateDownloadState = com.example.domain.model.AppUpdateDownloadState.Completed(
         downloadId = 7L,
         fileName = "ahc-physics-1.0.3.apk",
         versionName = "1.0.3",
-        sha256Status = com.example.domain.model.Sha256Status.VERIFIED
+        sha256Status = com.example.domain.model.Sha256Status.VERIFIED,
+        localApkPath = "/tmp/dummy.apk",
+        targetVersionCode = 4
       )
     )
     composeRule.setContent {
@@ -1685,19 +1749,55 @@ class PopulatedScreensRobolectricTest {
           autoUpdateCheckEnabled = uiState.autoUpdateCheckEnabled,
           lastUpdateCheckEpochMs = uiState.lastUpdateCheckEpochMs,
           downloadState = uiState.updateDownloadState,
+          justUpdatedToVersion = uiState.justUpdatedToVersion,
           onToggleAutoUpdateCheck = {},
           onCheckUpdates = {},
           onDownloadUpdate = {},
           onCancelDownload = {},
-          onOpenDownloadsFolder = {}
+          onOpenDownloadsFolder = {},
+          onDismissJustUpdated = {}
         )
       }
     }
+    composeRule.onNodeWithTag("update_success_banner").assertIsDisplayed()
     composeRule.onNodeWithTag("toggle_auto_update_check").assertIsDisplayed()
     composeRule.onNodeWithTag("update_available_card").assertIsDisplayed()
     composeRule.onNodeWithTag("open_downloads_install_button").assertIsDisplayed()
     composeRule.onNodeWithTag("check_updates_button").assertIsDisplayed()
     composeRule.onNodeWithTag("update_inplace_hint").assertIsDisplayed()
+    composeRule.onNodeWithText("GitHub Release নোট দেখুন", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun newsDetailZoomStartsAt14AndBatteryDndHelpersAreSafe() {
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.screens.NewsDetailScreen(
+          article = com.example.domain.model.NewsArticle(
+            id = "n1",
+            title = "পদার্থবিজ্ঞান সেমিনার ২০২৭",
+            slug = "seminar-2027",
+            excerpt = "বিস্তারিত",
+            content = "সেমিনার কক্ষে উপস্থিত থাকুন।",
+            thumbnailUrl = "",
+            category = "News",
+            readTime = "২ মি.",
+            authorName = "AHC Physics",
+            authorAvatar = "",
+            createdAt = "2027-01-01"
+          ),
+          onBack = {},
+          onOpenInAppLink = { _, _ -> }
+        )
+      }
+    }
+    composeRule.onNodeWithTag("news_font_decrease").assertIsDisplayed()
+    composeRule.onNodeWithTag("news_font_increase").assertIsDisplayed()
+    composeRule.onNodeWithText("১৪").assertIsDisplayed()
+    composeRule.onNodeWithTag("news_font_increase").performClick()
+    composeRule.onNodeWithText("১৫").assertIsDisplayed()
+    composeRule.onNodeWithTag("news_font_decrease").performClick()
+    composeRule.onNodeWithText("১৪").assertIsDisplayed()
   }
 
   @Test
@@ -1916,6 +2016,173 @@ class PopulatedScreensRobolectricTest {
     composeRule.onNodeWithTag("settings_lazy_column")
       .performScrollToNode(hasTestTag("backup_export_button"))
     composeRule.onNodeWithTag("backup_export_button").assertIsDisplayed()
+  }
+
+  @Test
+  fun studentPortalValidationAnalyticsAuthAndDashboardWork() {
+    // 1. Form validation rules
+    val mismatch = com.example.domain.model.StudentPortalLogic.validateRegistrationForm(
+      fullName = "Tahmid Hasan",
+      academicSession = "2024-25",
+      rollNumber = "240112",
+      registrationNumber = "2410023456",
+      username = "tahmid24",
+      password = "secret123",
+      confirmPassword = "secret456"
+    )
+    org.junit.Assert.assertFalse(mismatch.isValid)
+
+    val validReg = com.example.domain.model.StudentPortalLogic.validateRegistrationForm(
+      fullName = "Tahmid Hasan",
+      academicSession = "2024-25",
+      rollNumber = "240112",
+      registrationNumber = "2410023456",
+      username = "tahmid24",
+      password = "secret123",
+      confirmPassword = "secret123"
+    )
+    assertTrue(validReg.isValid)
+
+    // 2. Analytics & exam pace calculator
+    val today = java.time.LocalDate.of(2027, 2, 1)
+    val sampleSyllabus = listOf(
+      com.example.domain.model.SyllabusSubjectItem(
+        id = "phy201",
+        academicYear = "2nd",
+        yearGroupLabel = "2nd Year",
+        subjectName = "Optics",
+        subjectCode = "222701",
+        indexLink = "",
+        syllabusImageUrl = "",
+        chapters = listOf(
+          com.example.domain.model.SyllabusChapter(
+            title = "Interference",
+            topics = listOf("Young Double Slit", "Newton Rings", "Michelson Interferometer")
+          ),
+          com.example.domain.model.SyllabusChapter(
+            title = "Diffraction",
+            topics = listOf("Single Slit", "Diffraction Grating")
+          )
+        )
+      )
+    )
+    val t1 = com.example.domain.model.StudentPortalLogic.buildTopicKey("phy201", 0, 0)
+    val t2 = com.example.domain.model.StudentPortalLogic.buildTopicKey("phy201", 0, 1)
+    val t3 = com.example.domain.model.StudentPortalLogic.buildTopicKey("phy201", 0, 2)
+    val progress = mapOf(
+      t1 to com.example.domain.model.TopicProgressRecord(t1, "phy201", 0, 0, com.example.domain.model.TopicProgressStatus.COMPLETED, today.toString()),
+      t2 to com.example.domain.model.TopicProgressRecord(t2, "phy201", 0, 1, com.example.domain.model.TopicProgressStatus.COMPLETED, today.toString()),
+      t3 to com.example.domain.model.TopicProgressRecord(t3, "phy201", 0, 2, com.example.domain.model.TopicProgressStatus.REVIEW, "")
+    )
+    val logs = listOf(
+      com.example.domain.model.DailyStudyActivity(today.minusDays(1).toString(), 2),
+      com.example.domain.model.DailyStudyActivity(today.toString(), 2)
+    )
+    val analytics = com.example.domain.model.StudentPortalLogic.computeAnalytics(
+      studentYear = com.example.domain.model.AcademicYear.SECOND,
+      allSyllabusSubjects = sampleSyllabus,
+      progressMap = progress,
+      chapterNotesMap = emptyMap(),
+      targetPlan = com.example.domain.model.StudyTargetPlan(
+        targetExamDateIso = today.plusDays(10).toString(),
+        targetExamTitle = "2nd Year Final",
+        dailyTopicGoal = 2,
+        weeklyChapterGoal = 2
+      ),
+      studyLogs = logs,
+      today = today
+    )
+    org.junit.Assert.assertEquals(5, analytics.totalTopics)
+    org.junit.Assert.assertEquals(2, analytics.completedTopics)
+    org.junit.Assert.assertEquals(1, analytics.reviewTopics)
+    org.junit.Assert.assertEquals(2, analytics.currentStreakDays)
+    org.junit.Assert.assertEquals(com.example.domain.model.PaceStatus.ON_TRACK, analytics.paceStatus)
+
+    // 3. UI verification: Auth flow & Logged-in Dashboard + Syllabus + Target tabs
+    val profile = com.example.domain.model.StudentProfile(
+      id = "stu1",
+      fullName = "Tahmid Hasan",
+      academicSession = "2024-25",
+      academicYear = com.example.domain.model.AcademicYear.SECOND,
+      rollNumber = "240112",
+      registrationNumber = "2410023456",
+      username = "tahmid24",
+      isCloudSynced = true
+    )
+    val loggedInState = androidx.compose.runtime.mutableStateOf(
+      com.example.ui.viewmodel.StudentPortalUiState(isLoggedIn = false)
+    )
+
+    composeRule.setContent {
+      com.example.ui.theme.AHCPhysicsTheme {
+        com.example.ui.screens.StudentPortalScreen(
+          uiState = loggedInState.value,
+          defaultYear = com.example.domain.model.AcademicYear.SECOND,
+          defaultSession = "2024-25",
+          onBack = {},
+          onClearAuthError = {},
+          onClearStatusMessage = {},
+          onLogin = { _, _ -> },
+          onRegister = { _, _, _, _, _, _, _, _ -> },
+          onLogout = {},
+          onUpdateProfile = { _, _, _, _, _ -> },
+          onSetTopicStatus = { _, _, _, _, _ -> },
+          onBulkSetChapterCompleted = { _, _, _, _ -> },
+          onSaveChapterNote = { _, _ -> },
+          onSaveTarget = {},
+          onSyncPortal = {}
+        )
+      }
+    }
+
+    composeRule.onNodeWithTag("portal_auth_tab_login").assertIsDisplayed()
+    composeRule.onNodeWithTag("login_password_toggle").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("portal_auth_tab_register").performClick()
+    composeRule.onNodeWithTag("reg_password_toggle").assertIsDisplayed().performClick()
+    composeRule.onNodeWithTag("reg_confirm_password_toggle").assertIsDisplayed().performClick()
+
+    // Switch to authenticated student portal state
+    loggedInState.value = com.example.ui.viewmodel.StudentPortalUiState(
+      isLoggedIn = true,
+      profile = profile,
+      targetPlan = com.example.domain.model.StudyTargetPlan(
+        targetExamDateIso = today.plusDays(10).toString(),
+        targetExamTitle = "2nd Year Final",
+        dailyTopicGoal = 2,
+        weeklyChapterGoal = 2
+      ),
+      analytics = analytics,
+      isSyllabusLoaded = true
+    )
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithTag("portal_student_id_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("portal_donut_progress_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("portal_dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("portal_weekly_activity_card"))
+    composeRule.onNodeWithTag("portal_weekly_activity_card").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("portal_dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("portal_tab_syllabus"))
+    composeRule.onNodeWithTag("portal_tab_syllabus").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("portal_subject_card_phy201").assertIsDisplayed()
+    val chKey0 = com.example.domain.model.StudentPortalLogic.buildChapterKey("phy201", 0)
+    composeRule.onNodeWithTag("portal_chapter_$chKey0").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("portal_dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("portal_topic_checkbox_$t1"))
+    composeRule.onNodeWithTag("portal_topic_checkbox_$t1").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("portal_dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("portal_tab_target"))
+    composeRule.onNodeWithTag("portal_tab_target").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("portal_target_planner_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("portal_save_target_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("portal_dashboard_lazy_column")
+      .performScrollToNode(hasTestTag("portal_logout_button"))
+    composeRule.onNodeWithTag("portal_logout_button").assertIsDisplayed()
   }
 }
 

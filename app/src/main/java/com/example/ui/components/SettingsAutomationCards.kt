@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.DownloadDone
@@ -283,52 +284,114 @@ fun RemindersAndDndCardContent(
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(6.dp))
             if (!hasDndAccess) {
-                Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = UrgentCrimson.copy(alpha = 0.08f),
                     border = BorderStroke(0.8.dp, UrgentCrimson.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DoNotDisturbOn,
+                                    contentDescription = null,
+                                    tint = UrgentCrimson,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Do Not Disturb অনুমতি প্রয়োজন",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AnekBanglaFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = UrgentCrimson
+                                )
+                            }
+                            FilledTonalButton(
+                                onClick = { ClassExamAutomationManager.openDndPolicySettings(context) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = UrgentCrimson,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.testTag("grant_dnd_permission_button")
+                            ) {
+                                Text("অনুমতি", fontFamily = AnekBanglaFont, fontSize = 10.5.sp)
+                            }
+                        }
+                        Text(
+                            text = "অ্যান্ড্রয়েড ১৩+ বা ColorOS/Realme ফোনে টগল বন্ধ দেখালে: App Info -> উপরে ডানে (⋮) -> Allow restricted settings চালু করে আবার \"অনুমতি\" দিন।",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp
+                            ),
+                            color = AcademicNavy
+                        )
+                        OutlinedButton(
+                            onClick = { ClassExamAutomationManager.openAppInfoSettings(context) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            border = BorderStroke(0.8.dp, UrgentCrimson.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("open_dnd_app_info_button")
+                        ) {
+                            Text(
+                                text = "App Info খুলুন (Restricted Settings)",
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 10.5.sp,
+                                color = UrgentCrimson
+                            )
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AcademicTealTint,
+                    border = BorderStroke(0.8.dp, AcademicTeal.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dnd_permission_active_banner")
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DoNotDisturbOn,
-                                contentDescription = null,
-                                tint = UrgentCrimson,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Do Not Disturb অনুমতি প্রয়োজন",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = AnekBanglaFont,
-                                    fontSize = 10.5.sp
-                                ),
-                                color = UrgentCrimson
-                            )
-                        }
-                        FilledTonalButton(
-                            onClick = { ClassExamAutomationManager.openDndPolicySettings(context) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = UrgentCrimson,
-                                contentColor = Color.White
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = AcademicTealDeep,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Do Not Disturb অনুমতি সক্রিয় — ক্লাসের সময় স্বয়ংক্রিয় মোড কাজ করবে",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontSize = 10.5.sp
                             ),
-                            modifier = Modifier.testTag("grant_dnd_permission_button")
-                        ) {
-                            Text("অনুমতি", fontFamily = AnekBanglaFont, fontSize = 10.5.sp)
-                        }
+                            color = AcademicTealDeep
+                        )
                     }
                 }
             }

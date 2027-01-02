@@ -7,8 +7,8 @@
         </shape>
     </item>
     <item
-        android:width="76dp"
-        android:height="76dp"
+        android:width="60dp"
+        android:height="60dp"
         android:drawable="@drawable/ic_app_icon_teal_lab"
         android:gravity="center" />
 </layer-list>

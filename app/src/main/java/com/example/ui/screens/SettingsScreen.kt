@@ -172,6 +172,7 @@ fun SettingsScreen(
     onDownloadUpdate: (UpdateCheckResult.UpdateAvailable) -> Unit = {},
     onCancelUpdateDownload: () -> Unit = {},
     onOpenUpdateDownloads: () -> Unit = {},
+    onDismissJustUpdated: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -938,6 +939,16 @@ fun SettingsScreen(
                             )
                         )
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "App Info -> Battery usage -> Allow background usage / Unrestricted চালু করুন।",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AnekBanglaFont,
+                            fontSize = 10.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("realtime_battery_guide_hint")
+                    )
 
                     Spacer(modifier = Modifier.height(6.dp))
 
@@ -1090,7 +1101,9 @@ fun SettingsScreen(
                         onCheckUpdates = onCheckUpdates,
                         onDownloadUpdate = onDownloadUpdate,
                         onCancelDownload = onCancelUpdateDownload,
-                        onOpenDownloadsFolder = onOpenUpdateDownloads
+                        onOpenDownloadsFolder = onOpenUpdateDownloads,
+                        justUpdatedToVersion = uiState.justUpdatedToVersion,
+                        onDismissJustUpdated = onDismissJustUpdated
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))

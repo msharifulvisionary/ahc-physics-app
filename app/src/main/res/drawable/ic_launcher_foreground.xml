@@ -9,8 +9,8 @@
         </shape>
     </item>
     <item
-        android:width="38dp"
-        android:height="38dp"
+        android:width="60dp"
+        android:height="60dp"
         android:drawable="@drawable/ic_ahc_logo_square"
         android:gravity="center" />
 </layer-list>

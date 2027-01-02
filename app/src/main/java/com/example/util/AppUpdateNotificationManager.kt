@@ -130,22 +130,24 @@ object AppUpdateNotificationManager {
         ensureChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
 
-        val openDownloadsIntent = Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        val openSettingsIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(DeepLinkContract.EXTRA_ROUTE, DeepLinkContract.ROUTE_SETTINGS)
         }
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val contentIntent = PendingIntent.getActivity(context, 4209, openDownloadsIntent, pendingFlags)
+        val contentIntent = PendingIntent.getActivity(context, 4209, openSettingsIntent, pendingFlags)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ahc_logo_square)
             .setContentTitle("আপডেট ডাউনলোড সম্পন্ন ($versionName)")
-            .setContentText("$fileName — ইনস্টল করতে ট্যাপ করুন (uninstall করতে হবে না)")
+            .setContentText("$fileName — সরাসরি ইনস্টল করতে ট্যাপ করুন (uninstall করতে হবে না)")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(contentIntent)
             .addAction(
                 R.drawable.ic_ahc_logo_square,
-                "Downloads খুলুন",
+                "ইনস্টল করুন",
                 contentIntent
             )
             .build()
@@ -158,6 +160,9 @@ object AppUpdateNotificationManager {
 
     fun clearNotification(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        runCatching { manager.cancel(NOTIFICATION_ID) }
+        runCatching {
+            manager.cancel(NOTIFICATION_ID)
+            manager.cancel(NOTIFICATION_ID + 1)
+        }
     }
 }

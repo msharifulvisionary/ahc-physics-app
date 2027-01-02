@@ -154,8 +154,16 @@ object LiveClassNotificationManager {
             .setProgress(100, state.progressPercent, false)
             .build()
 
-        runCatching {
-            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    appContext,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notification)
+            }
+        } catch (_: SecurityException) {
         }
     }
 

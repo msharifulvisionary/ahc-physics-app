@@ -41,16 +41,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.NavigationBar
@@ -120,6 +120,7 @@ import com.example.ui.screens.SettingsScreen
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ripple
 import com.example.ui.screens.StaffScreen
+import com.example.ui.screens.StudentPortalScreen
 import com.example.ui.screens.SubjectIndexScreen
 import com.example.ui.screens.SyllabusScreen
 import com.example.ui.screens.TeachersScreen
@@ -135,6 +136,8 @@ import com.example.ui.theme.SkyHighlight
 import com.example.ui.theme.SlateCanvas
 import com.example.ui.viewmodel.AppUiState
 import com.example.ui.viewmodel.AppViewModel
+import com.example.ui.viewmodel.StudentPortalUiState
+import com.example.ui.viewmodel.StudentPortalViewModel
 import com.example.util.DeepLinkContract
 import com.example.util.ExternalLinks
 import kotlinx.coroutines.delay
@@ -171,11 +174,11 @@ private val bottomDestinations = listOf(
         testTag = "nav_tab_notices"
     ),
     NavDestination(
-        route = DeepLinkContract.ROUTE_SETTINGS,
-        labelRes = R.string.nav_settings,
-        selectedIcon = Icons.Rounded.Settings,
-        unselectedIcon = Icons.Outlined.Settings,
-        testTag = "nav_tab_settings"
+        route = DeepLinkContract.ROUTE_STUDENT_PORTAL,
+        labelRes = R.string.nav_login,
+        selectedIcon = Icons.Rounded.AccountCircle,
+        unselectedIcon = Icons.Outlined.AccountCircle,
+        testTag = "nav_tab_login"
     ),
     NavDestination(
         route = "more_menu",
@@ -193,6 +196,10 @@ class MainActivity : ComponentActivity() {
         AppViewModel.factory(application as AHCPhysicsApplication)
     }
 
+    private val studentPortalViewModel: StudentPortalViewModel by viewModels {
+        StudentPortalViewModel.factory(application as AHCPhysicsApplication)
+    }
+
     private val pendingDeepLinkRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -202,6 +209,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val portalUiState by studentPortalViewModel.uiState.collectAsStateWithLifecycle()
             val deepLink by pendingDeepLinkRoute
 
             AHCPhysicsTheme {
@@ -213,7 +221,9 @@ class MainActivity : ComponentActivity() {
                 Box(modifier = Modifier.fillMaxSize()) {
                     AHCPhysicsAppShell(
                         uiState = uiState,
+                        portalUiState = portalUiState,
                         viewModel = viewModel,
+                        studentPortalViewModel = studentPortalViewModel,
                         deepLinkRoute = deepLink,
                         onConsumeDeepLink = { pendingDeepLinkRoute.value = null }
                     )
@@ -281,7 +291,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AHCPhysicsAppShell(
     uiState: AppUiState,
+    portalUiState: StudentPortalUiState,
     viewModel: AppViewModel,
+    studentPortalViewModel: StudentPortalViewModel,
     deepLinkRoute: String?,
     onConsumeDeepLink: () -> Unit
 ) {
@@ -319,13 +331,31 @@ private fun AHCPhysicsAppShell(
     val navigateToTab: (String) -> Unit = { route ->
         moreSheetVisible = false
         val startId = navController.graph.findStartDestination().id
+        val isOnMoreChild = currentRoute in DeepLinkContract.moreChildRoutes
         if (currentRoute != route) {
-            navController.navigate(route) {
-                popUpTo(startId) {
-                    saveState = true
+            if (route == DeepLinkContract.ROUTE_DASHBOARD) {
+                val popped = navController.popBackStack(
+                    route = DeepLinkContract.ROUTE_DASHBOARD,
+                    inclusive = false,
+                    saveState = !isOnMoreChild
+                )
+                if (!popped) {
+                    navController.navigate(route) {
+                        popUpTo(startId) {
+                            inclusive = false
+                            saveState = false
+                        }
+                        launchSingleTop = true
+                    }
                 }
-                launchSingleTop = true
-                restoreState = true
+            } else {
+                navController.navigate(route) {
+                    popUpTo(startId) {
+                        saveState = !isOnMoreChild
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
         }
     }
@@ -443,7 +473,7 @@ private fun AHCPhysicsAppShell(
                                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
                                             contentDescription = stringResource(dest.labelRes)
                                         )
-                                        if (hasUpdateBadge && dest.route == DeepLinkContract.ROUTE_SETTINGS) {
+                                        if (hasUpdateBadge && dest.isMoreTrigger) {
                                             Box(
                                                 modifier = Modifier
                                                     .size(7.dp)
@@ -494,10 +524,13 @@ private fun AHCPhysicsAppShell(
                                 onCalendarMonthChanged = viewModel::loadGoogleHolidaysForMonth,
                                 onRefreshWeather = { viewModel.refreshWeatherNow(force = true) },
                                 onNavigateMore = { moreSheetVisible = true },
-                                onNavigateSettings = { navigateToTab(DeepLinkContract.ROUTE_SETTINGS) },
+                                onNavigateSettings = { navigateToMoreModule(DeepLinkContract.ROUTE_SETTINGS) },
                                 onOpenInAppLink = openAttachmentViewer,
                                 onOpenVideoLink = openVideoViewer,
-                                onNavigateSearch = { navigateToMoreModule(DeepLinkContract.ROUTE_SEARCH) }
+                                onNavigateSearch = { navigateToMoreModule(DeepLinkContract.ROUTE_SEARCH) },
+                                studentProfile = portalUiState.profile,
+                                studentOverallPercent = portalUiState.analytics.overallPercent,
+                                onNavigateStudentPortal = { navigateToTab(DeepLinkContract.ROUTE_STUDENT_PORTAL) }
                             )
                         }
                         composable(DeepLinkContract.ROUTE_ROUTINE) {
@@ -571,7 +604,8 @@ private fun AHCPhysicsAppShell(
                                 onToggleAutoUpdateCheck = viewModel::setAutoUpdateCheckEnabled,
                                 onDownloadUpdate = viewModel::startUpdateDownload,
                                 onCancelUpdateDownload = viewModel::cancelUpdateDownload,
-                                onOpenUpdateDownloads = viewModel::openUpdateDownloadsFolder
+                                onOpenUpdateDownloads = viewModel::openUpdateDownloadsFolder,
+                                onDismissJustUpdated = viewModel::dismissJustUpdatedBanner
                             )
                         }
 
@@ -704,6 +738,29 @@ private fun AHCPhysicsAppShell(
                                 onBack = { navController.popBackStack() }
                             )
                         }
+                        composable(DeepLinkContract.ROUTE_STUDENT_PORTAL) {
+                            StudentPortalScreen(
+                                uiState = portalUiState,
+                                defaultYear = uiState.preferences.academicYear,
+                                defaultSession = uiState.preferences.academicSession,
+                                onBack = {
+                                    if (!navController.popBackStack()) {
+                                        navigateToTab(DeepLinkContract.ROUTE_DASHBOARD)
+                                    }
+                                },
+                                onClearAuthError = studentPortalViewModel::clearAuthError,
+                                onClearStatusMessage = studentPortalViewModel::clearPortalStatusMessage,
+                                onLogin = studentPortalViewModel::loginStudent,
+                                onRegister = studentPortalViewModel::registerStudent,
+                                onLogout = studentPortalViewModel::logoutStudent,
+                                onUpdateProfile = studentPortalViewModel::updateProfile,
+                                onSetTopicStatus = studentPortalViewModel::setTopicStatus,
+                                onBulkSetChapterCompleted = studentPortalViewModel::setChapterAllCompleted,
+                                onSaveChapterNote = studentPortalViewModel::saveChapterNote,
+                                onSaveTarget = studentPortalViewModel::updateStudyTarget,
+                                onSyncPortal = studentPortalViewModel::syncPortalAndSyllabus
+                            )
+                        }
                         composable(
                             route = DeepLinkContract.ROUTE_PDF_VIEWER_PATTERN,
                             arguments = listOf(
@@ -768,17 +825,27 @@ private fun AHCPhysicsAppShell(
                     if (showUpdateBanner) {
                         AppUpdateBannerOverlay(
                             update = pendingUpdate,
-                            onOpenSettings = { navigateToTab(DeepLinkContract.ROUTE_SETTINGS) },
+                            onOpenSettings = { navigateToMoreModule(DeepLinkContract.ROUTE_SETTINGS) },
                             onDismiss = { dismissedBannerVersion = pendingUpdate.latestVersionCode },
                             modifier = Modifier.align(Alignment.TopCenter)
                         )
                     }
 
-                    // Anchored Floating Grid Overlay for More menu
+                    // Anchored Floating Popup for More menu
                     MoreMenuFloatingOverlay(
                         visible = moreSheetVisible,
                         activeRoute = currentRoute,
-                        onSelectRoute = navigateToMoreModule,
+                        studentProfile = portalUiState.profile,
+                        preferences = uiState.preferences,
+                        examCount = uiState.examSubjects.size,
+                        hasUpdateBadge = hasUpdateBadge,
+                        onSelectRoute = { route ->
+                            if (route == DeepLinkContract.ROUTE_STUDENT_PORTAL) {
+                                navigateToTab(route)
+                            } else {
+                                navigateToMoreModule(route)
+                            }
+                        },
                         onDismiss = { moreSheetVisible = false }
                     )
                 }
@@ -877,7 +944,7 @@ private fun AhcFloatingBottomBar(
                                         .size(20.dp)
                                         .scale(iconScale)
                                 )
-                                if (dest.isMoreTrigger && currentRoute in DeepLinkContract.moreChildRoutes && !moreSheetVisible) {
+                                if (dest.isMoreTrigger && currentRoute in DeepLinkContract.moreChildRoutes && !moreSheetVisible && !hasUpdateBadge) {
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
@@ -886,7 +953,7 @@ private fun AhcFloatingBottomBar(
                                             .background(AcademicTeal)
                                     )
                                 }
-                                if (hasUpdateBadge && dest.route == DeepLinkContract.ROUTE_SETTINGS) {
+                                if (hasUpdateBadge && dest.isMoreTrigger) {
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)

@@ -128,7 +128,8 @@ data class AppUiState(
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
     val autoUpdateCheckEnabled: Boolean = true,
     val lastUpdateCheckEpochMs: Long = 0L,
-    val updateDownloadState: AppUpdateDownloadState = AppUpdateDownloadState.Idle
+    val updateDownloadState: AppUpdateDownloadState = AppUpdateDownloadState.Idle,
+    val justUpdatedToVersion: String? = null
 )
 
 private data class AcademicCatalogBundle(
@@ -184,7 +185,8 @@ private data class UiControlBundle(
     val updateResult: UpdateCheckResult,
     val autoUpdateCheckEnabled: Boolean,
     val lastUpdateCheckEpochMs: Long,
-    val updateDownloadState: AppUpdateDownloadState
+    val updateDownloadState: AppUpdateDownloadState,
+    val justUpdatedToVersion: String?
 )
 
 class AppViewModel(
@@ -322,9 +324,10 @@ class AppViewModel(
             _updateCheckResult,
             preferencesRepository.autoUpdateCheckEnabledFlow,
             preferencesRepository.lastUpdateCheckEpochMsFlow,
-            _updateDownloadState
-        ) { result, autoCheck, lastCheckMs, dlState ->
-            listOf(result, autoCheck, lastCheckMs, dlState)
+            _updateDownloadState,
+            preferencesRepository.justUpdatedVersionNameFlow
+        ) { result, autoCheck, lastCheckMs, dlState, justUpdated ->
+            listOf(result, autoCheck, lastCheckMs, dlState, justUpdated)
         }
     ) { isSyncing, selectedDate, years, toastMessage, updateMeta ->
         UiControlBundle(
@@ -336,7 +339,8 @@ class AppViewModel(
             updateResult = updateMeta[0] as UpdateCheckResult,
             autoUpdateCheckEnabled = updateMeta[1] as Boolean,
             lastUpdateCheckEpochMs = updateMeta[2] as Long,
-            updateDownloadState = updateMeta[3] as AppUpdateDownloadState
+            updateDownloadState = updateMeta[3] as AppUpdateDownloadState,
+            justUpdatedToVersion = updateMeta[4] as String?
         )
     }
 
@@ -419,7 +423,8 @@ class AppViewModel(
             updateCheckResult = controls.updateResult,
             autoUpdateCheckEnabled = controls.autoUpdateCheckEnabled,
             lastUpdateCheckEpochMs = controls.lastUpdateCheckEpochMs,
-            updateDownloadState = controls.updateDownloadState
+            updateDownloadState = controls.updateDownloadState,
+            justUpdatedToVersion = controls.justUpdatedToVersion
         )
     }
         .conflate()
@@ -435,9 +440,10 @@ class AppViewModel(
         )
 
     init {
-        // Restore any active APK download immediately, then stagger network tasks so the
-        // first frame paints instantly from the local Room cache.
+        // Handle post-upgrade cleanup/success detection and restore any pending APK download,
+        // then stagger network tasks so the first frame paints instantly from local cache.
         viewModelScope.launch {
+            handlePostUpgradeResetIfNeeded()
             restoreActiveUpdateDownload()
         }
         viewModelScope.launch {
@@ -763,6 +769,12 @@ class AppViewModel(
         }
     }
 
+    fun dismissJustUpdatedBanner() {
+        viewModelScope.launch {
+            preferencesRepository.clearJustUpdatedVersionName()
+        }
+    }
+
     fun startUpdateDownload(update: UpdateCheckResult.UpdateAvailable) {
         val context = getApplication<Application>()
         downloadPollingJob?.cancel()
@@ -772,16 +784,21 @@ class AppViewModel(
                 rawUrl = update.apkUrl,
                 versionName = update.latestVersionName,
                 expectedSha256 = update.sha256,
+                targetVersionCode = update.latestVersionCode,
                 onStateChange = { state -> _updateDownloadState.value = state }
             )
             _updateDownloadState.value = finalState
-            preferencesRepository.clearActiveUpdateDownload()
             if (finalState is AppUpdateDownloadState.Completed) {
-                Toast.makeText(
-                    context,
-                    "আপডেট ডাউনলোড সম্পন্ন — ইনস্টল করতে Downloads খুলুন",
-                    Toast.LENGTH_LONG
-                ).show()
+                preferencesRepository.setActiveUpdateDownload(
+                    downloadId = finalState.downloadId,
+                    versionName = finalState.versionName,
+                    expectedSha256 = update.sha256,
+                    fileName = finalState.fileName,
+                    targetVersionCode = finalState.targetVersionCode,
+                    localApkPath = finalState.localApkPath
+                )
+            } else {
+                preferencesRepository.clearActiveUpdateDownload()
             }
         }
     }
@@ -791,9 +808,10 @@ class AppViewModel(
         val downloadId = (current as? AppUpdateDownloadState.Downloading)?.downloadId ?: -1L
         downloadPollingJob?.cancel()
         downloadPollingJob = null
-        if (downloadId > 0L && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+        if (downloadId > 0L) {
             AppUpdateDownloadManager.cancelDownload(getApplication(), downloadId)
         }
+        AppUpdateDownloadManager.cleanupDownloadedApks(getApplication())
         _updateDownloadState.value = AppUpdateDownloadState.Idle
         viewModelScope.launch {
             preferencesRepository.clearActiveUpdateDownload()
@@ -801,7 +819,51 @@ class AppViewModel(
     }
 
     fun openUpdateDownloadsFolder() {
-        AppUpdateDownloadManager.openDownloadsFolder(getApplication())
+        val context = getApplication<Application>()
+        val completed = _updateDownloadState.value as? AppUpdateDownloadState.Completed
+        if (completed != null && completed.localApkPath.isNotBlank()) {
+            val launchResult = AppUpdateDownloadManager.launchApkInstaller(
+                context = context,
+                localApkPath = completed.localApkPath,
+                sha256Status = completed.sha256Status
+            )
+            if (launchResult == com.example.util.ApkInstallLaunchResult.LAUNCHED) {
+                return
+            }
+            if (launchResult == com.example.util.ApkInstallLaunchResult.NEEDS_UNKNOWN_SOURCE_PERMISSION) {
+                runCatching {
+                    val intent = AppUpdateDownloadManager.createUnknownAppSourcesIntent(context).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }
+                return
+            }
+        }
+        AppUpdateDownloadManager.openDownloadsFolder(context)
+    }
+
+    private suspend fun handlePostUpgradeResetIfNeeded() {
+        val context = getApplication<Application>()
+        val currentCode = com.example.BuildConfig.VERSION_CODE
+        val lastSeen = preferencesRepository.getLastSeenAppVersionCode()
+        if (lastSeen <= 0) {
+            preferencesRepository.setLastSeenAppVersionCode(currentCode)
+            return
+        }
+        if (currentCode > lastSeen) {
+            preferencesRepository.setLastSeenAppVersionCode(currentCode)
+            preferencesRepository.setLastNotifiedUpdateVersionCode(currentCode)
+            preferencesRepository.setJustUpdatedVersionName(com.example.BuildConfig.VERSION_NAME)
+            preferencesRepository.clearActiveUpdateDownload()
+            AppUpdateNotificationManager.clearNotification(context)
+            AppUpdateDownloadManager.cleanupDownloadedApks(context)
+            _updateDownloadState.value = AppUpdateDownloadState.Idle
+            _updateCheckResult.value = UpdateCheckResult.UpToDate(
+                currentVersionName = com.example.BuildConfig.VERSION_NAME,
+                checkedAtEpochMs = System.currentTimeMillis()
+            )
+        }
     }
 
     private suspend fun performUpdateCheck(silent: Boolean) {
@@ -815,7 +877,9 @@ class AppViewModel(
                 _updateCheckResult.value = result
                 preferencesRepository.setLastUpdateCheckEpochMs(result.checkedAtEpochMs)
                 val lastNotified = preferencesRepository.getLastNotifiedUpdateVersionCode()
-                if (result.latestVersionCode > lastNotified || result.forceUpdate) {
+                if (result.latestVersionCode > com.example.BuildConfig.VERSION_CODE &&
+                    (result.latestVersionCode > lastNotified || result.forceUpdate)
+                ) {
                     val posted = AppUpdateNotificationManager.showUpdateAvailableNotification(context, result)
                     if (posted) {
                         preferencesRepository.setLastNotifiedUpdateVersionCode(result.latestVersionCode)
@@ -824,10 +888,12 @@ class AppViewModel(
             }
             is UpdateCheckResult.UpToDate -> {
                 preferencesRepository.setLastUpdateCheckEpochMs(result.checkedAtEpochMs)
+                preferencesRepository.setLastNotifiedUpdateVersionCode(com.example.BuildConfig.VERSION_CODE)
+                preferencesRepository.clearActiveUpdateDownload()
                 AppUpdateNotificationManager.clearNotification(context)
-                if (!silent) {
-                    _updateCheckResult.value = result
-                }
+                AppUpdateDownloadManager.cleanupDownloadedApks(context)
+                _updateDownloadState.value = AppUpdateDownloadState.Idle
+                _updateCheckResult.value = result
             }
             is UpdateCheckResult.Error -> {
                 if (!silent) {
@@ -843,6 +909,38 @@ class AppViewModel(
     private suspend fun restoreActiveUpdateDownload() {
         val persisted = preferencesRepository.getActiveUpdateDownload() ?: return
         val context = getApplication<Application>()
+        if (persisted.localApkPath.isNotBlank()) {
+            val file = java.io.File(persisted.localApkPath)
+            val isNewerTarget = persisted.targetVersionCode == 0 ||
+                persisted.targetVersionCode > com.example.BuildConfig.VERSION_CODE
+            if (file.exists() && file.length() >= 1024L && isNewerTarget) {
+                val archiveInfo = AppUpdateDownloadManager.readArchivePackageInfo(context, file)
+                val archiveCode = AppUpdateDownloadManager.extractArchiveVersionCode(archiveInfo)
+                if (archiveCode == 0 || archiveCode > com.example.BuildConfig.VERSION_CODE) {
+                    _updateDownloadState.value = AppUpdateDownloadState.Completed(
+                        downloadId = persisted.downloadId.coerceAtLeast(1L),
+                        fileName = persisted.fileName.ifBlank { file.name },
+                        versionName = persisted.versionName,
+                        sha256Status = if (persisted.expectedSha256.isNotBlank()) {
+                            runCatching {
+                                file.inputStream().use { stream ->
+                                    AppUpdateDownloadManager.verifyStreamSha256(stream, persisted.expectedSha256)
+                                }
+                            }.getOrDefault(com.example.domain.model.Sha256Status.UNAVAILABLE)
+                        } else {
+                            com.example.domain.model.Sha256Status.NOT_PROVIDED
+                        },
+                        localApkPath = persisted.localApkPath,
+                        targetVersionCode = if (archiveCode > 0) archiveCode else persisted.targetVersionCode
+                    )
+                    return
+                }
+            }
+            AppUpdateDownloadManager.cleanupDownloadedApks(context)
+            preferencesRepository.clearActiveUpdateDownload()
+            return
+        }
+
         val state = AppUpdateDownloadManager.queryDownloadState(
             context = context,
             downloadId = persisted.downloadId,

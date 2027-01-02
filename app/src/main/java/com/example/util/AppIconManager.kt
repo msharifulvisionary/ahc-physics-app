@@ -28,7 +28,7 @@ enum class AppIconStyle(
         labelBn = "টিল ল্যাব",
         aliasClassName = "com.example.LauncherTealLab",
         previewRes = R.drawable.ic_app_icon_teal_lab,
-        badgeColorHex = 0xFF0D323B
+        badgeColorHex = 0xFF0C333A
     ),
     ACADEMIC_LIGHT(
         code = "academic_light",
@@ -36,7 +36,7 @@ enum class AppIconStyle(
         labelBn = "হালকা সাদা",
         aliasClassName = "com.example.LauncherAcademicLight",
         previewRes = R.drawable.ic_app_icon_academic_light,
-        badgeColorHex = 0xFFF6F7FB
+        badgeColorHex = 0xFFF4F8FB
     ),
     QUANTUM_INDIGO(
         code = "quantum_indigo",

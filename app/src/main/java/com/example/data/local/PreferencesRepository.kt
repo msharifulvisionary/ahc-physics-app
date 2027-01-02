@@ -63,10 +63,14 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_UPDATE_CHECK_ENABLED = booleanPreferencesKey("auto_update_check_enabled")
         val LAST_UPDATE_CHECK_EPOCH_MS = longPreferencesKey("last_update_check_epoch_ms")
         val LAST_NOTIFIED_UPDATE_VERSION_CODE = intPreferencesKey("last_notified_update_version_code")
+        val LAST_SEEN_APP_VERSION_CODE = intPreferencesKey("last_seen_app_version_code")
+        val JUST_UPDATED_VERSION_NAME = stringPreferencesKey("just_updated_version_name")
         val ACTIVE_UPDATE_DOWNLOAD_ID = longPreferencesKey("active_update_download_id")
         val ACTIVE_UPDATE_DOWNLOAD_VERSION = stringPreferencesKey("active_update_download_version")
+        val ACTIVE_UPDATE_DOWNLOAD_VERSION_CODE = intPreferencesKey("active_update_download_version_code")
         val ACTIVE_UPDATE_DOWNLOAD_SHA256 = stringPreferencesKey("active_update_download_sha256")
         val ACTIVE_UPDATE_DOWNLOAD_FILENAME = stringPreferencesKey("active_update_download_filename")
+        val ACTIVE_UPDATE_DOWNLOAD_LOCAL_PATH = stringPreferencesKey("active_update_download_local_path")
     }
 
     val autoUpdateCheckEnabledFlow: Flow<Boolean> = context.ahcPreferencesDataStore.data.map { prefs ->
@@ -75,6 +79,10 @@ class PreferencesRepository(private val context: Context) {
 
     val lastUpdateCheckEpochMsFlow: Flow<Long> = context.ahcPreferencesDataStore.data.map { prefs ->
         prefs[Keys.LAST_UPDATE_CHECK_EPOCH_MS] ?: 0L
+    }
+
+    val justUpdatedVersionNameFlow: Flow<String?> = context.ahcPreferencesDataStore.data.map { prefs ->
+        prefs[Keys.JUST_UPDATED_VERSION_NAME]?.takeIf { it.isNotBlank() }
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.ahcPreferencesDataStore.data.map { prefs ->
@@ -152,22 +160,48 @@ class PreferencesRepository(private val context: Context) {
         context.ahcPreferencesDataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_VERSION_CODE] = versionCode }
     }
 
+    suspend fun getLastSeenAppVersionCode(): Int =
+        context.ahcPreferencesDataStore.data.first()[Keys.LAST_SEEN_APP_VERSION_CODE] ?: 0
+
+    suspend fun setLastSeenAppVersionCode(versionCode: Int) {
+        context.ahcPreferencesDataStore.edit { it[Keys.LAST_SEEN_APP_VERSION_CODE] = versionCode }
+    }
+
+    suspend fun setJustUpdatedVersionName(versionName: String?) {
+        context.ahcPreferencesDataStore.edit { prefs ->
+            if (versionName.isNullOrBlank()) {
+                prefs.remove(Keys.JUST_UPDATED_VERSION_NAME)
+            } else {
+                prefs[Keys.JUST_UPDATED_VERSION_NAME] = versionName
+            }
+        }
+    }
+
+    suspend fun clearJustUpdatedVersionName() {
+        setJustUpdatedVersionName(null)
+    }
+
     data class PersistedUpdateDownload(
         val downloadId: Long,
         val versionName: String,
         val expectedSha256: String,
-        val fileName: String
+        val fileName: String,
+        val targetVersionCode: Int = 0,
+        val localApkPath: String = ""
     )
 
     suspend fun getActiveUpdateDownload(): PersistedUpdateDownload? {
         val prefs = context.ahcPreferencesDataStore.data.first()
         val id = prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_ID] ?: -1L
-        if (id <= 0L) return null
+        val localPath = prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_LOCAL_PATH].orEmpty()
+        if (id <= 0L && localPath.isBlank()) return null
         return PersistedUpdateDownload(
             downloadId = id,
             versionName = prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_VERSION].orEmpty(),
             expectedSha256 = prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_SHA256].orEmpty(),
-            fileName = prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_FILENAME].orEmpty()
+            fileName = prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_FILENAME].orEmpty(),
+            targetVersionCode = prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_VERSION_CODE] ?: 0,
+            localApkPath = localPath
         )
     }
 
@@ -175,13 +209,17 @@ class PreferencesRepository(private val context: Context) {
         downloadId: Long,
         versionName: String,
         expectedSha256: String,
-        fileName: String
+        fileName: String,
+        targetVersionCode: Int = 0,
+        localApkPath: String = ""
     ) {
         context.ahcPreferencesDataStore.edit { prefs ->
             prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_ID] = downloadId
             prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_VERSION] = versionName
+            prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_VERSION_CODE] = targetVersionCode
             prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_SHA256] = expectedSha256
             prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_FILENAME] = fileName
+            prefs[Keys.ACTIVE_UPDATE_DOWNLOAD_LOCAL_PATH] = localApkPath
         }
     }
 
@@ -189,8 +227,10 @@ class PreferencesRepository(private val context: Context) {
         context.ahcPreferencesDataStore.edit { prefs ->
             prefs.remove(Keys.ACTIVE_UPDATE_DOWNLOAD_ID)
             prefs.remove(Keys.ACTIVE_UPDATE_DOWNLOAD_VERSION)
+            prefs.remove(Keys.ACTIVE_UPDATE_DOWNLOAD_VERSION_CODE)
             prefs.remove(Keys.ACTIVE_UPDATE_DOWNLOAD_SHA256)
             prefs.remove(Keys.ACTIVE_UPDATE_DOWNLOAD_FILENAME)
+            prefs.remove(Keys.ACTIVE_UPDATE_DOWNLOAD_LOCAL_PATH)
         }
     }
 

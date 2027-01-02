@@ -1,14 +1,17 @@
 package com.example.util
 
+import android.app.Activity
 import android.app.DownloadManager
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.provider.MediaStore
+import android.provider.Settings
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import com.example.BuildConfig
 import com.example.domain.model.AcademicScheduleLogic
 import com.example.domain.model.AppUpdateDownloadState
@@ -18,29 +21,38 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
+enum class ApkInstallLaunchResult {
+    LAUNCHED,
+    NEEDS_UNKNOWN_SOURCE_PERMISSION,
+    SHA_MISMATCH,
+    FILE_MISSING,
+    FAILED
+}
+
 /**
- * Coordinates safe, reliable HTTPS APK downloads.
+ * Coordinates safe, reliable HTTPS APK downloads into internal `filesDir/apk_updates/`
+ * and launches Android's native PackageInstaller directly via [FileProvider].
  *
- * Uses OkHttp streaming into [MediaStore.Downloads] on Android 10+ (API 29+) to avoid OEM
- * DownloadManager failures (such as ColorOS/Realme/OPPO "1 Download Task Failed" on GitHub
- * 302 redirects and APK MIME restrictions), while validating HTTP status, Content-Type,
- * ZIP/APK magic bytes, and optional SHA-256 digest during the download pass.
- *
- * Does NOT require REQUEST_INSTALL_PACKAGES or storage permissions (Play Policy compliant).
+ * Streams via OkHttp across all supported Android versions (API 26–37+) to avoid OEM
+ * DownloadManager failures on GitHub 302 redirects and APK MIME restrictions, while
+ * validating HTTP status, Content-Type, ZIP/APK magic bytes, SHA-256 digest, and
+ * parsed APK packageName/versionCode before launching the installer.
  */
 object AppUpdateDownloadManager {
 
+    private const val APK_UPDATES_DIR = "apk_updates"
     private val bstZone: ZoneId = ZoneId.of("Asia/Dhaka")
 
     private val githubBlobRegex = Regex(
@@ -113,7 +125,7 @@ object AppUpdateDownloadManager {
     fun formatLastCheckedLabelBn(epochMs: Long, nowMs: Long = System.currentTimeMillis()): String {
         if (epochMs <= 0L) return "এখনো চেক করা হয়নি"
         val checkedZdt = Instant.ofEpochMilli(epochMs).atZone(bstZone)
-        val today = LocalDate.ofInstant(Instant.ofEpochMilli(nowMs), bstZone)
+        val today = Instant.ofEpochMilli(nowMs).atZone(bstZone).toLocalDate()
         val timeText = checkedZdt.format(DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH))
         return when (checkedZdt.toLocalDate()) {
             today -> "আজ $timeText"
@@ -142,16 +154,155 @@ object AppUpdateDownloadManager {
         }.getOrDefault(Sha256Status.UNAVAILABLE)
     }
 
+    fun getApkUpdatesDir(context: Context): File {
+        return File(context.filesDir, APK_UPDATES_DIR).apply {
+            if (!exists()) mkdirs()
+        }
+    }
+
+    fun cleanupDownloadedApks(context: Context) {
+        val dir = File(context.filesDir, APK_UPDATES_DIR)
+        if (!dir.exists()) return
+        runCatching {
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && file.name.endsWith(".apk", ignoreCase = true)) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
+    fun readArchivePackageInfo(context: Context, apkFile: File): PackageInfo? {
+        if (!apkFile.exists()) return null
+        return runCatching {
+            val pm = context.packageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkFile.absolutePath, 0)
+            }
+        }.getOrNull()
+    }
+
+    fun extractArchiveVersionCode(info: PackageInfo?): Int {
+        if (info == null) return 0
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode.toInt()
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode
+        }
+    }
+
+    fun canRequestPackageInstalls(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+        } else {
+            true
+        }
+    }
+
+    fun createUnknownAppSourcesIntent(context: Context): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            )
+        } else {
+            Intent(Settings.ACTION_SECURITY_SETTINGS)
+        }
+    }
+
+    fun createInstallApkIntent(context: Context, localApkPath: String): Intent? {
+        if (localApkPath.isBlank()) return null
+        val apkFile = File(localApkPath)
+        if (!apkFile.exists() || apkFile.length() < 1024L) return null
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+        }.getOrNull() ?: return null
+
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+    }
+
+    fun launchApkInstaller(
+        context: Context,
+        localApkPath: String,
+        sha256Status: Sha256Status = Sha256Status.NOT_PROVIDED
+    ): ApkInstallLaunchResult {
+        if (sha256Status == Sha256Status.MISMATCH) {
+            Toast.makeText(
+                context,
+                "সতর্কতা: ডাউনলোড করা ফাইলের SHA-256 মেলেনি। আবার ডাউনলোড করুন।",
+                Toast.LENGTH_LONG
+            ).show()
+            return ApkInstallLaunchResult.SHA_MISMATCH
+        }
+
+        val apkFile = File(localApkPath)
+        if (localApkPath.isBlank() || !apkFile.exists() || apkFile.length() < 1024L) {
+            return ApkInstallLaunchResult.FILE_MISSING
+        }
+
+        if (!canRequestPackageInstalls(context)) {
+            return ApkInstallLaunchResult.NEEDS_UNKNOWN_SOURCE_PERMISSION
+        }
+
+        val installIntent = createInstallApkIntent(context, localApkPath)
+            ?: return ApkInstallLaunchResult.FAILED
+
+        val primaryStarted = runCatching {
+            context.startActivity(installIntent)
+        }.isSuccess
+        if (primaryStarted) return ApkInstallLaunchResult.LAUNCHED
+
+        // Fallback to ACTION_INSTALL_PACKAGE for older/customized OEM installers
+        val apkUri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+        }.getOrNull()
+        if (apkUri != null) {
+            @Suppress("DEPRECATION")
+            val fallbackIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                data = apkUri
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+                putExtra(Intent.EXTRA_RETURN_RESULT, true)
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            if (runCatching { context.startActivity(fallbackIntent) }.isSuccess) {
+                return ApkInstallLaunchResult.LAUNCHED
+            }
+        }
+
+        Toast.makeText(
+            context,
+            "Package Installer চালু করা যায়নি — Browser দিয়ে ডাউনলোড করে ইনস্টল করুন।",
+            Toast.LENGTH_LONG
+        ).show()
+        return ApkInstallLaunchResult.FAILED
+    }
+
     /**
-     * Primary downloader on Android 10+ (API 29+): streams APK directly through OkHttp into
-     * [MediaStore.Downloads], computing SHA-256 on the fly and validating APK headers.
-     * Falls back cleanly to hardened [DownloadManager] on Android 8–9.
+     * Streams APK directly via OkHttp into `filesDir/apk_updates/` (accessible to [FileProvider]
+     * across all Android versions 8–16+ without storage permission), validates APK signature
+     * + SHA-256 + parsed archive packageName/versionCode, and readies direct PackageInstaller launch.
      */
     suspend fun downloadApkDirect(
         context: Context,
         rawUrl: String,
         versionName: String,
         expectedSha256: String,
+        targetVersionCode: Int = 0,
         onStateChange: (AppUpdateDownloadState) -> Unit
     ): AppUpdateDownloadState = withContext(Dispatchers.IO) {
         val normalizedUrl = normalizeApkDownloadUrl(rawUrl)
@@ -160,26 +311,6 @@ object AppUpdateDownloadManager {
                 versionName = versionName,
                 apkUrl = rawUrl
             )
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val id = enqueueLegacyDownloadManager(context, normalizedUrl, versionName)
-            return@withContext if (id > 0L) {
-                queryDownloadState(
-                    context = context,
-                    downloadId = id,
-                    versionName = versionName,
-                    fileName = buildSafeApkFileName(versionName),
-                    expectedSha256 = expectedSha256,
-                    apkUrl = normalizedUrl
-                )
-            } else {
-                AppUpdateDownloadState.Failed(
-                    message = "ডাউনলোড শুরু করা যায়নি — Browser দিয়ে চেষ্টা করুন",
-                    versionName = versionName,
-                    apkUrl = normalizedUrl
-                )
-            }
-        }
 
         val requestId = System.currentTimeMillis()
         onStateChange(
@@ -198,8 +329,10 @@ object AppUpdateDownloadManager {
             .header("Accept", "application/vnd.android.package-archive, application/octet-stream, */*")
             .build()
 
-        var insertedUri: Uri? = null
+        cleanupDownloadedApks(context)
         val fileName = buildSafeApkFileName(versionName, (requestId % 10000L).toString())
+        val outDir = getApkUpdatesDir(context)
+        val targetFile = File(outDir, fileName)
 
         try {
             val call = apkHttpClient.newCall(request)
@@ -233,21 +366,6 @@ object AppUpdateDownloadManager {
                 }
 
                 val totalBytes = body.contentLength().coerceAtLeast(0L)
-                val resolver = context.contentResolver
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                    put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: return@withContext AppUpdateDownloadState.Failed(
-                        message = "Downloads ফোল্ডারে ফাইল তৈরি করা যায়নি",
-                        versionName = versionName,
-                        apkUrl = normalizedUrl
-                    )
-                insertedUri = uri
-
                 val normalizedExpected = expectedSha256.trim().lowercase()
                 val computeSha = normalizedExpected.matches(Regex("^[0-9a-f]{64}$"))
                 val digest = if (computeSha) MessageDigest.getInstance("SHA-256") else null
@@ -258,7 +376,7 @@ object AppUpdateDownloadManager {
                 var headerChecked = false
                 val buffer = ByteArray(16 * 1024)
 
-                resolver.openOutputStream(uri)?.use { out ->
+                FileOutputStream(targetFile).use { out ->
                     body.byteStream().use { input ->
                         while (true) {
                             coroutineContext.ensureActive()
@@ -296,18 +414,34 @@ object AppUpdateDownloadManager {
                         }
                         out.flush()
                     }
-                } ?: throw IOException("Unable to open Downloads output stream")
+                }
 
                 if (bytesReadTotal < 1024L) {
                     throw IOException("INVALID_APK_HEADER")
                 }
 
-                // Mark file complete so it immediately appears in the phone's Downloads app
-                val finalizeValues = ContentValues().apply {
-                    put(MediaStore.Downloads.IS_PENDING, 0)
+                // Validate archive packageName & versionCode before offering PackageInstaller
+                val archiveInfo = readArchivePackageInfo(context, targetFile)
+                val archivePkg = archiveInfo?.packageName.orEmpty()
+                if (archivePkg.isNotBlank() && archivePkg != context.packageName) {
+                    targetFile.delete()
+                    return@withContext AppUpdateDownloadState.Failed(
+                        message = "ডাউনলোড করা APK এই অ্যাপের প্যাকেজের সাথে মেলে না ($archivePkg)",
+                        versionName = versionName,
+                        apkUrl = normalizedUrl
+                    )
                 }
-                resolver.update(uri, finalizeValues, null, null)
+                val archiveVersionCode = extractArchiveVersionCode(archiveInfo)
+                if (archiveVersionCode > 0 && archiveVersionCode <= BuildConfig.VERSION_CODE) {
+                    targetFile.delete()
+                    return@withContext AppUpdateDownloadState.Failed(
+                        message = "সার্ভারের APK ফাইলটি বর্তমান ভার্সনের সমান বা পুরোনো (Build $archiveVersionCode)",
+                        versionName = versionName,
+                        apkUrl = normalizedUrl
+                    )
+                }
 
+                val resolvedVersionCode = if (archiveVersionCode > 0) archiveVersionCode else targetVersionCode
                 val shaStatus = when {
                     !computeSha && normalizedExpected.isBlank() -> Sha256Status.NOT_PROVIDED
                     !computeSha -> Sha256Status.UNAVAILABLE
@@ -328,14 +462,16 @@ object AppUpdateDownloadManager {
                     downloadId = requestId,
                     fileName = fileName,
                     versionName = versionName,
-                    sha256Status = shaStatus
+                    sha256Status = shaStatus,
+                    localApkPath = targetFile.absolutePath,
+                    targetVersionCode = resolvedVersionCode
                 )
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
-            insertedUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            runCatching { targetFile.delete() }
             throw e
         } catch (e: IOException) {
-            insertedUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            runCatching { targetFile.delete() }
             val msg = if (e.message == "INVALID_APK_HEADER") {
                 "ডাউনলোড করা ফাইলটি সঠিক APK নয় — GitHub release direct APK link যাচাই করুন"
             } else {
@@ -347,7 +483,7 @@ object AppUpdateDownloadManager {
                 apkUrl = normalizedUrl
             )
         } catch (e: Exception) {
-            insertedUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            runCatching { targetFile.delete() }
             AppUpdateDownloadState.Failed(
                 message = "ডাউনলোড ব্যর্থ হয়েছে — Browser দিয়ে চেষ্টা করুন",
                 versionName = versionName,
@@ -357,8 +493,7 @@ object AppUpdateDownloadManager {
     }
 
     /**
-     * Hardened DownloadManager fallback for Android 8–9 (API 26–28) only.
-     * Omits forced APK MIME type and adds browser-compatible headers to prevent OEM failures.
+     * Hardened DownloadManager fallback retained for backward-compatible DownloadManager queries.
      */
     fun enqueueLegacyDownloadManager(
         context: Context,
@@ -473,10 +608,6 @@ object AppUpdateDownloadManager {
         runCatching { dm.remove(downloadId) }
     }
 
-    /**
-     * Opens the system Downloads app where the user taps the downloaded APK to install
-     * directly over the existing version without uninstalling.
-     */
     fun openDownloadsFolder(context: Context) {
         val intent = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

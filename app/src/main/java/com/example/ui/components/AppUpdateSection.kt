@@ -24,10 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -46,10 +43,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.util.ApkInstallLaunchResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +97,8 @@ fun AppUpdateCardContent(
     onDownloadUpdate: (UpdateCheckResult.UpdateAvailable) -> Unit,
     onCancelDownload: () -> Unit,
     onOpenDownloadsFolder: () -> Unit,
+    justUpdatedToVersion: String? = null,
+    onDismissJustUpdated: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -247,6 +251,58 @@ fun AppUpdateCardContent(
 
         HorizontalDivider(color = SlateBorder)
 
+        if (!justUpdatedToVersion.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AcademicTealTint,
+                border = BorderStroke(1.dp, AcademicTeal.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("update_success_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = AcademicTealDeep,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "আপডেট সফলভাবে সম্পন্ন হয়েছে (v$justUpdatedToVersion)",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = AcademicTealDeep
+                        )
+                        Text(
+                            text = "নতুন সংস্করণ ইনস্টল হয়েছে এবং সব ডাটা সুরক্ষিত আছে।",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
+                            color = AcademicNavy
+                        )
+                    }
+                    TextButton(
+                        onClick = onDismissJustUpdated,
+                        modifier = Modifier.testTag("dismiss_update_success_button")
+                    ) {
+                        Text(
+                            text = "ঠিক আছে",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AnekBanglaFont,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = AcademicTealDeep
+                        )
+                    }
+                }
+            }
+        }
+
         // Check result status
         when (updateCheckResult) {
             is UpdateCheckResult.Idle -> Unit
@@ -315,7 +371,6 @@ fun AppUpdateCardContent(
                         }
                     },
                     onBrowserClick = { ExternalLinks.openHttpsUrl(context, updateCheckResult.apkUrl) },
-                    onReleasePageClick = { ExternalLinks.openHttpsUrl(context, updateCheckResult.releasePageUrl) },
                     onCancelDownload = onCancelDownload,
                     onOpenDownloadsFolder = onOpenDownloadsFolder
                 )
@@ -392,9 +447,9 @@ fun AppUpdateCardContent(
             }
         }
 
-        // Brief user-facing note (no developer JSON code shown)
+        // Brief user-facing note
         Text(
-            text = "আগের অ্যাপ uninstall করতে হবে না — নতুন আপডেট ডাউনলোড করে ট্যাপ করলেই সরাসরি উপরে আপডেট হবে।",
+            text = "আগের অ্যাপ uninstall করতে হবে না — ডাউনলোড শেষে সরাসরি Package Installer দিয়ে আপডেট হবে।",
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("update_inplace_hint")
@@ -519,7 +574,6 @@ private fun UpdateAvailableCard(
     downloadState: AppUpdateDownloadState,
     onDownloadClick: () -> Unit,
     onBrowserClick: () -> Unit,
-    onReleasePageClick: () -> Unit,
     onCancelDownload: () -> Unit,
     onOpenDownloadsFolder: () -> Unit
 ) {
@@ -625,24 +679,6 @@ private fun UpdateAvailableCard(
                     }
                 }
             }
-
-            if (update.releasePageUrl.isNotBlank()) {
-                TextButton(
-                    onClick = onReleasePageClick,
-                    modifier = Modifier.align(Alignment.Start)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "GitHub Release নোট দেখুন",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AnekBanglaFont)
-                    )
-                }
-            }
         }
     }
 }
@@ -734,6 +770,70 @@ private fun DownloadProgressPanel(
                     }
                 }
                 is AppUpdateDownloadState.Completed -> {
+                    val context = LocalContext.current
+                    var canInstallUnknown by remember(state.localApkPath) {
+                        mutableStateOf(AppUpdateDownloadManager.canRequestPackageInstalls(context))
+                    }
+                    var lastAutoLaunchedId by rememberSaveable { mutableStateOf(0L) }
+
+                    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                        canInstallUnknown = AppUpdateDownloadManager.canRequestPackageInstalls(context)
+                    }
+
+                    val unknownSourcesLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult()
+                    ) {
+                        val granted = AppUpdateDownloadManager.canRequestPackageInstalls(context)
+                        canInstallUnknown = granted
+                        if (granted && state.localApkPath.isNotBlank()) {
+                            AppUpdateDownloadManager.launchApkInstaller(
+                                context = context,
+                                localApkPath = state.localApkPath,
+                                sha256Status = state.sha256Status
+                            )
+                        }
+                    }
+
+                    val handleInstallClick = {
+                        if (state.localApkPath.isBlank()) {
+                            onOpenDownloads()
+                        } else {
+                            when (
+                                AppUpdateDownloadManager.launchApkInstaller(
+                                    context = context,
+                                    localApkPath = state.localApkPath,
+                                    sha256Status = state.sha256Status
+                                )
+                            ) {
+                                ApkInstallLaunchResult.NEEDS_UNKNOWN_SOURCE_PERMISSION -> {
+                                    unknownSourcesLauncher.launch(
+                                        AppUpdateDownloadManager.createUnknownAppSourcesIntent(context)
+                                    )
+                                }
+                                ApkInstallLaunchResult.FILE_MISSING -> {
+                                    onRetry()
+                                }
+                                else -> Unit
+                            }
+                        }
+                    }
+
+                    LaunchedEffect(state.downloadId, state.localApkPath, canInstallUnknown) {
+                        if (state.downloadId > 0L &&
+                            lastAutoLaunchedId != state.downloadId &&
+                            state.localApkPath.isNotBlank() &&
+                            state.sha256Status != Sha256Status.MISMATCH &&
+                            canInstallUnknown
+                        ) {
+                            lastAutoLaunchedId = state.downloadId
+                            AppUpdateDownloadManager.launchApkInstaller(
+                                context = context,
+                                localApkPath = state.localApkPath,
+                                sha256Status = state.sha256Status
+                            )
+                        }
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -754,10 +854,14 @@ private fun DownloadProgressPanel(
                                 color = AcademicNavy
                             )
                             val checksumText = when (state.sha256Status) {
-                                Sha256Status.VERIFIED -> "ফাইল যাচাইকৃত (SHA-256 মিলেছে)"
+                                Sha256Status.VERIFIED -> "ফাইল যাচাইকৃত (SHA-256 মিলেছে) — সরাসরি ইনস্টল করুন"
                                 Sha256Status.MISMATCH -> "সতর্কতা: SHA-256 মেলেনি — ইনস্টল করবেন না, আবার ডাউনলোড করুন"
-                                Sha256Status.UNAVAILABLE -> "ফাইল প্রস্তুত — ট্যাপ করে ইনস্টল করুন"
-                                Sha256Status.NOT_PROVIDED -> "আগের অ্যাপ uninstall করতে হবে না — ফাইলে ট্যাপ করলেই আপডেট হবে"
+                                Sha256Status.UNAVAILABLE -> "ফাইল প্রস্তুত — নিচের বাটনে ট্যাপ করে ইনস্টল করুন"
+                                Sha256Status.NOT_PROVIDED -> if (!canInstallUnknown && state.localApkPath.isNotBlank()) {
+                                    "ইনস্টলের জন্য 'Install unknown apps' অনুমতি দিন (uninstall করতে হবে না)"
+                                } else {
+                                    "আগের অ্যাপ uninstall করতে হবে না — নিচের বাটনে ট্যাপ করলেই আপডেট হবে"
+                                }
                             }
                             Text(
                                 text = checksumText,
@@ -767,7 +871,7 @@ private fun DownloadProgressPanel(
                         }
                     }
                     Button(
-                        onClick = onOpenDownloads,
+                        onClick = handleInstallClick,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (state.sha256Status == Sha256Status.MISMATCH) UrgentCrimson else AcademicTealDeep
                         ),
@@ -775,13 +879,13 @@ private fun DownloadProgressPanel(
                             .fillMaxWidth()
                             .testTag("open_downloads_install_button")
                     ) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (state.sha256Status == Sha256Status.MISMATCH) {
-                                "ডাউনলোড ফোল্ডার খুলুন"
-                            } else {
-                                "ইনস্টল করতে ডাউনলোড খুলুন"
+                            text = when {
+                                state.sha256Status == Sha256Status.MISMATCH -> "ডাউনলোড যাচাই ব্যর্থ"
+                                !canInstallUnknown && state.localApkPath.isNotBlank() -> "অনুমতি দিন ও ইনস্টল করুন"
+                                else -> "এখনই ইনস্টল করুন (Package Installer)"
                             },
                             fontFamily = AnekBanglaFont
                         )

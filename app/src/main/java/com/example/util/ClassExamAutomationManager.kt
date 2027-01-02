@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.edit
@@ -75,11 +76,26 @@ object ClassExamAutomationManager {
         return nm.isNotificationPolicyAccessGranted
     }
 
-    fun openDndPolicySettings(context: Context) {
+    fun openAppInfoSettings(context: Context): Boolean {
+        val appDetailsIntent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (runCatching { context.startActivity(appDetailsIntent) }.isSuccess) return true
+        val fallback = Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(fallback) }.isSuccess
+    }
+
+    fun openDndPolicySettings(context: Context): Boolean {
         val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(intent) }
+        if (runCatching { context.startActivity(intent) }.isSuccess) return true
+        return openAppInfoSettings(context)
     }
 
     fun computeNextReminder(
@@ -326,10 +342,14 @@ object ClassExamAutomationManager {
             }
         }
 
-        runCatching {
-            if (mode == UserPreferences.DND_MODE_SILENT) {
+        if (mode == UserPreferences.DND_MODE_SILENT) {
+            runCatching {
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-            } else {
+            }.onFailure {
+                runCatching { audioManager.ringerMode = AudioManager.RINGER_MODE_VIBRATE }
+            }
+        } else {
+            runCatching {
                 audioManager.ringerMode = AudioManager.RINGER_MODE_VIBRATE
             }
         }

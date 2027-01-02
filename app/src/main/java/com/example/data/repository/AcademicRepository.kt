@@ -1392,7 +1392,13 @@ class OfflineFirstAcademicRepository(
                     "আপডেট JSON ফরম্যাট সঠিক নয় (latestVersionCode missing)"
                 )
             }
-            if (manifest.latestVersionCode > BuildConfig.VERSION_CODE) {
+            val hasUpdate = AcademicScheduleLogic.isNewerAppVersion(
+                currentVersionCode = BuildConfig.VERSION_CODE,
+                currentVersionName = BuildConfig.VERSION_NAME,
+                latestVersionCode = manifest.latestVersionCode,
+                latestVersionName = manifest.latestVersionName
+            )
+            if (hasUpdate) {
                 val safeHttps = AcademicScheduleLogic.safeHttpsUrlOrNull(manifest.downloadUrl)
                 val trustedHost = safeHttps != null && AcademicScheduleLogic.isTrustedApkDownloadUrl(safeHttps)
                 val safeApkUrl = safeHttps ?: AppEndpoints.WEBSITE_BASE_URL

@@ -8,6 +8,7 @@ import com.example.data.remote.SupabaseClientFactory
 import com.example.data.remote.SupabaseConfig
 import com.example.data.repository.AcademicRepository
 import com.example.data.repository.OfflineFirstAcademicRepository
+import com.example.data.repository.StudentPortalRepository
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -33,5 +34,12 @@ class AppContainer(context: Context) {
         updateCheckApi = updateCheckApi,
         weatherApi = weatherApi,
         googleCalendarApi = googleCalendarApi
+    )
+
+    val studentPortalRepository: StudentPortalRepository = StudentPortalRepository(
+        context = appContext,
+        dao = database.academicDao(),
+        supabaseConfig = supabaseConfig,
+        supabaseApi = supabaseApi
     )
 }

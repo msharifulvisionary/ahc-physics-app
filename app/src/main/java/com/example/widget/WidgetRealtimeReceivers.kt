@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.example.domain.model.AcademicScheduleLogic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,22 @@ class WidgetSystemEventReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    runCatching {
+                        com.example.util.AppUpdateNotificationManager.clearNotification(appContext)
+                        com.example.util.AppUpdateDownloadManager.cleanupDownloadedApks(appContext)
+                        val prefsRepo = com.example.data.local.PreferencesRepository(appContext)
+                        val prevSeen = prefsRepo.getLastSeenAppVersionCode()
+                        if (com.example.BuildConfig.VERSION_CODE > prevSeen) {
+                            prefsRepo.setLastSeenAppVersionCode(com.example.BuildConfig.VERSION_CODE)
+                            prefsRepo.setLastNotifiedUpdateVersionCode(com.example.BuildConfig.VERSION_CODE)
+                            if (prevSeen > 0) {
+                                prefsRepo.setJustUpdatedVersionName(com.example.BuildConfig.VERSION_NAME)
+                            }
+                            prefsRepo.clearActiveUpdateDownload()
+                        }
+                    }
+                }
                 WidgetUpdater.updateAllWidgets(
                     context = appContext,
                     resetOffsetsOnNewDay = true,
@@ -85,13 +102,15 @@ class WidgetSystemEventReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private val SUPPORTED_ACTIONS = setOf(
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_DATE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
-        )
+        private val SUPPORTED_ACTIONS = buildSet {
+            add(Intent.ACTION_BOOT_COMPLETED)
+            add(Intent.ACTION_TIME_CHANGED)
+            add(Intent.ACTION_TIMEZONE_CHANGED)
+            add(Intent.ACTION_DATE_CHANGED)
+            add(Intent.ACTION_MY_PACKAGE_REPLACED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
+            }
+        }
     }
 }

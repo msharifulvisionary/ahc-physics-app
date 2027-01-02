@@ -270,7 +270,7 @@ fun BooksGalleryScreen(
 
     val totalCreditsFormatted = remember(yearSubjects) {
         val sum = yearSubjects.sumOf { it.credits.toDoubleOrNull() ?: 0.0 }
-        val text = if (sum % 1.0 == 0.0) sum.toInt().toString() else String.format("%.1f", sum)
+        val text = if (sum % 1.0 == 0.0) sum.toInt().toString() else String.format(java.util.Locale.US, "%.1f", sum)
         AcademicScheduleLogic.toBengaliDigits(text)
     }
 
